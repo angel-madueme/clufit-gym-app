@@ -1,0 +1,1330 @@
+{
+  "name": "Clufit Design System",
+  "units": {
+    "measurement": "CSS px at the Figma 1× design scale",
+    "spacing": "px",
+    "sizing": "px",
+    "fontSize": "px (convert to rem in CSS where appropriate)",
+    "lineHeight": "px (or equivalent unitless CSS ratio)",
+    "letterSpacing": "px",
+    "shadows": "px",
+    "responsiveText": "Respect browser font scaling and user zoom; these numbers are design reference values."
+  },
+  "colors": {
+    "status": "working",
+    "brand": {
+      "primary": {
+        "name": "Electric Blue",
+        "hex": "#315BEA",
+        "lockedTo": "colors.palettes.primary.tones.40",
+        "status": "approved"
+      },
+      "secondary": {
+        "name": "Mint",
+        "hex": "#94E9DE",
+        "status": "approved"
+      },
+      "tertiary": {
+        "name": "Citrus Lime",
+        "hex": "#CBE85D",
+        "status": "approved"
+      },
+      "deepNavy": {
+        "name": "Deep Navy",
+        "hex": "#19233F",
+        "status": "approved"
+      },
+      "softWhite": {
+        "name": "Soft White",
+        "hex": "#F5F7FF",
+        "status": "approved"
+      },
+      "white": {
+        "name": "Pure White",
+        "hex": "#FFFFFF",
+        "status": "approved"
+      }
+    },
+    "lockedRules": [
+      "colors.palettes.primary.tones.40 MUST be exactly #315BEA",
+      "Light app background MUST be #F5F7FF unless subsequently changed by the user",
+      "Brand mint and citrus lime source colors remain #94E9DE and #CBE85D even when semantic roles use lighter or darker tones"
+    ],
+    "model": "M3-inspired CAM16/HCT numerical reconstruction; NOT generated with the official Material Color Utilities HctSolver",
+    "technicalNote": "#315BEA has a physical L* around 44.34. Its placement at primary40 is an intentional Clufit override. Do not claim the primary40 position is an exact HCT tone 40.",
+    "toneScale": [
+      0,
+      10,
+      20,
+      30,
+      40,
+      50,
+      60,
+      70,
+      80,
+      90,
+      95,
+      98,
+      99,
+      100
+    ],
+    "palettes": {
+      "primary": {
+        "name": "Electric Blue",
+        "approvedSourceHex": "#315BEA",
+        "classification": "M3 core primary",
+        "tones": {
+          "0": "#000000",
+          "10": "#001355",
+          "20": "#002486",
+          "30": "#0037BA",
+          "40": "#315BEA",
+          "50": "#436AF9",
+          "60": "#6B89FF",
+          "70": "#92A6FF",
+          "80": "#B8C4FF",
+          "90": "#DDE1FF",
+          "95": "#EFEFFF",
+          "98": "#FBF8FF",
+          "99": "#FEFBFF",
+          "100": "#FFFFFF"
+        }
+      },
+      "secondary": {
+        "name": "Mint",
+        "approvedSourceHex": "#94E9DE",
+        "classification": "M3 core secondary",
+        "tones": {
+          "0": "#000000",
+          "10": "#00201D",
+          "20": "#003733",
+          "30": "#00504A",
+          "40": "#006A62",
+          "50": "#29847B",
+          "60": "#489E95",
+          "70": "#65B9AF",
+          "80": "#81D5CB",
+          "90": "#9DF2E7",
+          "95": "#B3FFF4",
+          "98": "#E4FFFA",
+          "99": "#F2FFFC",
+          "100": "#FFFFFF"
+        }
+      },
+      "tertiary": {
+        "name": "Citrus Lime",
+        "approvedSourceHex": "#CBE85D",
+        "classification": "M3 core tertiary",
+        "tones": {
+          "0": "#000000",
+          "10": "#171E00",
+          "20": "#2A3400",
+          "30": "#3E4C00",
+          "40": "#536500",
+          "50": "#6A8000",
+          "60": "#819B10",
+          "70": "#9BB630",
+          "80": "#B6D24A",
+          "90": "#D2EF63",
+          "95": "#E0FE70",
+          "98": "#F5FFC5",
+          "99": "#FBFFDF",
+          "100": "#FFFFFF"
+        }
+      },
+      "success": {
+        "name": "Success Green",
+        "approvedSourceHex": "#0D754E",
+        "classification": "Clufit custom status",
+        "tones": {
+          "0": "#000000",
+          "10": "#002112",
+          "20": "#003823",
+          "30": "#005234",
+          "40": "#006C47",
+          "50": "#29865E",
+          "60": "#47A176",
+          "70": "#63BC8F",
+          "80": "#7FD8A9",
+          "90": "#9BF5C4",
+          "95": "#BFFFD9",
+          "98": "#E8FFEE",
+          "99": "#F4FFF5",
+          "100": "#FFFFFF"
+        }
+      },
+      "warning": {
+        "name": "Warning Amber",
+        "approvedSourceHex": "#8E5800",
+        "classification": "Clufit custom status",
+        "tones": {
+          "0": "#000000",
+          "10": "#2B1700",
+          "20": "#472A00",
+          "30": "#663E00",
+          "40": "#865300",
+          "50": "#A46B18",
+          "60": "#C28431",
+          "70": "#E19E49",
+          "80": "#FFB962",
+          "90": "#FFDDB9",
+          "95": "#FFEEDE",
+          "98": "#FFF8F4",
+          "99": "#FFFBFA",
+          "100": "#FFFFFF"
+        }
+      },
+      "error": {
+        "name": "Error Red",
+        "approvedSourceHex": "#BC3149",
+        "classification": "M3 error family, custom source",
+        "tones": {
+          "0": "#000000",
+          "10": "#40000E",
+          "20": "#67001C",
+          "30": "#8F092C",
+          "40": "#B12842",
+          "50": "#D34258",
+          "60": "#F55C70",
+          "70": "#FF8793",
+          "80": "#FFB2B7",
+          "90": "#FFDADB",
+          "95": "#FFECEC",
+          "98": "#FFF8F7",
+          "99": "#FFFBFA",
+          "100": "#FFFFFF"
+        }
+      },
+      "information": {
+        "name": "Information Blue Teal",
+        "approvedSourceHex": "#086E99",
+        "classification": "Clufit custom status",
+        "tones": {
+          "0": "#000000",
+          "10": "#001E2E",
+          "20": "#00344C",
+          "30": "#004C6C",
+          "40": "#00658E",
+          "50": "#297EAA",
+          "60": "#4A98C6",
+          "70": "#67B3E2",
+          "80": "#84CFFF",
+          "90": "#C6E7FF",
+          "95": "#E4F3FF",
+          "98": "#F6FAFF",
+          "99": "#FBFCFF",
+          "100": "#FFFFFF"
+        }
+      },
+      "neutral": {
+        "name": "Deep Navy",
+        "approvedSourceHex": "#19233F",
+        "classification": "M3 neutral seed",
+        "tones": {
+          "0": "#000000",
+          "10": "#101A36",
+          "20": "#262F4C",
+          "30": "#3C4664",
+          "40": "#545D7D",
+          "50": "#6C7697",
+          "60": "#8690B2",
+          "70": "#A0AACD",
+          "80": "#BCC5EA",
+          "90": "#DBE1FF",
+          "95": "#EEF0FF",
+          "98": "#FAF8FF",
+          "99": "#FEFBFF",
+          "100": "#FFFFFF"
+        }
+      },
+      "slateGray": {
+        "name": "Slate Gray",
+        "approvedSourceHex": "#47526D",
+        "classification": "Extra reference palette requested; use semantic role from neutral in production",
+        "tones": {
+          "0": "#000000",
+          "10": "#0F1B33",
+          "20": "#253049",
+          "30": "#3B4661",
+          "40": "#535E7A",
+          "50": "#6C7793",
+          "60": "#8590AE",
+          "70": "#A0ABCA",
+          "80": "#BBC6E6",
+          "90": "#D9E2FF",
+          "95": "#EDF0FF",
+          "98": "#FAF8FF",
+          "99": "#FEFBFF",
+          "100": "#FFFFFF"
+        }
+      },
+      "neutralVariant": {
+        "name": "Cool Border",
+        "approvedSourceHex": "#CFD6E3",
+        "classification": "M3 neutral-variant seed",
+        "tones": {
+          "0": "#000000",
+          "10": "#151C25",
+          "20": "#2A313B",
+          "30": "#404752",
+          "40": "#585F6A",
+          "50": "#707883",
+          "60": "#8A919D",
+          "70": "#A4ACB8",
+          "80": "#C0C7D4",
+          "90": "#DCE3F0",
+          "95": "#EAF1FE",
+          "98": "#F8F9FF",
+          "99": "#FDFCFF",
+          "100": "#FFFFFF"
+        }
+      },
+      "softWhite": {
+        "name": "Soft White",
+        "approvedSourceHex": "#F5F7FF",
+        "classification": "Extra reference palette requested; use surface role from neutral in production",
+        "tones": {
+          "0": "#000000",
+          "10": "#181C21",
+          "20": "#2D3136",
+          "30": "#43474D",
+          "40": "#5B5E65",
+          "50": "#74777E",
+          "60": "#8E9198",
+          "70": "#A8ABB2",
+          "80": "#C4C6CE",
+          "90": "#E0E2EA",
+          "95": "#EEF0F8",
+          "98": "#F8F9FF",
+          "99": "#FDFCFF",
+          "100": "#FFFFFF"
+        }
+      },
+      "pureWhite": {
+        "name": "Pure White",
+        "approvedSourceHex": "#FFFFFF",
+        "classification": "Extra reference palette requested; use neutral100 in production",
+        "tones": {
+          "0": "#000000",
+          "10": "#1A1C1C",
+          "20": "#2F3131",
+          "30": "#454747",
+          "40": "#5D5F5F",
+          "50": "#767777",
+          "60": "#909191",
+          "70": "#AAABAB",
+          "80": "#C6C6C7",
+          "90": "#E2E2E2",
+          "95": "#F0F1F1",
+          "98": "#F9F9F9",
+          "99": "#FCFCFC",
+          "100": "#FFFFFF"
+        }
+      }
+    },
+    "supplementaryNeutralSurfaceTones": {
+      "4": "#030C28",
+      "6": "#07122D",
+      "12": "#141E3A",
+      "17": "#1F2945",
+      "22": "#2A3451",
+      "24": "#2E3855",
+      "87": "#CFD9FE",
+      "92": "#E2E7FF",
+      "94": "#EAEDFF",
+      "96": "#F2F3FF"
+    },
+    "themes": {
+      "light": {
+        "primary": "#315BEA",
+        "onPrimary": "#FFFFFF",
+        "primaryContainer": "#DDE1FF",
+        "onPrimaryContainer": "#001355",
+        "secondary": "#006A62",
+        "onSecondary": "#FFFFFF",
+        "secondaryContainer": "#9DF2E7",
+        "onSecondaryContainer": "#00201D",
+        "tertiary": "#536500",
+        "onTertiary": "#FFFFFF",
+        "tertiaryContainer": "#D2EF63",
+        "onTertiaryContainer": "#171E00",
+        "error": "#B12842",
+        "onError": "#FFFFFF",
+        "errorContainer": "#FFDADB",
+        "onErrorContainer": "#40000E",
+        "background": "#F5F7FF",
+        "onBackground": "#19233F",
+        "surface": "#FFFFFF",
+        "onSurface": "#19233F",
+        "surfaceVariant": "#DCE3F0",
+        "onSurfaceVariant": "#404752",
+        "outline": "#707883",
+        "success": "#006C47",
+        "onSuccess": "#FFFFFF",
+        "successContainer": "#9BF5C4",
+        "onSuccessContainer": "#002112",
+        "warning": "#865300",
+        "onWarning": "#FFFFFF",
+        "warningContainer": "#FFDDB9",
+        "onWarningContainer": "#2B1700",
+        "information": "#00658E",
+        "onInformation": "#FFFFFF",
+        "informationContainer": "#C6E7FF",
+        "onInformationContainer": "#001E2E",
+        "surfaceContainerLowest": "#FFFFFF",
+        "surfaceContainerLow": "#FAF8FF",
+        "surfaceContainer": "#F2F3FF",
+        "surfaceContainerHigh": "#EAEDFF",
+        "surfaceContainerHighest": "#E2E7FF",
+        "outlineVariant": "#CFD6E3",
+        "inverseSurface": "#19233F",
+        "inverseOnSurface": "#FFFFFF",
+        "scrim": "#10172B"
+      },
+      "dark": {
+        "primary": "#B8C4FF",
+        "onPrimary": "#002486",
+        "primaryContainer": "#0037BA",
+        "onPrimaryContainer": "#DDE1FF",
+        "secondary": "#81D5CB",
+        "onSecondary": "#003733",
+        "secondaryContainer": "#00504A",
+        "onSecondaryContainer": "#9DF2E7",
+        "tertiary": "#B6D24A",
+        "onTertiary": "#2A3400",
+        "tertiaryContainer": "#3E4C00",
+        "onTertiaryContainer": "#D2EF63",
+        "error": "#FFB2B7",
+        "onError": "#67001C",
+        "errorContainer": "#8F092C",
+        "onErrorContainer": "#FFDADB",
+        "background": "#10172B",
+        "onBackground": "#DBE1FF",
+        "surface": "#19233F",
+        "onSurface": "#DBE1FF",
+        "surfaceVariant": "#404752",
+        "onSurfaceVariant": "#C0C7D4",
+        "outline": "#8A919D",
+        "success": "#7FD8A9",
+        "onSuccess": "#003823",
+        "successContainer": "#005234",
+        "onSuccessContainer": "#9BF5C4",
+        "warning": "#FFB962",
+        "onWarning": "#472A00",
+        "warningContainer": "#663E00",
+        "onWarningContainer": "#FFDDB9",
+        "information": "#84CFFF",
+        "onInformation": "#00344C",
+        "informationContainer": "#004C6C",
+        "onInformationContainer": "#C6E7FF",
+        "surfaceContainerLowest": "#030C28",
+        "surfaceContainerLow": "#10172B",
+        "surfaceContainer": "#19233F",
+        "surfaceContainerHigh": "#2A3451",
+        "surfaceContainerHighest": "#3C4664",
+        "outlineVariant": "#47526D",
+        "inverseSurface": "#DBE1FF",
+        "inverseOnSurface": "#19233F",
+        "scrim": "#000000"
+      }
+    },
+    "themeOverrides": {
+      "light.background": "Clufit approved Soft White #F5F7FF, replacing neutral98",
+      "light.surface": "Pure White #FFFFFF for cards and raised panels",
+      "dark.background": "Clufit working dark background #10172B",
+      "dark.surface": "Clufit working Deep Navy #19233F"
+    },
+    "productStatusMappings": {
+      "membership.basic": "neutral",
+      "membership.premium": "primary",
+      "membership.active": "success",
+      "membership.expiringSoon": "warning",
+      "membership.expired": "error",
+      "checkIn.success": "success",
+      "payment.paid": "success",
+      "payment.outstanding": "warning",
+      "payment.failed": "error",
+      "information.default": "information",
+      "status": "proposed",
+      "instruction": "Use the named theme status role and companion on/container roles. Also show textual status; never communicate meaning by color alone."
+    },
+    "accessibility": {
+      "target": "WCAG 2.2 AA",
+      "minimumContrastText": 4.5,
+      "minimumContrastLargeText": 3.0,
+      "minimumContrastNonText": 3.0,
+      "rules": [
+        "Use on-color values with their paired background/container tokens",
+        "Do not use white text on light mint (#94E9DE) or citrus lime (#CBE85D)",
+        "Contrast must be checked for real screens including custom surface overrides",
+        "Never rely solely on color to identify payment or membership status"
+      ]
+    }
+  },
+  "typography": {
+    "name": "Clufit Typography",
+    "status": "working",
+    "families": {
+      "brand": "Space Grotesk",
+      "ui": "DM Sans"
+    },
+    "fallbacks": {
+      "brand": "sans-serif",
+      "ui": "sans-serif"
+    },
+    "availableWeights": {
+      "regular": 400,
+      "medium": 500,
+      "semibold": 600,
+      "bold": 700
+    },
+    "styles": {
+      "displayLarge": {
+        "displayName": "Display Large",
+        "figmaStyleName": "Clufit / Typography / Display / Large",
+        "fontFamily": "Space Grotesk",
+        "fontSize": 72,
+        "lineHeight": 80,
+        "fontWeight": 400,
+        "letterSpacing": -1.5,
+        "lineHeightRatio": 1.111
+      },
+      "displayMedium": {
+        "displayName": "Display Medium",
+        "figmaStyleName": "Clufit / Typography / Display / Medium",
+        "fontFamily": "Space Grotesk",
+        "fontSize": 52,
+        "lineHeight": 60,
+        "fontWeight": 400,
+        "letterSpacing": -1.0,
+        "lineHeightRatio": 1.154
+      },
+      "displaySmall": {
+        "displayName": "Display Small",
+        "figmaStyleName": "Clufit / Typography / Display / Small",
+        "fontFamily": "Space Grotesk",
+        "fontSize": 40,
+        "lineHeight": 48,
+        "fontWeight": 400,
+        "letterSpacing": -0.5,
+        "lineHeightRatio": 1.2
+      },
+      "headlineLarge": {
+        "displayName": "Headline Large",
+        "figmaStyleName": "Clufit / Typography / Headline / Large",
+        "fontFamily": "Space Grotesk",
+        "fontSize": 40,
+        "lineHeight": 48,
+        "fontWeight": 400,
+        "letterSpacing": -0.5,
+        "lineHeightRatio": 1.2
+      },
+      "headlineMedium": {
+        "displayName": "Headline Medium",
+        "figmaStyleName": "Clufit / Typography / Headline / Medium",
+        "fontFamily": "Space Grotesk",
+        "fontSize": 32,
+        "lineHeight": 40,
+        "fontWeight": 400,
+        "letterSpacing": -0.3,
+        "lineHeightRatio": 1.25
+      },
+      "headlineSmall": {
+        "displayName": "Headline Small",
+        "figmaStyleName": "Clufit / Typography / Headline / Small",
+        "fontFamily": "Space Grotesk",
+        "fontSize": 24,
+        "lineHeight": 32,
+        "fontWeight": 400,
+        "letterSpacing": -0.2,
+        "lineHeightRatio": 1.333
+      },
+      "titleLarge": {
+        "displayName": "Title Large",
+        "figmaStyleName": "Clufit / Typography / Title / Large",
+        "fontFamily": "Space Grotesk",
+        "fontSize": 24,
+        "lineHeight": 32,
+        "fontWeight": 400,
+        "letterSpacing": -0.2,
+        "lineHeightRatio": 1.333
+      },
+      "titleMedium": {
+        "displayName": "Title Medium",
+        "figmaStyleName": "Clufit / Typography / Title / Medium",
+        "fontFamily": "DM Sans",
+        "fontSize": 18,
+        "lineHeight": 24,
+        "fontWeight": 500,
+        "letterSpacing": 0,
+        "lineHeightRatio": 1.333
+      },
+      "titleSmall": {
+        "displayName": "Title Small",
+        "figmaStyleName": "Clufit / Typography / Title / Small",
+        "fontFamily": "DM Sans",
+        "fontSize": 16,
+        "lineHeight": 24,
+        "fontWeight": 500,
+        "letterSpacing": 0.1,
+        "lineHeightRatio": 1.5
+      },
+      "bodyLarge": {
+        "displayName": "Body Large",
+        "figmaStyleName": "Clufit / Typography / Body / Large",
+        "fontFamily": "DM Sans",
+        "fontSize": 18,
+        "lineHeight": 28,
+        "fontWeight": 400,
+        "letterSpacing": 0,
+        "lineHeightRatio": 1.556
+      },
+      "bodyMedium": {
+        "displayName": "Body Medium",
+        "figmaStyleName": "Clufit / Typography / Body / Medium",
+        "fontFamily": "DM Sans",
+        "fontSize": 16,
+        "lineHeight": 24,
+        "fontWeight": 400,
+        "letterSpacing": 0.1,
+        "lineHeightRatio": 1.5
+      },
+      "bodySmall": {
+        "displayName": "Body Small",
+        "figmaStyleName": "Clufit / Typography / Body / Small",
+        "fontFamily": "DM Sans",
+        "fontSize": 12,
+        "lineHeight": 16,
+        "fontWeight": 400,
+        "letterSpacing": 0.2,
+        "lineHeightRatio": 1.333
+      },
+      "labelLarge": {
+        "displayName": "Label Large",
+        "figmaStyleName": "Clufit / Typography / Label / Large",
+        "fontFamily": "DM Sans",
+        "fontSize": 16,
+        "lineHeight": 24,
+        "fontWeight": 500,
+        "letterSpacing": 0.1,
+        "lineHeightRatio": 1.5
+      },
+      "labelMedium": {
+        "displayName": "Label Medium",
+        "figmaStyleName": "Clufit / Typography / Label / Medium",
+        "fontFamily": "DM Sans",
+        "fontSize": 14,
+        "lineHeight": 20,
+        "fontWeight": 500,
+        "letterSpacing": 0.2,
+        "lineHeightRatio": 1.429
+      },
+      "labelSmall": {
+        "displayName": "Label Small",
+        "figmaStyleName": "Clufit / Typography / Label / Small",
+        "fontFamily": "DM Sans",
+        "fontSize": 12,
+        "lineHeight": 16,
+        "fontWeight": 500,
+        "letterSpacing": 0.3,
+        "lineHeightRatio": 1.333
+      }
+    },
+    "emphasizedStyles": {
+      "displayLargeEmphasized": {
+        "baseStyle": "displayLarge",
+        "fontFamily": "Space Grotesk",
+        "fontSize": 72,
+        "lineHeight": 80,
+        "fontWeight": 600,
+        "letterSpacing": -1.5,
+        "figmaStyleName": "Clufit / Typography / Display / Large / Emphasized",
+        "status": "proposed"
+      },
+      "displayMediumEmphasized": {
+        "baseStyle": "displayMedium",
+        "fontFamily": "Space Grotesk",
+        "fontSize": 52,
+        "lineHeight": 60,
+        "fontWeight": 600,
+        "letterSpacing": -1.0,
+        "figmaStyleName": "Clufit / Typography / Display / Medium / Emphasized",
+        "status": "proposed"
+      },
+      "displaySmallEmphasized": {
+        "baseStyle": "displaySmall",
+        "fontFamily": "Space Grotesk",
+        "fontSize": 40,
+        "lineHeight": 48,
+        "fontWeight": 600,
+        "letterSpacing": -0.5,
+        "figmaStyleName": "Clufit / Typography / Display / Small / Emphasized",
+        "status": "proposed"
+      },
+      "headlineLargeEmphasized": {
+        "baseStyle": "headlineLarge",
+        "fontFamily": "Space Grotesk",
+        "fontSize": 40,
+        "lineHeight": 48,
+        "fontWeight": 600,
+        "letterSpacing": -0.5,
+        "figmaStyleName": "Clufit / Typography / Headline / Large / Emphasized",
+        "status": "proposed"
+      },
+      "headlineMediumEmphasized": {
+        "baseStyle": "headlineMedium",
+        "fontFamily": "Space Grotesk",
+        "fontSize": 32,
+        "lineHeight": 40,
+        "fontWeight": 600,
+        "letterSpacing": -0.3,
+        "figmaStyleName": "Clufit / Typography / Headline / Medium / Emphasized",
+        "status": "proposed"
+      },
+      "headlineSmallEmphasized": {
+        "baseStyle": "headlineSmall",
+        "fontFamily": "Space Grotesk",
+        "fontSize": 24,
+        "lineHeight": 32,
+        "fontWeight": 600,
+        "letterSpacing": -0.2,
+        "figmaStyleName": "Clufit / Typography / Headline / Small / Emphasized",
+        "status": "proposed"
+      },
+      "titleLargeEmphasized": {
+        "baseStyle": "titleLarge",
+        "fontFamily": "Space Grotesk",
+        "fontSize": 24,
+        "lineHeight": 32,
+        "fontWeight": 600,
+        "letterSpacing": -0.2,
+        "figmaStyleName": "Clufit / Typography / Title / Large / Emphasized",
+        "status": "proposed"
+      },
+      "titleMediumEmphasized": {
+        "baseStyle": "titleMedium",
+        "fontFamily": "DM Sans",
+        "fontSize": 18,
+        "lineHeight": 24,
+        "fontWeight": 600,
+        "letterSpacing": 0,
+        "figmaStyleName": "Clufit / Typography / Title / Medium / Emphasized",
+        "status": "proposed"
+      },
+      "titleSmallEmphasized": {
+        "baseStyle": "titleSmall",
+        "fontFamily": "DM Sans",
+        "fontSize": 16,
+        "lineHeight": 24,
+        "fontWeight": 600,
+        "letterSpacing": 0.1,
+        "figmaStyleName": "Clufit / Typography / Title / Small / Emphasized",
+        "status": "proposed"
+      },
+      "bodyLargeEmphasized": {
+        "baseStyle": "bodyLarge",
+        "fontFamily": "DM Sans",
+        "fontSize": 18,
+        "lineHeight": 28,
+        "fontWeight": 600,
+        "letterSpacing": 0,
+        "figmaStyleName": "Clufit / Typography / Body / Large / Emphasized",
+        "status": "proposed"
+      },
+      "bodyMediumEmphasized": {
+        "baseStyle": "bodyMedium",
+        "fontFamily": "DM Sans",
+        "fontSize": 16,
+        "lineHeight": 24,
+        "fontWeight": 600,
+        "letterSpacing": 0.1,
+        "figmaStyleName": "Clufit / Typography / Body / Medium / Emphasized",
+        "status": "proposed"
+      },
+      "bodySmallEmphasized": {
+        "baseStyle": "bodySmall",
+        "fontFamily": "DM Sans",
+        "fontSize": 12,
+        "lineHeight": 16,
+        "fontWeight": 600,
+        "letterSpacing": 0.2,
+        "figmaStyleName": "Clufit / Typography / Body / Small / Emphasized",
+        "status": "proposed"
+      },
+      "labelLargeEmphasized": {
+        "baseStyle": "labelLarge",
+        "fontFamily": "DM Sans",
+        "fontSize": 16,
+        "lineHeight": 24,
+        "fontWeight": 700,
+        "letterSpacing": 0.1,
+        "figmaStyleName": "Clufit / Typography / Label / Large / Emphasized",
+        "status": "proposed"
+      },
+      "labelMediumEmphasized": {
+        "baseStyle": "labelMedium",
+        "fontFamily": "DM Sans",
+        "fontSize": 14,
+        "lineHeight": 20,
+        "fontWeight": 700,
+        "letterSpacing": 0.2,
+        "figmaStyleName": "Clufit / Typography / Label / Medium / Emphasized",
+        "status": "proposed"
+      },
+      "labelSmallEmphasized": {
+        "baseStyle": "labelSmall",
+        "fontFamily": "DM Sans",
+        "fontSize": 12,
+        "lineHeight": 16,
+        "fontWeight": 700,
+        "letterSpacing": 0.3,
+        "figmaStyleName": "Clufit / Typography / Label / Small / Emphasized",
+        "status": "proposed"
+      }
+    },
+    "emphasizedStatus": "proposed",
+    "styleUsage": {
+      "onboarding.hero": "displayMedium",
+      "dashboard.statProminent": "displaySmallEmphasized",
+      "page.title": "headlineSmallEmphasized",
+      "section.title": "titleLarge",
+      "card.title": "titleMedium",
+      "assistant.answer": "bodyLarge",
+      "payment.importantInformation": "bodyLarge",
+      "payment.supportingInformation": "bodyMedium",
+      "button.primary": "labelLarge",
+      "navigation.label": "labelMedium",
+      "metadata.timestamp": "bodySmall"
+    },
+    "rules": [
+      "No version suffix in system or Figma naming",
+      "Display, headline, and titleLarge use Space Grotesk",
+      "Smaller titles, body, and labels use DM Sans",
+      "Preserve exact custom font sizes; line heights and letter spacing are current recommendations",
+      "Line heights may differ for identical font size based on role",
+      "Use tabular numerals where supported for monetary balances and attendance totals",
+      "Avoid small text for critical payment or access instructions",
+      "Respect browser font scaling, zoom, text resizing, and wrapping"
+    ]
+  },
+  "shadows": {
+    "name": "Clufit Shadow System",
+    "status": "working",
+    "definedLevels": 6,
+    "definition": "Six non-zero shadow effects. No-shadow is a valid flat surface choice but is not counted as one of the six named styles.",
+    "lightShadowColor": "#19233F",
+    "darkShadowColor": "#000000",
+    "levels": {
+      "shadow1": {
+        "name": "Ultra Soft",
+        "figmaEffectName": "Shadow/1",
+        "usage": "Everyday cards and membership summaries",
+        "light": {
+          "color": "#19233F",
+          "layers": [
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 1,
+              "blur": 2,
+              "spread": 0,
+              "color": "#19233F",
+              "opacity": 0.03
+            },
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 0,
+              "blur": 1,
+              "spread": 0,
+              "color": "#19233F",
+              "opacity": 0.02
+            }
+          ],
+          "css": "0px 1px 2px 0px rgba(25, 35, 63, 0.03), 0px 0px 1px 0px rgba(25, 35, 63, 0.02)"
+        },
+        "dark": {
+          "color": "#000000",
+          "layers": [
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 1,
+              "blur": 2,
+              "spread": 0,
+              "color": "#000000",
+              "opacity": 0.16
+            },
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 0,
+              "blur": 1,
+              "spread": 0,
+              "color": "#000000",
+              "opacity": 0.07
+            }
+          ],
+          "css": "0px 1px 2px 0px rgba(0, 0, 0, 0.16), 0px 0px 1px 0px rgba(0, 0, 0, 0.07)"
+        }
+      },
+      "shadow2": {
+        "name": "Soft",
+        "figmaEffectName": "Shadow/2",
+        "usage": "Interactive cards and subtle hover emphasis",
+        "light": {
+          "color": "#19233F",
+          "layers": [
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 2,
+              "blur": 4,
+              "spread": -1,
+              "color": "#19233F",
+              "opacity": 0.06
+            },
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 1,
+              "blur": 2,
+              "spread": 0,
+              "color": "#19233F",
+              "opacity": 0.03
+            }
+          ],
+          "css": "0px 2px 4px -1px rgba(25, 35, 63, 0.06), 0px 1px 2px 0px rgba(25, 35, 63, 0.03)"
+        },
+        "dark": {
+          "color": "#000000",
+          "layers": [
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 2,
+              "blur": 4,
+              "spread": -1,
+              "color": "#000000",
+              "opacity": 0.22
+            },
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 1,
+              "blur": 2,
+              "spread": 0,
+              "color": "#000000",
+              "opacity": 0.1
+            }
+          ],
+          "css": "0px 2px 4px -1px rgba(0, 0, 0, 0.22), 0px 1px 2px 0px rgba(0, 0, 0, 0.10)"
+        }
+      },
+      "shadow3": {
+        "name": "Subtle",
+        "figmaEffectName": "Shadow/3",
+        "usage": "Raised cards and secondary panels",
+        "light": {
+          "color": "#19233F",
+          "layers": [
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 3,
+              "blur": 8,
+              "spread": -1,
+              "color": "#19233F",
+              "opacity": 0.09
+            },
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 1,
+              "blur": 3,
+              "spread": -1,
+              "color": "#19233F",
+              "opacity": 0.04
+            }
+          ],
+          "css": "0px 3px 8px -1px rgba(25, 35, 63, 0.09), 0px 1px 3px -1px rgba(25, 35, 63, 0.04)"
+        },
+        "dark": {
+          "color": "#000000",
+          "layers": [
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 3,
+              "blur": 8,
+              "spread": -1,
+              "color": "#000000",
+              "opacity": 0.27
+            },
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 1,
+              "blur": 3,
+              "spread": -1,
+              "color": "#000000",
+              "opacity": 0.13
+            }
+          ],
+          "css": "0px 3px 8px -1px rgba(0, 0, 0, 0.27), 0px 1px 3px -1px rgba(0, 0, 0, 0.13)"
+        }
+      },
+      "shadow4": {
+        "name": "Medium",
+        "figmaEffectName": "Shadow/4",
+        "usage": "Floating panels and elevated controls",
+        "light": {
+          "color": "#19233F",
+          "layers": [
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 6,
+              "blur": 16,
+              "spread": -2,
+              "color": "#19233F",
+              "opacity": 0.12
+            },
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 2,
+              "blur": 6,
+              "spread": -1,
+              "color": "#19233F",
+              "opacity": 0.06
+            }
+          ],
+          "css": "0px 6px 16px -2px rgba(25, 35, 63, 0.12), 0px 2px 6px -1px rgba(25, 35, 63, 0.06)"
+        },
+        "dark": {
+          "color": "#000000",
+          "layers": [
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 6,
+              "blur": 16,
+              "spread": -2,
+              "color": "#000000",
+              "opacity": 0.33
+            },
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 2,
+              "blur": 6,
+              "spread": -1,
+              "color": "#000000",
+              "opacity": 0.16
+            }
+          ],
+          "css": "0px 6px 16px -2px rgba(0, 0, 0, 0.33), 0px 2px 6px -1px rgba(0, 0, 0, 0.16)"
+        }
+      },
+      "shadow5": {
+        "name": "Strong",
+        "figmaEffectName": "Shadow/5",
+        "usage": "Dropdown menus and popovers",
+        "light": {
+          "color": "#19233F",
+          "layers": [
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 10,
+              "blur": 28,
+              "spread": -4,
+              "color": "#19233F",
+              "opacity": 0.16
+            },
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 4,
+              "blur": 10,
+              "spread": -2,
+              "color": "#19233F",
+              "opacity": 0.08
+            }
+          ],
+          "css": "0px 10px 28px -4px rgba(25, 35, 63, 0.16), 0px 4px 10px -2px rgba(25, 35, 63, 0.08)"
+        },
+        "dark": {
+          "color": "#000000",
+          "layers": [
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 10,
+              "blur": 28,
+              "spread": -4,
+              "color": "#000000",
+              "opacity": 0.4
+            },
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 4,
+              "blur": 10,
+              "spread": -2,
+              "color": "#000000",
+              "opacity": 0.2
+            }
+          ],
+          "css": "0px 10px 28px -4px rgba(0, 0, 0, 0.40), 0px 4px 10px -2px rgba(0, 0, 0, 0.20)"
+        }
+      },
+      "shadow6": {
+        "name": "Modal",
+        "figmaEffectName": "Shadow/6",
+        "usage": "Dialogs, modal windows and elevated overlays",
+        "light": {
+          "color": "#19233F",
+          "layers": [
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 16,
+              "blur": 40,
+              "spread": -6,
+              "color": "#19233F",
+              "opacity": 0.22
+            },
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 6,
+              "blur": 16,
+              "spread": -4,
+              "color": "#19233F",
+              "opacity": 0.1
+            }
+          ],
+          "css": "0px 16px 40px -6px rgba(25, 35, 63, 0.22), 0px 6px 16px -4px rgba(25, 35, 63, 0.10)"
+        },
+        "dark": {
+          "color": "#000000",
+          "layers": [
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 16,
+              "blur": 40,
+              "spread": -6,
+              "color": "#000000",
+              "opacity": 0.48
+            },
+            {
+              "type": "dropShadow",
+              "x": 0,
+              "y": 6,
+              "blur": 16,
+              "spread": -4,
+              "color": "#000000",
+              "opacity": 0.24
+            }
+          ],
+          "css": "0px 16px 40px -6px rgba(0, 0, 0, 0.48), 0px 6px 16px -4px rgba(0, 0, 0, 0.24)"
+        }
+      }
+    },
+    "modalScrim": {
+      "light": "rgba(16,23,43,0.40)",
+      "dark": "rgba(0,0,0,0.55)"
+    },
+    "rules": [
+      "Use shadow1 for most default cards; ultra short and extremely light",
+      "Use shadow2 for interactive or hovered cards",
+      "Reserve shadow5 for floating menus/popovers and shadow6 for modals/dialogs",
+      "All six effect styles contain two drop-shadow layers",
+      "In dark mode use surface contrast and subtle borders in addition to shadows",
+      "The modal scrim is separate from the modal shadow",
+      "Adjust shadows after testing on real screens; do not assume platform elevation matches CSS"
+    ]
+  },
+  "spacing": {
+    "status": "working",
+    "baseGrid": 4,
+    "scale": {
+      "space/00": 0,
+      "space/02": 2,
+      "space/04": 4,
+      "space/06": 6,
+      "space/08": 8,
+      "space/12": 12,
+      "space/16": 16,
+      "space/20": 20,
+      "space/24": 24,
+      "space/32": 32,
+      "space/40": 40,
+      "space/48": 48,
+      "space/64": 64,
+      "space/80": 80,
+      "space/96": 96
+    },
+    "semantic": {
+      "space/screen/compact": 16,
+      "space/screen/standard": 20,
+      "space/screen/expanded": 24,
+      "space/card/default": 16,
+      "space/card/featured": 20,
+      "space/card/content-gap": 12,
+      "space/section/default": 24,
+      "space/section/large": 32,
+      "space/list/item-gap": 8,
+      "space/icon-label": 8,
+      "space/field/horizontal": 16,
+      "space/modal/content": 24,
+      "space/grid/gutter": 12
+    },
+    "rules": [
+      "Prefer the 4px spacing rhythm; 2px and 6px are fine adjustments",
+      "Use semantic spacing aliases instead of arbitrary margins when possible",
+      "Allow increased content height with font scaling"
+    ]
+  },
+  "sizing": {
+    "status": "working",
+    "touchTargets": {
+      "target/minimumPreferred": 48
+    },
+    "components": {
+      "button/primary/height": 52,
+      "button/compact/visual-height": 40,
+      "button/compact/touch-height": 48,
+      "button/hero/height": 56,
+      "input/default/height": 56,
+      "icon-button/target": 48,
+      "chip/default/height": 32,
+      "avatar/small": 32,
+      "avatar/medium": 40,
+      "avatar/large": 48
+    },
+    "icons": {
+      "icon/xsmall": 16,
+      "icon/small": 20,
+      "icon/default": 24,
+      "icon/large": 28,
+      "icon/illustrative": 32,
+      "icon/stroke": 2,
+      "icon/source-canvas": 24
+    },
+    "rules": [
+      "Visible icon size can be smaller than the interaction target.",
+      "Do not fix cards to one height; allow content expansion and font scaling.",
+      "For touch-capable web layouts, provide a preferred 48px interaction target around 40px compact visual buttons."
+    ]
+  },
+  "layout": {
+    "status": "proposed",
+    "pageInlinePadding": {
+      "compact": 16,
+      "standard": 20,
+      "spacious": 24
+    },
+    "defaultGridGap": 12,
+    "responsiveNotes": [
+      "Responsive web layout; support both narrow and wide viewports without assuming a primary device class.",
+      "Apply the padding values by actual available container space, not assumed device types.",
+      "Avoid rigid viewport heights and allow dynamic content to expand.",
+      "Exact breakpoints, grid columns, content max-widths and navigation layout remain pending."
+    ],
+    "pending": [
+      "Responsive breakpoints",
+      "Grid column counts",
+      "Max-width containers",
+      "Responsive navigation"
+    ]
+  },
+  "iconography": {
+    "name": "Lucide Icons",
+    "status": "approved",
+    "library": "Lucide",
+    "style": "Outline",
+    "officialLinks": {
+      "browseAndDownload": "https://lucide.dev/icons/",
+      "packages": "https://lucide.dev/packages",
+      "figmaPlugin": "https://www.figma.com/community/plugin/939567362549682242/Lucide-Icons"
+    },
+    "packageNames": {
+      "react": "lucide-react",
+      "staticSvg": "lucide-static"
+    },
+    "agentInstallation": {
+      "react": "npm install lucide-react",
+      "staticSvg": "npm install lucide-static",
+      "rule": "For web, install only the package matching the repository framework. React uses lucide-react; for other stacks consult the official Lucide packages page."
+    },
+    "baseViewBox": "0 0 24 24",
+    "strokeWidth": 2,
+    "sizes": {
+      "icon/xsmall": 16,
+      "icon/small": 20,
+      "icon/default": 24,
+      "icon/large": 28,
+      "icon/illustrative": 32,
+      "icon/stroke": 2,
+      "icon/source-canvas": 24
+    },
+    "manifest": {
+      "home": "house",
+      "attendance": "calendar-check",
+      "check-in": "scan-line",
+      "schedule": "calendar-days",
+      "training": "dumbbell",
+      "payments": "credit-card",
+      "membership": "badge-check",
+      "assistant": "message-circle",
+      "activity": "chart-column-increasing",
+      "account": "user-round",
+      "settings": "settings",
+      "help": "circle-help",
+      "notifications": "bell",
+      "search": "search",
+      "history": "history"
+    },
+    "manifestStatus": "proposed",
+    "rules": [
+      "Prefer outline icons consistently and do not mix icon families.",
+      "Use semantic color tokens, not hardcoded colors.",
+      "Icon-only interactive controls need accessible names and at least 48px preferred touch targets.",
+      "Use exact Lucide icon names; avoid inventing names.",
+      "Import individual icon components; do not bundle the entire set into the app."
+    ]
+  },
+  "pending": {
+    "borderRadius": {
+      "status": "pending",
+      "tokens": null,
+      "instruction": "Choose radius scale and component assignments with the designer before implementing a canonical token set."
+    },
+    "responsiveGrid": {
+      "status": "pending",
+      "tokens": null,
+      "instruction": "Breakpoints, columns and maximum widths for the web layout have not been finalized."
+    },
+    "components": {
+      "status": "pending",
+      "tokens": null,
+      "instruction": "Buttons, fields, cards, chips, navigation, dialogs and their variants/states need detailed specifications."
+    },
+    "motion": {
+      "status": "pending",
+      "tokens": null
+    },
+    "feedbackAndEmptyStates": {
+      "status": "pending",
+      "tokens": null
+    },
+    "dataVisualization": {
+      "status": "pending",
+      "tokens": null
+    }
+  }
+}
