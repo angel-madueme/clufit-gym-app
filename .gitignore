@@ -1,0 +1,9 @@
+# Environment variables
+.env*
+!.env.example
+
+# Build output
+.next
+
+# Dependencies
+node_modules
