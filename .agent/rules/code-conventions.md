@@ -1,0 +1,35 @@
+---
+trigger: glob
+globs: "**/*.ts, **/*.tsx"
+description: "Use when adding or editing any code: TypeScript style, module boundaries, error handling and how wide a change may be."
+---
+
+# Code conventions
+
+Load this file for every change that adds or edits code.
+
+## TypeScript
+
+- Strict mode on. No `any`. No `@ts-ignore` unless a comment on the same line gives the reason. Why: the type checker only protects code it can see.
+- Name things by what they do. A function name states its job. Use kebab-case file names, as the PRD paths do. Why: a reader finds code by name.
+- One purpose per module. Split a file that grows past 300 lines. ASSUMPTION: 300 is a starting size, not a measured limit. Why: small modules are easier to review and to test.
+- Comments explain why. They never repeat what the code says. Why: repeated comments go stale.
+- No dead code and no commented out code. Leave no `console.log` behind. No TODO without a requirement ID next to it. Why: leftovers hide real problems and leak data into logs.
+
+## Boundaries
+
+- Each outside service is touched in exactly one module: the database, the AI model, the payment gateway. The rest of the code calls that module. Why: a change of vendor or version then touches one file.
+- Server code is never imported into a client component. Why: it would ship server code, and maybe secrets, to the browser.
+- Start every module under `src/server/` with `import "server-only";` so the build fails if a client component imports it. ASSUMPTION: the `server-only` package is the guard, and the PRD does not name it. If it is not installed, ask before adding it. Why: the build then catches a leak that a reviewer could miss.
+
+## Errors
+
+- Throw typed errors. Catch an error only where you can show a fixed message, retry safely or write a log row. Otherwise let it pass up. Why: a catch with no action hides failures.
+- Never swallow an error with an empty catch. Why: a silent failure is the hardest to find.
+- Users see a fixed message. They never see raw error text. See `.agent/rules/security-and-secrets.md`.
+
+## Scope of a change
+
+- Change only what the task names. Do not refactor, rename or reformat code you were not asked to touch. Why: a small change is easy to review. A wide one hides mistakes.
+- Follow the lint and format settings already in the repo. Do not change them. Why: the pipeline enforces them. See `.agent/rules/continuous-integration.md`.
+- Prefer built in features of the framework and the language over a new package. When `AGENTS.md` makes you ask first, say what the package does, why built in code is not enough and whether it is maintained. Why: every package adds upkeep and risk.

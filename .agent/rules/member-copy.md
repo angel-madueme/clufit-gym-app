@@ -1,0 +1,102 @@
+---
+trigger: model_decision
+description: "Use when writing or changing any text a member, staff officer or owner sees: the fixed strings."
+---
+
+# Member copy
+
+Load this file when you write or change any text a member, staff officer or owner sees.
+
+## Rules
+
+- The strings below are fixed. Never reword them, shorten them or add to them. Why: wording on money and refusals has trust and legal weight, and the owner approved this wording.
+- Words in capitals are filled in by code: NAME, DATE, AMOUNT, PERIOD, TIER, GRACE_END. AMOUNT reads like "15,000 naira" (FR-26). PERIOD is a month name such as "July". The PRD gives no DATE format. Ask the developer before you choose one. Why: a guessed format may confuse members.
+- In a refusal, name a specific person. Never write "the front desk" in place of a name. Offer no near answer. Why: a named person is someone she can reach, and a near answer looks like an answer.
+- Report money. Never rule on it. Never write "You owe AMOUNT". Never write "paid up". Why: the app reports records. The gym decides disputes.
+- If a string you need is not here, stop and ask. Do not invent one. Why: invented text is untested wording.
+
+## Refusals (FR-53)
+
+| Reason | Exact text |
+|--------|-----------|
+| Records silent, low similarity, unclear, blocked or error | "I do not have that in the gym's records." |
+| MEDICAL | "I cannot answer questions about injuries or health. Please speak to NAME or your doctor." |
+| OTHER_MEMBER | "I cannot share anything about other members." |
+| DOOR_ACCESS | "I cannot tell if the door will open. Please ask NAME." |
+| MONEY_DECISION | "Refunds, waivers, discounts and cancellations are decided by the gym. Please ask NAME." |
+| STAFF_CONDUCT | "Please raise that with NAME or the owner directly." |
+
+The handoff button reads "Send this to NAME."
+
+## Errors and limits
+
+| When | Exact text |
+|------|-----------|
+| Fewer approved cards than the minimum (FR-20) | "Clufit is not ready yet. Ask at the front desk." |
+| A stage budget is breached (FR-22) | "I cannot reach the gym's records right now" and the handoff |
+| A private read fails (FR-30) | "I cannot read your records right now" and the handoff |
+| Card is past one review interval (FR-19) | Add "This was last confirmed on DATE." |
+| Payment could not start | "Payment could not start. Try again or pay at the desk." |
+
+## Money and membership (FR-26, FR-28, FR-29)
+
+| When | Exact text |
+|------|-----------|
+| Balance owed | "Our records show AMOUNT outstanding for PERIOD." |
+| Negative balance | "Our records show a credit of AMOUNT." |
+| End of every balance answer | "Payments recorded here up to DATE." |
+| Latest closeout over two days old | "The desk has not confirmed recent payments. Ask the desk before relying on this." |
+| Membership | "Your tier is TIER. Your membership runs to DATE." |
+| Membership in grace | Add "It ended on DATE. Premium cards stay on until GRACE_END." |
+| Membership expired | "It ended on DATE." |
+
+## Home screen (FR-10, FR-11)
+
+| When | Exact text |
+|------|-----------|
+| Network fails and cached values show | "Last updated" and the time |
+| Balance on the home screen | "Recorded up to DATE" |
+
+## Empty states
+
+| When | Exact text |
+|------|-----------|
+| No check ins in the range | "No check ins recorded for PERIOD." |
+| No payments | "No payments recorded yet. Ask the front desk if you paid in cash." |
+| Nothing due | "Nothing due." |
+
+## Activation and check in
+
+| When | Exact text |
+|------|-----------|
+| No session | "Ask at the front desk for a code." |
+| Bad activation code | "That code is not valid. Ask the front desk for a new one." It never says which part failed |
+| Wrong check in code | "That is not today's code. Check the board at the desk." |
+| Second check in in a day | "You are already checked in today" |
+| Check in locked after too many wrong codes | "Ask the desk." |
+
+## Payment waiting states
+
+| When | Exact text |
+|------|-----------|
+| Polling ended without confirmation (FR-40) | "The gym is confirming your payment." |
+| Pending attempt on reopen (FR-46) | "We are confirming a payment of AMOUNT from DATE." |
+
+## Staff screens
+
+| Where | Exact text |
+|------|-----------|
+| Identity tick (FR-1) | "identity checked in person" |
+| Daily code (FR-31) | "Write this on the board." |
+| After a desk payment (FR-63) | "Recorded AMOUNT for NAME." |
+| Closeout (FR-64) | "All cash and transfers for today are entered." |
+
+## No PRD text exists for these. Ask before you write them.
+
+- The after hours handoff sentence (FR-52).
+- The working state shown after 2 seconds (PRD 7.9).
+- The message shown when the home screen hides a balance older than 24 hours (FR-11).
+
+## Open decision
+
+Several fixed strings open with "I": the first refusal, the stage budget error and the private read error. The developer's standing copy rule is that no sentence opens with "I". Until the developer decides, use the PRD wording above. Do not change them yourself. Why: the decision is the developer's, and a silent rewrite would hide it.
