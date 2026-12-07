@@ -1,0 +1,140 @@
+.page {
+  width: 100%;
+  padding: var(--space-screen-compact) var(--layout-page-inline-padding-compact);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-section-default);
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-04);
+}
+
+.heading {
+  font-family: var(--type-headline-small-emphasized-font-family);
+  font-size: var(--type-headline-small-emphasized-font-size);
+  font-weight: var(--type-headline-small-emphasized-font-weight);
+  line-height: var(--type-headline-small-emphasized-line-height);
+  letter-spacing: var(--type-headline-small-emphasized-letter-spacing);
+  color: var(--color-on-background);
+}
+
+.meta {
+  font-family: var(--type-body-small-font-family);
+  font-size: var(--type-body-small-font-size);
+  font-weight: var(--type-body-small-font-weight);
+  line-height: var(--type-body-small-line-height);
+  letter-spacing: var(--type-body-small-letter-spacing);
+  color: var(--color-on-surface-variant);
+}
+
+.statusStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-card-content-gap);
+}
+
+.card {
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+  padding: var(--space-card-default);
+  box-shadow: var(--shadow-1);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-08);
+}
+
+.cardLabel {
+  font-family: var(--type-label-medium-font-family);
+  font-size: var(--type-label-medium-font-size);
+  font-weight: var(--type-label-medium-font-weight);
+  line-height: var(--type-label-medium-line-height);
+  letter-spacing: var(--type-label-medium-letter-spacing);
+  color: var(--color-on-surface-variant);
+}
+
+.cardBody {
+  font-family: var(--type-body-large-font-family);
+  font-size: var(--type-body-large-font-size);
+  font-weight: var(--type-body-large-font-weight);
+  line-height: var(--type-body-large-line-height);
+  letter-spacing: var(--type-body-large-letter-spacing);
+  color: var(--color-on-surface);
+}
+
+.countRow {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-08);
+}
+
+.countFigure {
+  font-family: var(--type-display-small-emphasized-font-family);
+  font-size: var(--type-display-small-emphasized-font-size);
+  font-weight: var(--type-display-small-emphasized-font-weight);
+  line-height: var(--type-display-small-emphasized-line-height);
+  letter-spacing: var(--type-display-small-emphasized-letter-spacing);
+  font-variant-numeric: tabular-nums;
+  color: var(--color-primary);
+}
+
+.errorCard {
+  background-color: var(--color-error-container);
+  color: var(--color-on-error-container);
+  padding: var(--space-card-default);
+  box-shadow: var(--shadow-1);
+}
+
+.questionsSection {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-list-item-gap);
+}
+
+.sectionHeading {
+  font-family: var(--type-title-medium-font-family);
+  font-size: var(--type-title-medium-font-size);
+  font-weight: var(--type-title-medium-font-weight);
+  line-height: var(--type-title-medium-line-height);
+  letter-spacing: var(--type-title-medium-letter-spacing);
+  color: var(--color-on-background);
+}
+
+.questionList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-list-item-gap);
+}
+
+.questionButton {
+  width: 100%;
+  min-height: var(--sizing-button-compact-touch-height);
+  padding: var(--space-12) var(--space-card-default);
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+  box-shadow: var(--shadow-1);
+  text-align: left;
+  cursor: pointer;
+  font-family: var(--type-label-large-font-family);
+  font-size: var(--type-label-large-font-size);
+  font-weight: var(--type-label-large-font-weight);
+  line-height: var(--type-label-large-line-height);
+  letter-spacing: var(--type-label-large-letter-spacing);
+}
+
+.questionButton:hover {
+  background-color: var(--color-surface-container-high);
+}
+
+.questionNotice {
+  background-color: var(--color-surface-container-low);
+  color: var(--color-on-surface-variant);
+  padding: var(--space-12) var(--space-card-default);
+  font-family: var(--type-body-medium-font-family);
+  font-size: var(--type-body-medium-font-size);
+  font-weight: var(--type-body-medium-font-weight);
+  line-height: var(--type-body-medium-line-height);
+  letter-spacing: var(--type-body-medium-letter-spacing);
+}
