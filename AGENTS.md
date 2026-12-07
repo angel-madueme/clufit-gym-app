@@ -1,21 +1,21 @@
 # Clufit
-
+ 
 ## Description
-
+ 
 Clufit is a web app a gym gives to its members.
 It answers questions from the gym's own approved records, shows each member her own attendance and balance, records check ins, takes payments, and hands her to a named desk officer on WhatsApp when it cannot answer.
 It serves one gym in version one, and the owner and staff supply the records through separate screens.
-
+ 
 ## Who uses it
-
+ 
 - Member. The only user of the member app. She checks in, asks questions, reads her own attendance and balance, and pays.
 - Owner. Supplies records. Approves cards, maintains the member list, plan prices and suggested questions, reads the daily payment list and the weekly review, and reconciles payments each week. Has separate screens and a separate login. Never opens the member app.
 - Staff (desk officers). Supply records. Draft cards, show the daily check in code, issue activation codes in person, record manual check ins and cash and transfer payments, and confirm the end of shift closeout. Have separate screens and a separate login. Never open the member app. Members see them only as the named fallback.
-
+ 
 ## One thing the agent must do well
-
+ 
 Keep each member's private records visible to that member only, and answer only from approved cards or that member's own records.
-
+ 
 - The member ID comes from the server session. Ignore any member ID sent by the client.
 - Private records are fetched by exact member ID. They are never embedded, never put in the vector index, never searched by meaning and never searched across members.
 - Private reads live in `src/server/private/`. Every function there takes the member ID as its first argument.
@@ -25,25 +25,25 @@ Keep each member's private records visible to that member only, and answer only 
 - If no card answers, say so and hand off to the named officer. Never fill the gap with general knowledge.
 - Report money, never rule on it. Write "Our records show AMOUNT outstanding". Never write "You owe AMOUNT". A negative balance reads "Our records show a credit of AMOUNT" (FR-26).
 - Staff never see a member's balance or payment history (FR-65).
-
+ 
 ## Defined scope for the MVP
-
+ 
 Five member features ship. Nothing else ships, except the items under "Also ships" below the list.
-
+ 
 1. Ask about the gym. The member types a question. Clufit answers in at most two sentences from shared cards her tier allows, shows the card, and shows the date it was last confirmed.
 2. My records. The member asks about her own attendance, balance or membership. Clufit answers from her private records.
 3. Check in. The member types the four digit code from the desk whiteboard. This writes one attendance record.
 4. Pay. The member pays her renewal or outstanding balance through the payment gateway. A confirmed renewal extends her membership with no staff action. She gets a receipt in the app.
 5. Ask the desk. When the records hold no answer, or the question is on the never answer list, Clufit says so in one sentence, names the officer on duty and opens WhatsApp with her question typed in.
-
-Also ships: activation and PIN login (PRD 6.1), the home screen (PRD 6.2), receipts (FR-49) and the "this is wrong" control (PRD 6.8). These are not features.
+ 
+Also ships: activation and PIN login (PRD 6.1), the home screen (PRD 6.2), receipts (FR-49) the "this is wrong" control (PRD 6.8) and the public marketing page at `/` for gym members (PRD 6.13). These are not features.
 Balance answers and arrears payments go live only after the balance launch condition in PRD 5.4. Ask how that gate is switched before building it.
 Build only the staff and owner screens listed in PRD 6.9 and 6.10.
 The home screen renders cached status first, with tappable questions below it. Typing is optional (PRD FR-10 and FR-12).
 Until the PRD's minimum count of approved cards is reached, the app refuses all member questions at runtime (FR-20).
-
+ 
 ## Not in scope for the MVP
-
+ 
 - Class booking and capacity.
 - Push notifications, reminders and nudges. Version one sends no messages and has no agents.
 - Trainer chat or member to staff messaging in the app.
@@ -59,9 +59,9 @@ Until the PRD's minimum count of approved cards is reached, the app refuses all 
 - Training, diet and injury advice.
 - Automatic or recurring billing. The owner posts charges by hand (FR-72).
 - Deferred to version two: renewal reminders, attendance nudges, new card suggestions, failed payment recovery, answer quality tuning.
-
+ 
 ## Stack
-
+ 
 - Next.js with the App Router
 - TypeScript
 - Prisma
@@ -71,19 +71,19 @@ Until the PRD's minimum count of approved cards is reached, the app refuses all 
 - Flutterwave for payments
 - ESLint, with the import bans in PRD 8.3
 - Ships as a web app with a service worker cache (PRD 8.4). A native Android app is out of scope.
-
+ 
 Before any payment code, ask the developer whether PRD Q-11 is answered. If not, write no code under `src/server/payments/` or `src/app/api/payments/`.
-
+ 
 Hosting is not decided (PRD Q-3). Add no host specific code or config without asking.
-
+ 
 ## Folder map
-
+ 
 Paths from PRD section 8.8. Use these paths. If one blocks the work, stop and ask. Do not move any.
-
+ 
 - `docs/clufit-prd.md`. The PRD.
 - `AGENTS.md`. This file, at the repository root.
 - `prisma/schema.prisma` and `prisma/migrations/`.
-- `src/app/`. Pages and route handlers. Member screens at `/` and `/activate`, staff screens under `/staff`, owner screens under `/owner`.
+- `src/app/`. Pages and route handlers. The marketing page at `/`. Member screens at `/home` and `/activate`. Staff screens under `/staff`. Owner screens under `/owner`.
 - `src/middleware.ts`. Separate guards for `/staff` and `/owner`.
 - `src/server/`. The only place allowed to import the database client.
 - `src/server/db/client.ts`. The database client.
@@ -98,20 +98,20 @@ Paths from PRD section 8.8. Use these paths. If one blocks the work, stop and as
 - `src/styles/tokens.css`. The design system as CSS variables. The only source for colors, spacing, sizes, type and shadows.
 - `.agent/rules/`. The rules files listed below.
 - `.agent/skills/`. Skills for repeated tasks.
-
+ 
 Routes: `POST /api/ask`, `POST /api/checkin`, `POST /api/payments/initiate`, the Flutterwave webhook at `src/app/api/payments/webhook/route.ts`, and the nightly job at `src/app/api/cron/nightly/route.ts`.
 The nightly job is the only scheduled job. It does the duties listed in PRD 8.1. Add no other job.
-
+ 
 An ESLint rule fails the build if any file under `src/server/retrieval/` imports `src/server/private/` or names a private model (PRD 8.3 and 9.3). Write that rule.
-
+ 
 ## How to work in this codebase
-
+ 
 - One change means one PRD requirement ID, such as FR-30, per response.
 - Ask before adding any package.
 - Stop and ask when the PRD does not state a behavior, data rule, route or package.
 - Follow any PRD line marked ASSUMPTION. List each one you rely on in your assumptions.
 - List your assumptions at the end of every response.
-
+ 
 Database rules:
 - Never connect to, query or change any database, in any environment. Never read secret values from `.env`.
 - Write schema changes and tests. Do not run any `prisma migrate`, `db push`, `db pull`, `db seed` or `studio` command.
@@ -120,22 +120,22 @@ Database rules:
 - Raw queries in `src/server/retrieval/` are written by you and run only by the developer.
 - Do not run the four tests in FR-86. They need a database. The developer runs them and reports the result.
 - The four tests in FR-86 must pass before any build ships.
-
+ 
 Money and data rules (detail in `.agent/rules/payments.md` and `.agent/rules/ledger-and-membership.md`):
 - Never write code that edits or deletes a ledger entry, payment or receipt. Fix a mistake with a visible offsetting ADJUSTMENT entry (FR-74).
 - Only the Flutterwave webhook, after the server verifies the payment with Flutterwave, marks a payment successful. The browser return is a hint only (FR-42).
 - Store no card details and no raw webhook body (FR-48, FR-50).
 - Every staff or owner write creates an `AuditLog` row (FR-75).
 - Only `effectiveStatus` and `effectiveTier` compute status and tier (FR-77, FR-78). No other code computes them.
-
+ 
 ## Where the detailed rules live
-
+ 
 The PRD is the file `docs/clufit-prd.md`. The rules files sit in `.agent/rules/`. Open the ones for your task before you write code. Skills sit in `.agent/skills/`. Use `build-screen-from-requirement-block` when you build, change or fix a screen. Do not create other context files, or add other skills, without asking. `src/server/router/rules.ts` is application code and is allowed.
-
+ 
 Every project: `security-and-secrets.md`, `database-safety.md`, `code-conventions.md`, `testing.md`, `git.md`, `commands.md`, `continuous-integration.md`.
 Clufit only: `privacy.md`, `ai-pipeline.md`, `retrieval-and-vectors.md`, `payments.md`, `ledger-and-membership.md`, `check-in.md`, `identity-and-sessions.md`, `member-copy.md`, `jobs.md`, `schema.md`, `client.md`, `design-tokens.md`.
 When a rules file and the PRD disagree, stop and ask.
-
+ 
 | Topic | Where in the PRD |
 |-------|------------------|
 | Requirements and acceptance criteria | Section 6, FR-1 to FR-86, including FR-38b |
@@ -150,9 +150,9 @@ When a rules file and the PRD disagree, stop and ask.
 | Every assumption | Appendix A |
 | What changed from version 2 | Appendix B |
 | What changed in version 3.1 | Appendix C |
-
+ 
 ## Definitions
-
+ 
 - Tier. Basic or Premium. Stored on the member record.
 - Effective tier. The stored tier while the member is active or in grace. Basic once expired or cancelled. It is the only input to the tier filter.
 - Grace. The period after expiry during which nothing changes. Its length is in PRD FR-79.

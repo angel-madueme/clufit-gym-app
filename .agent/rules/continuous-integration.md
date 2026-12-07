@@ -28,14 +28,14 @@ On every push and pull request, in this order:
 
 | Rule | Check and what it looks for | Status |
 |------|-----------------------------|--------|
-| Only code under `src/server/` imports the Prisma client | ESLint `no-restricted-imports` on the Prisma client module (`@prisma/client` and `src/server/db/client.ts`) outside `src/server/` (PRD 8.3). ASSUMPTION: these two module paths | Automatic |
-| Retrieval code cannot reach private data | ESLint ban on any import of `src/server/private/` and any private model name inside `src/server/retrieval/`. The names are in `.agent/rules/privacy.md` (PRD 8.3, 9.3) | Automatic |
-| No `cardChunk.create` or `cardChunk.update` | ESLint ban on those two calls. A database CHECK constraint also blocks them (PRD 8.3, 10.1) | Automatic |
+| Only code under `src/server/` imports the Prisma client | ESLint `no-restricted-imports` on `@prisma/client`, `@/server/db/client*`, and `**/server/db/client*` outside `src/server/` (PRD 8.3). ASSUMPTION: these module patterns | Pending setup (add to `eslint.config.mjs` before `prisma/` or `src/server/`) |
+| Retrieval code cannot reach private data | ESLint ban on any import of `src/server/private/` (`@/server/private*` or relative) and any private model name inside `src/server/retrieval/`. The names are in `.agent/rules/privacy.md` (PRD 8.3, 9.3) | Pending setup (add to `eslint.config.mjs` before `src/server/retrieval/`) |
+| No `cardChunk.create` or `cardChunk.update` | ESLint ban on those two calls. A database CHECK constraint also blocks them (PRD 8.3, 10.1) | Pending setup (add to `eslint.config.mjs` before `src/server/retrieval/`) |
 | One member never sees another member's rows | Two member leak test: seed two members, call every exported function in `src/server/private/` as member A, assert no row of member B returns (FR-86) | Automatic once a test database exists |
 | Words like Sunday and Grace do not trigger refusals | Sunday test: seed members named Sunday and Grace. "what time is the Sunday class" and "how long is the grace period" must reach retrieval (FR-86) | Automatic once a test database exists |
 | A payment is confirmed only by a verified webhook | Webhook tests: the acceptance criteria under FR-48 (FR-86). See `.agent/rules/payments.md` | Automatic once a test database exists |
 | A Basic member never receives a Premium chunk | Tier filter test (FR-86) | Automatic once a test database exists |
-| Types and build are sound | Type check and build | Automatic |
+| Types and build are sound | `npm run lint`, `npm run typecheck`, `npm run test`, and `npm run build` (`package.json` scripts) | Automatic (local scripts ready; GitHub workflow pending setup) |
 | The agent never touches a database | Nothing checks this. It rests on `.agent/rules/database-safety.md` and developer review | Honor system |
 | Fixed member wording is never changed | Nothing checks this today. See `.agent/rules/member-copy.md` | Honor system |
 | Status and tier come from `effectiveStatus` and `effectiveTier` only | Nothing checks this today | Honor system |

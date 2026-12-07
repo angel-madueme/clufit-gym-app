@@ -40,7 +40,7 @@ The cookie flags, the Origin check and the JSON content type check are in `.agen
 
 ## Staff and owner login (FR-76)
 
-- Staff and owner use separate routes (`/staff`, `/owner`), separate guard logic in `src/middleware.ts`, a separate cookie and a separate session table. They are never reachable from the member app. Why: staff screens hold powers a member must never reach.
+- Staff and owner use separate routes (`/staff`, `/owner`), separate guard logic in `src/proxy.ts` (Next.js 16 Proxy, replacing `middleware.ts`), a separate cookie and a separate session table. They are never reachable from the member app. Why: staff screens hold powers a member must never reach.
 - Login is email and password, hashed with scrypt. A session lasts 12 hours. Five failures lock the account for 15 minutes.
 - The owner account should add an authenticator app code (TOTP). It is optional for staff. ASSUMPTION. Why: the owner login controls approvals and payment backdating, and TOTP costs nothing.
 

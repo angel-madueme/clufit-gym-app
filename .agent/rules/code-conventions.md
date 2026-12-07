@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: "**/*.ts, **/*.tsx"
+globs: "**/*.ts, **/*.tsx, **/*.mts, **/*.mjs, **/*.css"
 description: "Use when adding or editing any code: TypeScript style, module boundaries, error handling and how wide a change may be."
 ---
 
@@ -20,7 +20,7 @@ Load this file for every change that adds or edits code.
 
 - Each outside service is touched in exactly one module: the database, the AI model, the payment gateway. The rest of the code calls that module. Why: a change of vendor or version then touches one file.
 - Server code is never imported into a client component. Why: it would ship server code, and maybe secrets, to the browser.
-- Start every module under `src/server/` with `import "server-only";` so the build fails if a client component imports it. ASSUMPTION: the `server-only` package is the guard, and the PRD does not name it. If it is not installed, ask before adding it. Why: the build then catches a leak that a reviewer could miss.
+- Start every module under `src/server/` with `import "server-only";` so the build fails if a client component imports it. ASSUMPTION: the `server-only` package is the guard, and the PRD does not name it. It is not yet installed in `package.json`; ask before adding it when creating the first `src/server/` module. Why: the build then catches a leak that a reviewer could miss.
 
 ## Errors
 

@@ -15,7 +15,7 @@ Load this file for every change that adds behavior, fixes a bug or edits a test.
 - Never mock the thing under test. Mock only outside services such as the network. Why: a mocked subject proves nothing.
 - Name each test for the behavior it proves, for example "refuses a second check in on the same day". Why: the failure message then tells the reader what broke.
 - Tests give the same result every run. Fix the date. Use no real network and no real keys. Test data is fake. Why: a test that varies cannot be trusted.
-- Use the test runner the repo already has, and put tests in `tests/`. Do not add a runner without asking. Why: two runners split the suite.
+- Use Vitest (`npm test` / `vitest.config.mts`, the test runner already in the repo) and put tests in `tests/`. Do not add another runner without asking. Why: two runners split the suite.
 - The four tests in FR-86 must exist and stay. Their definitions and files are in `.agent/rules/continuous-integration.md`. Why: they guard the privacy, payment and tier rules.
 
 ## Who runs what

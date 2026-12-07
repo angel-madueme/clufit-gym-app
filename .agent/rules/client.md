@@ -1,6 +1,6 @@
 ---
 trigger: glob
-globs: "public/sw.js, src/app/**/*.tsx"
+globs: "public/sw.js, src/app/**/*.ts, src/app/**/*.tsx, src/app/**/*.css"
 description: "Use when changing the service worker, the home screen cache or any screen that works offline or shows cached status."
 ---
 
@@ -26,7 +26,7 @@ Load this file for the service worker and for any screen that shows cached data.
 ## The balance
 
 - Show the balance as "Recorded up to DATE", where DATE is the latest end of shift closeout (FR-11). Why: the balance is only as current as the desk's last closeout.
-- Hide the figure when the cached balance is more than 24 hours old. Show "Open to refresh" instead (FR-11). Why: an old balance is worse than none.
+- Hide the figure when the cached balance is more than 24 hours old. Show "Open to refresh." instead (FR-11). Why: an old balance is worse than none.
 - Before the balance launch condition in PRD 5.4 is met, show no balance at all (FR-11). Why: balances are not trusted until the desk has run clean.
 - Tapping the balance opens the ledger. Take every string from `.agent/rules/member-copy.md`.
 
