@@ -21,7 +21,9 @@ export function WelcomePageContent() {
 
               <div className={styles.heroCopy}>
                 <h1 className={styles.headline}>
-                  Your gym. Your membership. Your records.
+                  <span className={styles.headlineLine}>Your gym.</span>{" "}
+                  <span className={styles.headlineLine}>Your membership.</span>{" "}
+                  <span className={styles.headlineLine}>Your records.</span>
                 </h1>
                 <p className={styles.subcopy}>
                   Get reliable answers from your gym&apos;s records, check in,

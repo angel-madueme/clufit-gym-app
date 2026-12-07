@@ -69,11 +69,15 @@ describe("Welcome page marketing sections (FR-87)", () => {
     const { heroSection } = getHeroFrames(container);
 
     expect(screen.queryByText("For gym owners")).not.toBeInTheDocument();
+    const heroHeading = within(heroSection).getByRole("heading", {
+      name: "Your gym. Your membership. Your records.",
+    });
+    expect(heroHeading).toBeInTheDocument();
     expect(
-      within(heroSection).getByRole("heading", {
-        name: "Your gym. Your membership. Your records.",
-      })
-    ).toBeInTheDocument();
+      Array.from(heroHeading.querySelectorAll("span")).map(
+        (node) => node.textContent
+      )
+    ).toEqual(["Your gym.", "Your membership.", "Your records."]);
     expect(
       within(heroSection).getByText(
         "Get reliable answers from your gym's records, check in, track your visits, and renew your membership without waiting in line"

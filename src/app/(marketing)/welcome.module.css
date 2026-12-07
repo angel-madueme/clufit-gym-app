@@ -303,14 +303,24 @@
 }
 
 .headline {
-  font-family: var(--type-headline-medium-emphasized-font-family);
-  font-size: var(--type-headline-medium-emphasized-font-size);
-  font-weight: var(--type-headline-medium-emphasized-font-weight);
-  line-height: var(--type-headline-medium-emphasized-line-height);
-  letter-spacing: var(--type-headline-medium-emphasized-letter-spacing);
+  max-width: var(--layout-headline-max-width);
+  font-family: var(--type-display-large-font-family);
+  font-size: clamp(
+    var(--type-display-large-min-font-size),
+    var(--type-display-large-fluid-font-size),
+    var(--type-display-large-font-size)
+  );
+  font-weight: var(--type-display-large-font-weight);
+  line-height: var(--type-display-large-line-height);
+  letter-spacing: var(--type-display-large-letter-spacing);
   color: var(--color-on-background);
   animation: heroFadeUp var(--motion-duration-slow) var(--motion-ease-standard)
     var(--motion-stagger-step) both;
+}
+
+.headlineLine {
+  display: block;
+  white-space: nowrap;
 }
 
 .subcopy {
@@ -1392,14 +1402,6 @@
     padding-block: var(--space-48) var(--space-64);
   }
 
-  .headline {
-    font-family: var(--type-display-small-emphasized-font-family);
-    font-size: var(--type-display-small-emphasized-font-size);
-    font-weight: var(--type-display-small-emphasized-font-weight);
-    line-height: var(--type-display-small-emphasized-line-height);
-    letter-spacing: var(--type-display-small-emphasized-letter-spacing);
-  }
-
   .sectionHeadline {
     font-family: var(--type-headline-large-emphasized-font-family);
     font-size: var(--type-headline-large-emphasized-font-size);
@@ -1481,14 +1483,6 @@
 
   .gradientFrame {
     padding: var(--space-frame-padding-large);
-  }
-
-  .headline {
-    font-family: var(--type-display-medium-emphasized-font-family);
-    font-size: var(--type-display-medium-emphasized-font-size);
-    font-weight: var(--type-display-medium-emphasized-font-weight);
-    line-height: var(--type-display-medium-emphasized-line-height);
-    letter-spacing: var(--type-display-medium-emphasized-letter-spacing);
   }
 }
 

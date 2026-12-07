@@ -342,6 +342,7 @@
   --layout-page-inline-padding-spacious: 24px;
   --layout-default-grid-gap: 12px;
   --layout-container-max-width: 1200px;
+  --layout-headline-max-width: 720px;
   --layout-stage-length: 60vh;
   --layout-menu-perspective: 1200px;
   /* breakpoint medium 768px */
@@ -378,6 +379,8 @@
   --type-weight-bold: 700;
   --type-display-large-font-family: var(--font-space-grotesk), "Space Grotesk", sans-serif;
   --type-display-large-font-size: 4.5rem;
+  --type-display-large-min-font-size: 2rem;
+  --type-display-large-fluid-font-size: 6vw;
   --type-display-large-line-height: 1.111;
   --type-display-large-font-weight: 400;
   --type-display-large-letter-spacing: -1.5px;
