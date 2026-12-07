@@ -20,26 +20,25 @@ export function WelcomePageContent() {
               <DotGrid />
 
               <div className={styles.heroCopy}>
-                <h1 className={styles.headline}>
-                  <span className={styles.headlineLine}>Your gym.</span>{" "}
-                  <span className={styles.headlineLine}>Your membership.</span>{" "}
-                  <span className={styles.headlineLine}>Your records.</span>
-                </h1>
-                <p className={styles.subcopy}>
-                  Get reliable answers from your gym&apos;s records, check in,
-                  track your visits, and renew your membership without waiting
-                  in line
-                </p>
-
-                <div className={styles.heroActionsColumn}>
-                  <div className={styles.heroActions}>
-                    <Link href="/activate" className={styles.buttonPrimary}>
-                      Get Started
-                    </Link>
-                  </div>
-                  <p className={styles.heroNote}>
-                    No activation code yet? Ask at your gym&apos;s front desk
+                <div className={styles.heroTextGroup}>
+                  <h1 className={styles.headline}>
+                    <span className={styles.headlineLine}>Your gym.</span>{" "}
+                    <span className={styles.headlineLine}>
+                      Your membership.
+                    </span>{" "}
+                    <span className={styles.headlineLine}>Your records.</span>
+                  </h1>
+                  <p className={styles.subcopy}>
+                    Get reliable answers from your gym&apos;s records, check in,
+                    track your visits, and renew your membership without waiting
+                    in line
                   </p>
+                </div>
+
+                <div className={styles.heroActions}>
+                  <Link href="/activate" className={styles.buttonPrimary}>
+                    Get Started
+                  </Link>
                 </div>
               </div>
             </div>
