@@ -1,9 +1,14 @@
 // no database
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import WelcomePage from "@/app/(marketing)/page";
 import { WelcomePageContent } from "@/app/(marketing)/welcome-page-content";
 import {
+  getFeatureBarTransform,
   getStageFromProgress,
   getTargetScrollYForStage,
   getTrackScrollProgress,
@@ -78,16 +83,19 @@ describe("Welcome page marketing sections (FR-87)", () => {
         (node) => node.textContent
       )
     ).toEqual(["Your gym.", "Your membership.", "Your records."]);
+    const subcopy = within(heroSection).getByText(
+      "Get reliable answers from your gym's records, check in, track your visits, and renew your membership without waiting in line"
+    );
+    expect(subcopy).toBeInTheDocument();
+    expect(heroHeading.parentElement).toBe(subcopy.parentElement);
     expect(
-      within(heroSection).getByText(
-        "Get reliable answers from your gym's records, check in, track your visits, and renew your membership without waiting in line"
-      )
-    ).toBeInTheDocument();
-    expect(
-      within(heroSection).getByText(
+      within(heroSection).queryByText(
         "No activation code yet? Ask at your gym's front desk"
       )
-    ).toBeInTheDocument();
+    ).not.toBeInTheDocument();
+    expect(
+      within(heroSection).queryByText(/front desk/i)
+    ).not.toBeInTheDocument();
 
     const heroLinks = within(heroSection).getAllByRole("link");
     expect(heroLinks).toHaveLength(1);
@@ -299,13 +307,13 @@ describe("Welcome page marketing sections (FR-87)", () => {
     const narrowCard = within(narrowFrame).getByRole("button");
 
     expect(narrowCard).toHaveAttribute("data-animation-state", "static");
-    expect(narrowCard).toHaveAttribute("data-play-count", "1");
+    expect(narrowCard).toHaveAttribute("data-play-count", "0");
 
     fireEvent.mouseEnter(narrowCard);
     fireEvent.focus(narrowCard);
     fireEvent.click(narrowCard);
 
-    expect(narrowCard).toHaveAttribute("data-play-count", "1");
+    expect(narrowCard).toHaveAttribute("data-play-count", "0");
     expect(narrowCard).toHaveAttribute("data-animation-state", "static");
   });
 
@@ -398,7 +406,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
     expect(
       Array.from(featureButtons).map(
         (btn) =>
-          btn.querySelector("span:nth-child(2) > span:first-child")?.textContent
+          btn.querySelector("span:first-child > span:first-child")?.textContent
       )
     ).toEqual(expectedTitles);
 
@@ -637,6 +645,27 @@ describe("Welcome page marketing sections (FR-87)", () => {
       )
     ).toBeInTheDocument();
     expect(scrollToMock).not.toHaveBeenCalled();
+
+    const featureList = rows[0]?.parentElement as HTMLElement;
+    const rails = featureList.querySelectorAll("[data-measured]");
+    expect(rails).toHaveLength(1);
+    const rail = rails[0] as HTMLElement;
+    expect(rail).toHaveAttribute("aria-hidden", "true");
+    expect(rail.style.getPropertyValue("--bar-fill-scale")).toBe("1");
+    for (const row of rows) {
+      expect(row.querySelector("[data-measured]")).toBeNull();
+    }
+
+    const recordsPanel = whatItDoes.querySelector(
+      '[data-illustration="records"]'
+    ) as HTMLElement;
+    const renewPanel = whatItDoes.querySelector(
+      '[data-illustration="renew"]'
+    ) as HTMLElement;
+    expect(recordsPanel).toHaveAttribute("data-active", "true");
+    expect(recordsPanel).toHaveAttribute("aria-hidden", "false");
+    expect(renewPanel).toHaveAttribute("data-active", "false");
+    expect(renewPanel).toHaveAttribute("aria-hidden", "true");
   });
 
   it("Uses reduced motion with no smooth scrolling and final states in What It Does", () => {
@@ -820,5 +849,257 @@ describe("Welcome page marketing sections (FR-87)", () => {
     expect(
       screen.queryByRole("dialog", { name: "Menu" })
     ).not.toBeInTheDocument();
+  });
+
+  it("Sizes every marketing button with padding only and no fixed height or width", () => {
+    const css = readFileSync(
+      resolve(process.cwd(), "src/app/(marketing)/welcome.module.css"),
+      "utf8"
+    );
+    const buttonSelectors = [
+      ".menuButton",
+      ".menuCloseButton",
+      ".buttonPrimary",
+      ".buttonPrimaryCompact",
+      ".buttonPrimaryDisabled",
+      ".buttonPrimaryCompactDisabled",
+      ".buttonSecondary",
+      ".chipButton",
+      ".handoffButton",
+      ".featureRow",
+      ".wrongControl",
+    ];
+
+    for (const selector of buttonSelectors) {
+      const escaped = selector.replace(".", "\\.");
+      const blockRegex = new RegExp(
+        `(?:^|\\n)[^{}]*${escaped}(?=[\\s,{])[^{]*\\{([^}]*)\\}`,
+        "g"
+      );
+      const matches = Array.from(css.matchAll(blockRegex));
+      expect(matches.length).toBeGreaterThan(0);
+
+      for (const match of matches) {
+        const declarations = match[1] ?? "";
+        expect(declarations).not.toMatch(
+          /(?:^|[;\s])(?:min-height|min-width|height|width)\s*:/i
+        );
+        expect(declarations).not.toMatch(/--sizing-button|--sizing-icon-button/);
+      }
+    }
+  });
+
+  it("Matches server render state on initial browser hydration across all previews without hydration warnings", async () => {
+    mockMatchMedia(true, true);
+
+    const observerCallbacks: IntersectionObserverCallback[] = [];
+    class MockIntersectionObserver implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = "";
+      readonly scrollMargin = "";
+      readonly thresholds = [];
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallbacks.push(cb);
+      }
+      disconnect() {}
+      observe() {}
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+      unobserve() {}
+    }
+
+    const originalIO = window.IntersectionObserver;
+    Object.defineProperty(window, "IntersectionObserver", {
+      configurable: true,
+      writable: true,
+      value: MockIntersectionObserver,
+    });
+
+    const consoleErrorSpy = vi
+      .spyOn(console, "error")
+      .mockImplementation(() => {});
+
+    const serverHtml = renderToString(<WelcomePage />);
+    expect(serverHtml).toContain('data-animation-state="idle"');
+    expect(serverHtml).toContain('data-play-count="0"');
+    expect(serverHtml).toContain('data-in-view="true"');
+    expect(serverHtml).toContain('data-reduced-motion="false"');
+    expect(serverHtml).toContain('data-mode="mobile-accordion"');
+    expect(serverHtml).toContain('data-measured="false"');
+
+    const container = document.createElement("div");
+    document.body.appendChild(container);
+    container.innerHTML = serverHtml;
+
+    let root: ReturnType<typeof hydrateRoot> | null = null;
+    try {
+      await act(async () => {
+        root = hydrateRoot(container, <WelcomePage />);
+      });
+
+      const hydrationCalls = consoleErrorSpy.mock.calls.filter((args) =>
+        args.some(
+          (arg) =>
+            typeof arg === "string" && /hydrat|did not match/i.test(arg)
+        )
+      );
+      expect(hydrationCalls).toHaveLength(0);
+
+      const { narrowFrame } = getHeroFrames(container);
+      const narrowCard = within(narrowFrame).getByRole("button");
+      expect(narrowCard).toHaveAttribute("data-animation-state", "static");
+      expect(narrowCard).toHaveAttribute("data-play-count", "0");
+    } finally {
+      await act(async () => {
+        root?.unmount();
+      });
+      container.remove();
+      Object.defineProperty(window, "IntersectionObserver", {
+        configurable: true,
+        writable: true,
+        value: originalIO,
+      });
+    }
+  });
+
+  it("Uses IntersectionObserver in CheckinPreview so initial client state is idle before view entry", () => {
+    mockMatchMedia(false, true);
+
+    const observerCallbacks: IntersectionObserverCallback[] = [];
+    class MockIntersectionObserver implements IntersectionObserver {
+      readonly root = null;
+      readonly rootMargin = "";
+      readonly scrollMargin = "";
+      readonly thresholds = [];
+      constructor(cb: IntersectionObserverCallback) {
+        observerCallbacks.push(cb);
+      }
+      disconnect() {}
+      observe() {}
+      takeRecords(): IntersectionObserverEntry[] {
+        return [];
+      }
+      unobserve() {}
+    }
+
+    const originalIO = window.IntersectionObserver;
+    Object.defineProperty(window, "IntersectionObserver", {
+      configurable: true,
+      writable: true,
+      value: MockIntersectionObserver,
+    });
+
+    try {
+      const { container } = render(<WelcomePage />);
+      const { narrowFrame } = getHeroFrames(container);
+      const narrowCard = within(narrowFrame).getByRole("button");
+
+      expect(narrowCard).toHaveAttribute("data-animation-state", "idle");
+      expect(narrowCard).toHaveAttribute("data-play-count", "0");
+
+      act(() => {
+        for (const callback of observerCallbacks) {
+          callback(
+            [{ isIntersecting: true } as IntersectionObserverEntry],
+            {} as IntersectionObserver
+          );
+        }
+      });
+
+      expect(narrowCard).toHaveAttribute("data-animation-state", "playing");
+      expect(narrowCard).toHaveAttribute("data-play-count", "1");
+
+      fireEvent.mouseEnter(narrowCard);
+      expect(narrowCard).toHaveAttribute("data-play-count", "2");
+    } finally {
+      Object.defineProperty(window, "IntersectionObserver", {
+        configurable: true,
+        writable: true,
+        value: originalIO,
+      });
+    }
+  });
+
+  it("Computes single-bar position and scale for first, middle, last rows, 0/100% progress, mobile, and reduced motion", () => {
+    const firstRow = getFeatureBarTransform({
+      rowIndex: 0,
+      rowCount: 6,
+      rowTop: 1,
+      rowHeight: 80,
+      listHeight: 487,
+      dividerHeight: 1,
+      stageProgress: 0.5,
+      isDesktop: true,
+      prefersReducedMotion: false,
+    });
+    expect(firstRow).toEqual({
+      startPx: 0,
+      spanPx: 81,
+      windowScaleY: 81 / 487,
+      fillScaleY: 0.5,
+    });
+
+    const middleRow = getFeatureBarTransform({
+      rowIndex: 2,
+      rowCount: 6,
+      rowTop: 162,
+      rowHeight: 81,
+      listHeight: 487,
+      dividerHeight: 1,
+      stageProgress: 0,
+      isDesktop: true,
+      prefersReducedMotion: false,
+    });
+    expect(middleRow).toEqual({
+      startPx: 163,
+      spanPx: 80,
+      windowScaleY: 80 / 487,
+      fillScaleY: 0,
+    });
+
+    const lastRowFull = getFeatureBarTransform({
+      rowIndex: 5,
+      rowCount: 6,
+      rowTop: 405,
+      rowHeight: 81,
+      listHeight: 487,
+      dividerHeight: 1,
+      stageProgress: 1,
+      isDesktop: true,
+      prefersReducedMotion: false,
+    });
+    expect(lastRowFull).toEqual({
+      startPx: 406,
+      spanPx: 81,
+      windowScaleY: 81 / 487,
+      fillScaleY: 1,
+    });
+
+    const mobileRow = getFeatureBarTransform({
+      rowIndex: 2,
+      rowCount: 6,
+      rowTop: 162,
+      rowHeight: 81,
+      listHeight: 487,
+      dividerHeight: 1,
+      stageProgress: 0.25,
+      isDesktop: false,
+      prefersReducedMotion: false,
+    });
+    expect(mobileRow.fillScaleY).toBe(1);
+
+    const reducedMotionRow = getFeatureBarTransform({
+      rowIndex: 2,
+      rowCount: 6,
+      rowTop: 162,
+      rowHeight: 81,
+      listHeight: 487,
+      dividerHeight: 1,
+      stageProgress: 0.25,
+      isDesktop: true,
+      prefersReducedMotion: true,
+    });
+    expect(reducedMotionRow.fillScaleY).toBe(1);
   });
 });

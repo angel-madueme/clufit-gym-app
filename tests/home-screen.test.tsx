@@ -1,4 +1,6 @@
 // no database
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { formatClufitDate, formatClufitTime } from "@/app/home/format-date";
@@ -110,5 +112,20 @@ describe("Home screen (PRD 6.2, FR-10 to FR-13)", () => {
 
   it("Exports the Home page title metadata", () => {
     expect(homeMetadata).toEqual({ title: "Home" });
+  });
+
+  it("Sizes suggested question buttons with padding only and no fixed height or width", () => {
+    const css = readFileSync(
+      resolve(process.cwd(), "src/app/home/home-screen.module.css"),
+      "utf8"
+    );
+    const match = css.match(/\.questionButton\s*\{([^}]*)\}/);
+    expect(match).not.toBeNull();
+    const declarations = match?.[1] ?? "";
+    expect(declarations).not.toMatch(
+      /(?:^|[;\s])(?:min-height|min-width|height|width)\s*:/i
+    );
+    expect(declarations).not.toMatch(/--sizing-/);
+    expect(declarations).toMatch(/padding\s*:\s*var\(--space-/);
   });
 });
