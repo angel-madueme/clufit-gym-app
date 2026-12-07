@@ -1,19 +1,52 @@
-import type { Metadata } from "next";
-import { DM_Sans, Space_Grotesk } from "next/font/google";
+// Rule: every new page must export its own title.
+import type { Metadata, Viewport } from "next";
+import localFont from "next/font/local";
+import { readBackgroundThemeColors } from "./read-theme-colors";
 import "../styles/tokens.css";
 import "./globals.css";
 
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const spaceGrotesk = localFont({
+  src: [
+    {
+      path: "../fonts/space-grotesk/space-grotesk-latin-wght-normal.woff2",
+      weight: "400 700",
+      style: "normal",
+    },
+    {
+      path: "../fonts/space-grotesk/space-grotesk-latin-ext-wght-normal.woff2",
+      weight: "400 700",
+      style: "normal",
+    },
+  ],
+  display: "swap",
   variable: "--font-space-grotesk",
 });
 
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+const dmSans = localFont({
+  src: [
+    {
+      path: "../fonts/dm-sans/dm-sans-latin-wght-normal.woff2",
+      weight: "400 700",
+      style: "normal",
+    },
+    {
+      path: "../fonts/dm-sans/dm-sans-latin-ext-wght-normal.woff2",
+      weight: "400 700",
+      style: "normal",
+    },
+  ],
+  display: "swap",
   variable: "--font-dm-sans",
 });
+
+const themeColors = readBackgroundThemeColors();
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: themeColors.light },
+    { media: "(prefers-color-scheme: dark)", color: themeColors.dark },
+  ],
+};
 
 export const metadata: Metadata = {
   title: {

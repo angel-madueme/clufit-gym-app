@@ -109,8 +109,6 @@
 }
 
 .questionButton {
-  width: 100%;
-  min-height: var(--sizing-button-compact-touch-height);
   padding: var(--space-12) var(--space-card-default);
   background-color: var(--color-surface);
   color: var(--color-on-surface);
@@ -137,4 +135,47 @@
   font-weight: var(--type-body-medium-font-weight);
   line-height: var(--type-body-medium-line-height);
   letter-spacing: var(--type-body-medium-letter-spacing);
+}
+
+@media (forced-colors: active) {
+  .page {
+    background-color: Canvas;
+    color: CanvasText;
+  }
+
+  .heading,
+  .meta,
+  .cardLabel,
+  .cardBody,
+  .countFigure,
+  .sectionHeading {
+    color: CanvasText;
+  }
+
+  .card,
+  .errorCard,
+  .questionNotice {
+    background-color: Canvas;
+    color: CanvasText;
+    border: var(--border-width-thin) solid CanvasText;
+    box-shadow: none;
+  }
+
+  .questionButton {
+    background-color: ButtonFace;
+    color: ButtonText;
+    border: var(--border-width-thin) solid ButtonText;
+    box-shadow: none;
+  }
+
+  .questionButton:hover {
+    background-color: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+
+  .questionButton:focus-visible {
+    outline: var(--focus-ring-width) solid Highlight;
+    outline-offset: var(--focus-ring-offset);
+  }
 }

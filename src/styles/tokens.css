@@ -1,6 +1,8 @@
 /* Design system source of truth. Converted once from design-tokens.tokens.json. Edit this file to change the design system. UI code uses color role variables only. Never use --primitive-* in a component. */
 
 :root {
+  color-scheme: light dark;
+
   /* Primitives: Color Palettes, Supplementary Surfaces, Sources & Unmapped */
   --primitive-primary-0: #000000;
   --primitive-primary-10: #001355;
@@ -244,6 +246,7 @@
   --color-surface-container-high: var(--primitive-neutral-surface-94);
   --color-surface-container-highest: var(--primitive-neutral-surface-92);
   --color-outline-variant: var(--primitive-neutral-variant-source);
+  --color-border-control: var(--color-outline-variant);
   --color-inverse-surface: var(--primitive-neutral-source);
   --color-inverse-on-surface: var(--primitive-primary-100);
   --color-scrim: var(--primitive-unmapped-10172b);
@@ -271,6 +274,14 @@
   --focus-ring-width: 2px;
   --focus-ring-offset: var(--space-02);
   --focus-ring-color: var(--color-primary);
+
+  /* Button */
+  --button-primary-padding-block: 14px;
+  --button-secondary-padding-block: 13px;
+  --button-compact-padding-block: 14px;
+  --button-chip-padding-block: 13px;
+  --button-handoff-padding-block: 13px;
+  --button-icon-padding: 11px;
 
   /* Shadows (Light Default) */
   --shadow-1: 0px 1px 2px 0px rgba(25, 35, 63, 0.03), 0px 0px 1px 0px rgba(25, 35, 63, 0.02);
@@ -342,7 +353,8 @@
   --layout-page-inline-padding-spacious: 24px;
   --layout-default-grid-gap: 12px;
   --layout-container-max-width: 1200px;
-  --layout-headline-max-width: 720px;
+  --layout-headline-max-width: 540px;
+  --layout-section-content-gap: 60px;
   --layout-stage-length: 60vh;
   --layout-menu-perspective: 1200px;
   /* breakpoint medium 768px */
@@ -377,12 +389,12 @@
   --type-weight-medium: 500;
   --type-weight-semibold: 600;
   --type-weight-bold: 700;
-  --type-display-large-font-family: var(--font-space-grotesk), "Space Grotesk", sans-serif;
-  --type-display-large-font-size: 4.5rem;
+  --type-display-large-font-family: var(--type-headline-large-emphasized-font-family);
+  --type-display-large-font-size: 4rem;
   --type-display-large-min-font-size: 2rem;
-  --type-display-large-fluid-font-size: 6vw;
-  --type-display-large-line-height: 1.111;
-  --type-display-large-font-weight: 400;
+  --type-display-large-fluid-font-size: 11vw;
+  --type-display-large-line-height: 1.2;
+  --type-display-large-font-weight: var(--type-headline-large-emphasized-font-weight);
   --type-display-large-letter-spacing: -1.5px;
   --type-display-medium-font-family: var(--font-space-grotesk), "Space Grotesk", sans-serif;
   --type-display-medium-font-size: 3.25rem;
@@ -405,7 +417,7 @@
   --type-headline-medium-font-weight: 400;
   --type-headline-medium-letter-spacing: -0.3px;
   --type-headline-small-font-family: var(--font-space-grotesk), "Space Grotesk", sans-serif;
-  --type-headline-small-font-size: 1.5rem;
+  --type-headline-small-font-size: 1.75rem;
   --type-headline-small-line-height: 1.333;
   --type-headline-small-font-weight: 400;
   --type-headline-small-letter-spacing: -0.2px;
@@ -476,11 +488,11 @@
   --type-headline-large-emphasized-letter-spacing: -0.5px;
   --type-headline-medium-emphasized-font-family: var(--font-space-grotesk), "Space Grotesk", sans-serif;
   --type-headline-medium-emphasized-font-size: 2rem;
-  --type-headline-medium-emphasized-line-height: 1.25;
+  --type-headline-medium-emphasized-line-height: 1.2;
   --type-headline-medium-emphasized-font-weight: 600;
   --type-headline-medium-emphasized-letter-spacing: -0.3px;
   --type-headline-small-emphasized-font-family: var(--font-space-grotesk), "Space Grotesk", sans-serif;
-  --type-headline-small-emphasized-font-size: 1.5rem;
+  --type-headline-small-emphasized-font-size: 1.75rem;
   --type-headline-small-emphasized-line-height: 1.333;
   --type-headline-small-emphasized-font-weight: 600;
   --type-headline-small-emphasized-letter-spacing: -0.2px;
@@ -531,59 +543,110 @@
   --type-label-small-emphasized-letter-spacing: 0.3px;
 }
 
-[data-theme="dark"] {
-  /* Color Roles: Semantic Theme (Dark) */
-  --color-primary: var(--primitive-primary-80);
-  --color-on-primary: var(--primitive-primary-20);
-  --color-primary-container: var(--primitive-primary-30);
-  --color-on-primary-container: var(--primitive-primary-90);
-  --color-secondary: var(--primitive-secondary-80);
-  --color-on-secondary: var(--primitive-secondary-20);
-  --color-secondary-container: var(--primitive-secondary-30);
-  --color-on-secondary-container: var(--primitive-secondary-90);
-  --color-tertiary: var(--primitive-tertiary-80);
-  --color-on-tertiary: var(--primitive-tertiary-20);
-  --color-tertiary-container: var(--primitive-tertiary-30);
-  --color-on-tertiary-container: var(--primitive-tertiary-90);
-  --color-error: var(--primitive-error-80);
-  --color-on-error: var(--primitive-error-20);
-  --color-error-container: var(--primitive-error-30);
-  --color-on-error-container: var(--primitive-error-90);
-  --color-background: var(--primitive-unmapped-10172b);
-  --color-on-background: var(--primitive-neutral-90);
-  --color-surface: var(--primitive-neutral-source);
-  --color-on-surface: var(--primitive-neutral-90);
-  --color-surface-variant: var(--primitive-neutral-variant-30);
-  --color-on-surface-variant: var(--primitive-neutral-variant-80);
-  --color-outline: var(--primitive-neutral-variant-60);
-  --color-success: var(--primitive-success-80);
-  --color-on-success: var(--primitive-success-20);
-  --color-success-container: var(--primitive-success-30);
-  --color-on-success-container: var(--primitive-success-90);
-  --color-warning: var(--primitive-warning-80);
-  --color-on-warning: var(--primitive-warning-20);
-  --color-warning-container: var(--primitive-warning-30);
-  --color-on-warning-container: var(--primitive-warning-90);
-  --color-information: var(--primitive-information-80);
-  --color-on-information: var(--primitive-information-20);
-  --color-information-container: var(--primitive-information-30);
-  --color-on-information-container: var(--primitive-information-90);
-  --color-surface-container-lowest: var(--primitive-neutral-surface-4);
-  --color-surface-container-low: var(--primitive-unmapped-10172b);
-  --color-surface-container: var(--primitive-neutral-source);
-  --color-surface-container-high: var(--primitive-neutral-surface-22);
-  --color-surface-container-highest: var(--primitive-neutral-30);
-  --color-outline-variant: var(--primitive-slate-gray-source);
-  --color-inverse-surface: var(--primitive-neutral-90);
-  --color-inverse-on-surface: var(--primitive-neutral-source);
-  --color-scrim: var(--primitive-primary-0);
+@media (prefers-color-scheme: dark) {
+  :root {
+    /* Color Roles: Semantic Theme (Dark) */
+    --color-primary: var(--primitive-primary-80);
+    --color-on-primary: var(--primitive-primary-20);
+    --color-primary-container: var(--primitive-primary-30);
+    --color-on-primary-container: var(--primitive-primary-90);
+    --color-secondary: var(--primitive-secondary-80);
+    --color-on-secondary: var(--primitive-secondary-20);
+    --color-secondary-container: var(--primitive-secondary-30);
+    --color-on-secondary-container: var(--primitive-secondary-90);
+    --color-tertiary: var(--primitive-tertiary-80);
+    --color-on-tertiary: var(--primitive-tertiary-20);
+    --color-tertiary-container: var(--primitive-tertiary-30);
+    --color-on-tertiary-container: var(--primitive-tertiary-90);
+    --color-error: var(--primitive-error-80);
+    --color-on-error: var(--primitive-error-20);
+    --color-error-container: var(--primitive-error-30);
+    --color-on-error-container: var(--primitive-error-90);
+    --color-background: var(--primitive-unmapped-10172b);
+    --color-on-background: var(--primitive-neutral-90);
+    --color-surface: var(--primitive-neutral-source);
+    --color-on-surface: var(--primitive-neutral-90);
+    --color-surface-variant: var(--primitive-neutral-variant-30);
+    --color-on-surface-variant: var(--primitive-neutral-variant-80);
+    --color-outline: var(--primitive-neutral-variant-60);
+    --color-success: var(--primitive-success-80);
+    --color-on-success: var(--primitive-success-20);
+    --color-success-container: var(--primitive-success-30);
+    --color-on-success-container: var(--primitive-success-90);
+    --color-warning: var(--primitive-warning-80);
+    --color-on-warning: var(--primitive-warning-20);
+    --color-warning-container: var(--primitive-warning-30);
+    --color-on-warning-container: var(--primitive-warning-90);
+    --color-information: var(--primitive-information-80);
+    --color-on-information: var(--primitive-information-20);
+    --color-information-container: var(--primitive-information-30);
+    --color-on-information-container: var(--primitive-information-90);
+    --color-surface-container-lowest: var(--primitive-neutral-surface-4);
+    --color-surface-container-low: var(--primitive-unmapped-10172b);
+    --color-surface-container: var(--primitive-neutral-source);
+    --color-surface-container-high: var(--primitive-neutral-surface-22);
+    --color-surface-container-highest: var(--primitive-neutral-30);
+    --color-outline-variant: var(--primitive-slate-gray-source);
+    --color-border-control: var(--color-outline);
+    --color-inverse-surface: var(--primitive-neutral-90);
+    --color-inverse-on-surface: var(--primitive-neutral-source);
+    --color-scrim: var(--primitive-primary-0);
 
-  /* Shadows (Dark) */
-  --shadow-1: 0px 1px 2px 0px rgba(0, 0, 0, 0.16), 0px 0px 1px 0px rgba(0, 0, 0, 0.07);
-  --shadow-2: 0px 2px 4px -1px rgba(0, 0, 0, 0.22), 0px 1px 2px 0px rgba(0, 0, 0, 0.10);
-  --shadow-3: 0px 3px 8px -1px rgba(0, 0, 0, 0.27), 0px 1px 3px -1px rgba(0, 0, 0, 0.13);
-  --shadow-4: 0px 6px 16px -2px rgba(0, 0, 0, 0.33), 0px 2px 6px -1px rgba(0, 0, 0, 0.16);
-  --shadow-5: 0px 10px 28px -4px rgba(0, 0, 0, 0.40), 0px 4px 10px -2px rgba(0, 0, 0, 0.20);
-  --shadow-6: 0px 16px 40px -6px rgba(0, 0, 0, 0.48), 0px 6px 16px -4px rgba(0, 0, 0, 0.24);
-  --shadow-modal-scrim: rgba(0,0,0,0.55);
+    /* Marketing Gradient Frame (Dark) */
+    --gradient-frame-base: color-mix(in srgb, var(--primitive-primary-50) 24%, var(--primitive-secondary-50) 8%);
+    --gradient-frame-stop-1: color-mix(in srgb, var(--primitive-primary-60) 78%, var(--primitive-secondary-60) 22%);
+    --gradient-frame-stop-2: color-mix(in srgb, var(--primitive-primary-60) 56%, var(--primitive-secondary-60) 22%);
+    --gradient-frame-stop-3: color-mix(in srgb, var(--primitive-primary-60) 34%, var(--primitive-secondary-60) 14%);
+    --gradient-frame-stop-4: color-mix(in srgb, var(--primitive-primary-50) 20%, var(--primitive-secondary-50) 7%);
+    --gradient-frame-accent: color-mix(in srgb, var(--primitive-secondary-60) 44%, var(--primitive-primary-50) 18%);
+
+    /* Glass card (Dark) */
+    --glass-card-border: var(--color-outline-variant);
+
+    /* Shadows (Dark) */
+    --shadow-1: 0px 1px 2px 0px rgba(0, 0, 0, 0.16), 0px 0px 1px 0px rgba(0, 0, 0, 0.07);
+    --shadow-2: 0px 2px 4px -1px rgba(0, 0, 0, 0.22), 0px 1px 2px 0px rgba(0, 0, 0, 0.10);
+    --shadow-3: 0px 3px 8px -1px rgba(0, 0, 0, 0.27), 0px 1px 3px -1px rgba(0, 0, 0, 0.13);
+    --shadow-4: 0px 6px 16px -2px rgba(0, 0, 0, 0.33), 0px 2px 6px -1px rgba(0, 0, 0, 0.16);
+    --shadow-5: 0px 10px 28px -4px rgba(0, 0, 0, 0.40), 0px 4px 10px -2px rgba(0, 0, 0, 0.20);
+    --shadow-6: 0px 16px 40px -6px rgba(0, 0, 0, 0.48), 0px 6px 16px -4px rgba(0, 0, 0, 0.24);
+    --shadow-modal-scrim: rgba(0,0,0,0.55);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --color-on-background: var(--primitive-primary-0);
+    --color-on-surface: var(--primitive-primary-0);
+    --color-on-surface-variant: var(--primitive-primary-0);
+    --color-outline: var(--primitive-neutral-variant-30);
+    --color-outline-variant: var(--primitive-neutral-variant-30);
+    --color-border-control: var(--primitive-neutral-variant-30);
+  }
+}
+
+@media (prefers-color-scheme: dark) and (prefers-contrast: more) {
+  :root {
+    --color-on-background: var(--primitive-primary-100);
+    --color-on-surface: var(--primitive-primary-100);
+    --color-on-surface-variant: var(--primitive-primary-100);
+    --color-outline: var(--primitive-neutral-variant-80);
+    --color-outline-variant: var(--primitive-neutral-variant-80);
+    --color-border-control: var(--primitive-neutral-variant-80);
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-card-bg: var(--color-surface);
+    --glass-card-border: var(--color-outline-variant);
+    --glass-card-blur: var(--space-00);
+    --shadow-modal-scrim: var(--color-scrim);
+  }
+}
+
+@media (forced-colors: active) {
+  :root {
+    --focus-ring-color: Highlight;
+  }
 }

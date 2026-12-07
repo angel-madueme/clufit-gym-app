@@ -330,6 +330,16 @@ export function DotGrid() {
     };
     window.addEventListener("resize", handleWindowResize);
 
+    const handleColorSchemeChange = () => {
+      diamondColor = resolveDiamondColor(canvas);
+      drawDiamonds(ctx, width, height, dpr, diamondColor, dots);
+    };
+    const colorSchemeQuery =
+      typeof window.matchMedia === "function"
+        ? window.matchMedia("(prefers-color-scheme: dark)")
+        : null;
+    colorSchemeQuery?.addEventListener("change", handleColorSchemeChange);
+
     let intersectionObserver: IntersectionObserver | null = null;
     if (typeof window.IntersectionObserver === "function") {
       intersectionObserver = new window.IntersectionObserver(
@@ -389,6 +399,7 @@ export function DotGrid() {
       resizeObserver?.disconnect();
       intersectionObserver?.disconnect();
       window.removeEventListener("resize", handleWindowResize);
+      colorSchemeQuery?.removeEventListener("change", handleColorSchemeChange);
       if (!isStaticMode) {
         host.removeEventListener("pointermove", handlePointerMove);
         host.removeEventListener("pointerleave", handlePointerLeave);
