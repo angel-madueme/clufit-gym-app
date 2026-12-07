@@ -1,0 +1,26 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: var(--space-00);
+  padding: var(--space-00);
+}
+
+html,
+body {
+  min-height: 100%;
+  background-color: var(--color-background);
+  color: var(--color-on-background);
+  font-family: var(--type-body-medium-font-family);
+  font-size: var(--type-body-medium-font-size);
+  font-weight: var(--type-body-medium-font-weight);
+  line-height: var(--type-body-medium-line-height);
+  letter-spacing: var(--type-body-medium-letter-spacing);
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  border: none;
+  background: none;
+}

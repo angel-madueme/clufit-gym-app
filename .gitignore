@@ -4,6 +4,8 @@
 
 # Build output
 .next
+*.tsbuildinfo
+next-env.d.ts
 
 # Dependencies
 node_modules
