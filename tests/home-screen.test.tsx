@@ -3,7 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { formatClufitDate, formatClufitTime } from "@/app/home/format-date";
 import { HomeScreen, type HomeStatusData } from "@/app/home/home-screen";
-import HomePage from "@/app/home/page";
+import HomePage, { metadata as homeMetadata } from "@/app/home/page";
 
 const BASE_SAMPLE: HomeStatusData = {
   state: "success",
@@ -106,5 +106,9 @@ describe("Home screen (PRD 6.2, FR-10 to FR-13)", () => {
     expect(intlSpy).not.toHaveBeenCalled();
 
     intlSpy.mockRestore();
+  });
+
+  it("Exports the Home page title metadata", () => {
+    expect(homeMetadata).toEqual({ title: "Home" });
   });
 });

@@ -16,7 +16,15 @@ const dmSans = DM_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "Clufit",
+  title: {
+    default: "Clufit",
+    template: "%s | Clufit",
+  },
+  description: "Your gym, answered anytime.",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function RootLayout({

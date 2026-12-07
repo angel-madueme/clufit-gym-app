@@ -1,4 +1,9 @@
+import type { Metadata } from "next";
 import { HomeScreen, type HomeStatusData } from "./home-screen";
+
+export const metadata: Metadata = {
+  title: "Home",
+};
 
 const SAMPLE_HOME_STATUS: HomeStatusData = {
   state: "success",
