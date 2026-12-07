@@ -28,6 +28,18 @@ function getServerSnapshot(): boolean {
   return false;
 }
 
+function emptySubscribe(): () => void {
+  return () => {};
+}
+
+export function useHasMounted(): boolean {
+  return useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
+}
+
 const subscribeReducedMotion = subscribeMediaQuery(REDUCED_MOTION_QUERY);
 const subscribeTouchPointer = subscribeMediaQuery(TOUCH_POINTER_QUERY);
 const subscribeMediumUp = subscribeMediaQuery(MEDIUM_UP_QUERY);

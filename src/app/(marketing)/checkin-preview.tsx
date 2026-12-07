@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useReducedMotion } from "./use-media-query";
+import { useHasMounted, useReducedMotion } from "./use-media-query";
 import styles from "./welcome.module.css";
 
 const CHECKIN_DOT_INDICES = Array.from({ length: 12 }, (_, index) => index);
@@ -9,14 +9,17 @@ const CHECKIN_DOT_INDICES = Array.from({ length: 12 }, (_, index) => index);
 export function CheckinPreview() {
   const cardRef = useRef<HTMLButtonElement | null>(null);
   const pointerDownRef = useRef(false);
+  const hasMounted = useHasMounted();
   const prefersReducedMotion = useReducedMotion();
 
-  const [hasEntered, setHasEntered] = useState(
-    () =>
-      typeof window === "undefined" ||
-      typeof window.IntersectionObserver !== "function"
-  );
-  const [playCount, setPlayCount] = useState(1);
+  const [hasEntered, setHasEntered] = useState(false);
+  const [playCount, setPlayCount] = useState(0);
+
+  const isReducedMotion = hasMounted && prefersReducedMotion;
+  const hasObserverSupport =
+    hasMounted &&
+    typeof window !== "undefined" &&
+    typeof window.IntersectionObserver === "function";
 
   useEffect(() => {
     const element = cardRef.current;
@@ -46,11 +49,13 @@ export function CheckinPreview() {
   }, [prefersReducedMotion]);
 
   function triggerReplay() {
-    if (prefersReducedMotion) {
+    if (isReducedMotion) {
       return;
     }
     setHasEntered(true);
-    setPlayCount((count) => count + 1);
+    setPlayCount((count) =>
+      hasEntered || !hasObserverSupport ? Math.max(count, 1) + 1 : 1
+    );
   }
 
   function handlePointerDown() {
@@ -73,9 +78,17 @@ export function CheckinPreview() {
     pointerDownRef.current = false;
   }
 
-  const animationState = prefersReducedMotion
+  const effectiveEntered =
+    hasMounted && !isReducedMotion && (hasEntered || !hasObserverSupport);
+  const effectivePlayCount = isReducedMotion
+    ? 0
+    : effectiveEntered
+      ? Math.max(playCount, 1)
+      : playCount;
+
+  const animationState = isReducedMotion
     ? "static"
-    : hasEntered
+    : effectiveEntered
       ? "playing"
       : "idle";
 
@@ -85,7 +98,7 @@ export function CheckinPreview() {
       type="button"
       className={styles.narrowCard}
       data-animation-state={animationState}
-      data-play-count={playCount}
+      data-play-count={effectivePlayCount}
       onMouseEnter={triggerReplay}
       onPointerDown={handlePointerDown}
       onPointerCancel={resetPointerDown}
@@ -100,7 +113,7 @@ export function CheckinPreview() {
       <span className={styles.narrowCardStat}>12 days this month.</span>
 
       <span
-        key={prefersReducedMotion ? "static" : playCount}
+        key={isReducedMotion ? "static" : effectivePlayCount}
         className={styles.checkinDots}
         aria-hidden="true"
       >

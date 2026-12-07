@@ -15,6 +15,7 @@ import { GradientFrame } from "./gradient-frame";
 import { IconContainer, type IconTone } from "./icon-container";
 import { useIsMediumUp, useReducedMotion } from "./use-media-query";
 import {
+  getFeatureBarTransform,
   getStageFromProgress,
   getTargetScrollYForStage,
   getTrackScrollProgress,
@@ -85,7 +86,10 @@ export function WhatItDoesSection() {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const stickyRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
+  const railRef = useRef<HTMLSpanElement | null>(null);
+  const rowRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const activeIndexRef = useRef(0);
+  const latestProgressRef = useRef(0);
   const rafIdRef = useRef<number | null>(null);
   const programmaticTargetYRef = useRef<number | null>(null);
 
@@ -94,28 +98,125 @@ export function WhatItDoesSection() {
 
   const [activeIndex, setActiveIndex] = useState(0);
 
-  const syncProgressIndicator = useCallback(
-    (stageProgress: number) => {
+  const getFillValue = useCallback(
+    (stageProgress: number) =>
+      !isDesktop || prefersReducedMotion
+        ? 1
+        : Number.isNaN(stageProgress)
+          ? 0
+          : Math.max(0, Math.min(1, stageProgress)),
+    [isDesktop, prefersReducedMotion]
+  );
+
+  const syncBarPosition = useCallback(
+    (progressOverride?: number) => {
+      if (typeof progressOverride === "number") {
+        latestProgressRef.current = progressOverride;
+      }
+
+      const railEl = railRef.current;
       const listEl = listRef.current;
-      if (!listEl) {
+      const activeRowEl = rowRefs.current[activeIndexRef.current];
+      if (!railEl || !listEl || !activeRowEl || typeof window === "undefined") {
         return;
       }
-      const visualScale = prefersReducedMotion
-        ? 1
-        : Math.max(0.15, Math.min(1, stageProgress));
-      listEl.style.setProperty("--stage-progress", String(visualScale));
+
+      const listRect = listEl.getBoundingClientRect();
+      const rowRect = activeRowEl.getBoundingClientRect();
+      if (listRect.height <= 0 || rowRect.height <= 0) {
+        return;
+      }
+
+      const dividerHeight =
+        activeIndexRef.current > 0
+          ? Number.parseFloat(
+              window.getComputedStyle(activeRowEl).borderTopWidth
+            ) || 0
+          : 0;
+
+      const bar = getFeatureBarTransform({
+        rowIndex: activeIndexRef.current,
+        rowCount: FEATURE_ITEMS.length,
+        rowTop: rowRect.top - listRect.top,
+        rowHeight: rowRect.height,
+        listHeight: listRect.height,
+        dividerHeight,
+        stageProgress: latestProgressRef.current,
+        isDesktop,
+        prefersReducedMotion,
+      });
+
+      railEl.style.setProperty("--bar-top", `${bar.startPx}px`);
+      railEl.style.setProperty("--bar-window-scale", String(bar.windowScaleY));
+      railEl.style.setProperty("--bar-fill-scale", String(bar.fillScaleY));
+      railEl.setAttribute("data-measured", "true");
     },
-    [prefersReducedMotion]
+    [isDesktop, prefersReducedMotion]
+  );
+
+  const syncProgressIndicator = useCallback(
+    (stageProgress: number) => {
+      latestProgressRef.current = stageProgress;
+      const railEl = railRef.current;
+      if (!railEl) {
+        return;
+      }
+      railEl.style.setProperty(
+        "--bar-fill-scale",
+        String(getFillValue(stageProgress))
+      );
+    },
+    [getFillValue]
   );
 
   useEffect(() => {
     activeIndexRef.current = activeIndex;
-  }, [activeIndex]);
+    syncBarPosition();
+  }, [activeIndex, isDesktop, prefersReducedMotion, syncBarPosition]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const handleMeasure = () => {
+      if (!cancelled) {
+        syncBarPosition();
+      }
+    };
+
+    handleMeasure();
+    window.addEventListener("resize", handleMeasure);
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (typeof window.ResizeObserver === "function") {
+      resizeObserver = new window.ResizeObserver(handleMeasure);
+      if (listRef.current) {
+        resizeObserver.observe(listRef.current);
+      }
+      for (const rowEl of rowRefs.current) {
+        if (rowEl) {
+          resizeObserver.observe(rowEl);
+        }
+      }
+    }
+
+    const fontSet = document.fonts;
+    if (fontSet) {
+      fontSet.ready?.then(handleMeasure).catch(() => {});
+      fontSet.addEventListener?.("loadingdone", handleMeasure);
+    }
+
+    return () => {
+      cancelled = true;
+      window.removeEventListener("resize", handleMeasure);
+      resizeObserver?.disconnect();
+      fontSet?.removeEventListener?.("loadingdone", handleMeasure);
+    };
+  }, [syncBarPosition]);
 
   useEffect(() => {
     if (!isDesktop) {
       programmaticTargetYRef.current = null;
       syncProgressIndicator(1);
+      syncBarPosition(1);
       return;
     }
 
@@ -148,6 +249,7 @@ export function WhatItDoesSection() {
 
       if (next.activeIndex !== activeIndexRef.current) {
         activeIndexRef.current = next.activeIndex;
+        latestProgressRef.current = next.stageProgress;
         setActiveIndex(next.activeIndex);
       }
 
@@ -197,7 +299,7 @@ export function WhatItDoesSection() {
       intersectionObserver.observe(trackRef.current);
     }
 
-    syncProgressIndicator(prefersReducedMotion ? 1 : 0.15);
+    syncProgressIndicator(prefersReducedMotion ? 1 : 0);
     scheduleUpdate();
 
     window.addEventListener("scroll", scheduleUpdate, { passive: true });
@@ -221,16 +323,25 @@ export function WhatItDoesSection() {
       window.removeEventListener("wheel", clearProgrammaticLock);
       window.removeEventListener("touchstart", clearProgrammaticLock);
     };
-  }, [isDesktop, prefersReducedMotion, syncProgressIndicator]);
+  }, [isDesktop, prefersReducedMotion, syncBarPosition, syncProgressIndicator]);
 
   function handleRowClick(index: number) {
     activeIndexRef.current = index;
+    latestProgressRef.current = !isDesktop
+      ? 1
+      : prefersReducedMotion
+        ? 1
+        : index === 0
+          ? 0
+          : 0.05;
     setActiveIndex(index);
-    syncProgressIndicator(prefersReducedMotion ? 1 : 0.15);
 
     if (!isDesktop) {
+      syncProgressIndicator(1);
       return;
     }
+
+    syncProgressIndicator(latestProgressRef.current);
 
     const trackEl = trackRef.current;
     const stickyEl = stickyRef.current;
@@ -257,6 +368,8 @@ export function WhatItDoesSection() {
       behavior: prefersReducedMotion ? "auto" : "smooth",
     });
   }
+
+  const illustrationIndex = isDesktop ? activeIndex : 0;
 
   return (
     <section
@@ -286,18 +399,31 @@ export function WhatItDoesSection() {
               <div className={styles.whatItDoesFrameWrap}>
                 <GradientFrame variant="wide">
                   <FeatureIllustrations
-                    activeIndex={activeIndex}
+                    activeIndex={illustrationIndex}
                     reducedMotion={prefersReducedMotion}
                   />
                 </GradientFrame>
               </div>
 
               <div ref={listRef} className={styles.featureList}>
+                <span
+                  ref={railRef}
+                  className={styles.featureListRail}
+                  aria-hidden="true"
+                  data-measured="false"
+                >
+                  <span className={styles.featureBarWindow}>
+                    <span className={styles.featureBarFill} />
+                  </span>
+                </span>
                 {FEATURE_ITEMS.map((item, index) => {
                   const isActive = index === activeIndex;
                   return (
                     <button
                       key={item.id}
+                      ref={(node) => {
+                        rowRefs.current[index] = node;
+                      }}
                       type="button"
                       className={
                         isActive
@@ -309,13 +435,6 @@ export function WhatItDoesSection() {
                       data-feature-id={item.id}
                       onClick={() => handleRowClick(index)}
                     >
-                      <span
-                        className={styles.rowProgressTrack}
-                        aria-hidden="true"
-                      >
-                        <span className={styles.rowProgressFill} />
-                      </span>
-
                       <span className={styles.featureRowContent}>
                         <span className={styles.featureRowTitle}>
                           {item.title}

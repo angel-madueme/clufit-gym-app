@@ -3,6 +3,71 @@ export interface StageProgressResult {
   stageProgress: number;
 }
 
+export interface FeatureBarTransformInput {
+  rowIndex: number;
+  rowCount: number;
+  rowTop: number;
+  rowHeight: number;
+  listHeight: number;
+  dividerHeight: number;
+  stageProgress: number;
+  isDesktop: boolean;
+  prefersReducedMotion: boolean;
+}
+
+export interface FeatureBarTransformResult {
+  startPx: number;
+  spanPx: number;
+  windowScaleY: number;
+  fillScaleY: number;
+}
+
+export function getFeatureBarTransform({
+  rowIndex,
+  rowCount,
+  rowTop,
+  rowHeight,
+  listHeight,
+  dividerHeight,
+  stageProgress,
+  isDesktop,
+  prefersReducedMotion,
+}: FeatureBarTransformInput): FeatureBarTransformResult {
+  if (listHeight <= 0 || rowCount <= 0 || rowHeight <= 0) {
+    return {
+      startPx: 0,
+      spanPx: 0,
+      windowScaleY: 0,
+      fillScaleY: 0,
+    };
+  }
+
+  const clampedIndex = Math.max(0, Math.min(rowCount - 1, rowIndex));
+  const isFirst = clampedIndex === 0;
+  const isLast = clampedIndex === rowCount - 1;
+
+  const startPx = isFirst ? 0 : Math.max(0, rowTop + dividerHeight);
+  const endPx = isLast
+    ? listHeight
+    : Math.min(listHeight, rowTop + rowHeight);
+  const spanPx = Math.max(0, endPx - startPx);
+  const windowScaleY = spanPx / listHeight;
+
+  const fillScaleY =
+    !isDesktop || prefersReducedMotion
+      ? 1
+      : Number.isNaN(stageProgress)
+        ? 0
+        : Math.max(0, Math.min(1, stageProgress));
+
+  return {
+    startPx,
+    spanPx,
+    windowScaleY,
+    fillScaleY,
+  };
+}
+
 export function getStageFromProgress(
   progress: number,
   stageCount: number
