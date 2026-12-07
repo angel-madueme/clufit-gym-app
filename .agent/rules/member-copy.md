@@ -10,10 +10,11 @@ Load this file when you write or change any text a member, staff officer or owne
 ## Rules
 
 - The strings below are fixed. Never reword them, shorten them or add to them. Why: wording on money and refusals has trust and legal weight, and the owner approved this wording.
-- Words in capitals are filled in by code: NAME, DATE, AMOUNT, PERIOD, TIER, GRACE_END. AMOUNT reads like "15,000 naira" (FR-26). PERIOD is a month name such as "July". The PRD gives no DATE format. Ask the developer before you choose one. Why: a guessed format may confuse members.
+- Words in capitals are filled in by code: NAME, DATE, AMOUNT, PERIOD, TIER, GRACE_END. AMOUNT reads like "15,000 naira" (FR-26). PERIOD is a month name such as "July". DATE and time follow the format rule below. Why: a guessed format may confuse members.
 - In a refusal, name a specific person. Never write "the front desk" in place of a name. Offer no near answer. Why: a named person is someone she can reach, and a near answer looks like an answer.
 - Report money. Never rule on it. Never write "You owe AMOUNT". Never write "paid up". Why: the app reports records. The gym decides disputes.
 - If a string you need is not here, stop and ask. Do not invent one. Why: invented text is untested wording.
+- DATE reads like "15 Jan 2026" (day, fixed list of three-letter month names, four-digit year; never use Intl) and time reads like "14:05" on the 24-hour clock.
 
 ## Refusals (FR-53)
 
@@ -27,6 +28,7 @@ Load this file when you write or change any text a member, staff officer or owne
 | STAFF_CONDUCT | "Please raise that with NAME or the owner directly." |
 
 The handoff button reads "Send this to NAME."
+The wrong-answer control (FR-57) reads "This is wrong".
 
 ## Errors and limits
 
@@ -56,6 +58,8 @@ The handoff button reads "Send this to NAME."
 |------|-----------|
 | Network fails and cached values show | "Last updated" and the time |
 | Balance on the home screen | "Recorded up to DATE" |
+| Cached balance older than 24 hours (FR-11) | "Open to refresh." |
+| Home screen error state (Phase 2 setup decision; no handoff button) | "I cannot read your records right now" |
 
 ## Empty states
 
@@ -95,7 +99,7 @@ The handoff button reads "Send this to NAME."
 
 - The after hours handoff sentence (FR-52).
 - The working state shown after 2 seconds (PRD 7.9).
-- The message shown when the home screen hides a balance older than 24 hours (FR-11).
+- Home screen UI labels currently stubbed with `[copy needed: ...]`: home page heading, membership status label, days trained label, days trained unit, suggested questions heading, and tapped question response.
 
 ## Open decision
 
