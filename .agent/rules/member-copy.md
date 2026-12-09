@@ -9,6 +9,8 @@ Load this file when you write or change any text a member, staff officer or owne
 
 ## Rules
 
+The fixed Privacy Policy and Terms of Service text lives in `src/content/legal-copy.ts`. Preserve its wording, punctuation and order exactly.
+
 - The strings below are fixed. Never reword them, shorten them or add to them. Why: wording on money and refusals has trust and legal weight, and the owner approved this wording.
 - Words in capitals are filled in by code: NAME, DATE, AMOUNT, PERIOD, TIER, GRACE_END. AMOUNT reads like "15,000 naira" (FR-26). PERIOD is a month name such as "July". DATE and time follow the format rule below. Why: a guessed format may confuse members.
 - In a refusal, name a specific person. Never write "the front desk" in place of a name. Offer no near answer. Why: a named person is someone she can reach, and a near answer looks like an answer.
@@ -94,6 +96,15 @@ The wrong-answer control (FR-57) reads "This is wrong".
 | Daily code (FR-31) | "Write this on the board." |
 | After a desk payment (FR-63) | "Recorded AMOUNT for NAME." |
 | Closeout (FR-64) | "All cash and transfers for today are entered." |
+
+## Marketing page closing CTA (FR-87)
+
+| Element | Exact text |
+|---------|-----------|
+| Headline | "Make your next visit easier." |
+| Body | "Spend more time training and less time sorting out your membership." |
+| Button | "Get Started" |
+| Navigation link | "Features" |
 
 ## No PRD text exists for these. Ask before you write them.
 
