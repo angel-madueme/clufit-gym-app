@@ -209,6 +209,38 @@ describe("Authentication views", () => {
     expect(password).toHaveAttribute("autocomplete", "current-password");
   });
 
+  it.each([
+    ["Full name", "fullName", authCopy.errors.fullName, "Amy Ma"],
+    ["Email", "email", authCopy.errors.emailRequired, "amy@example.com"],
+    ["Phone number", "phone", authCopy.errors.phoneRequired, "+2348012345678"],
+    ["Member number", "memberNumber", authCopy.errors.memberNumber, "123456"],
+    ["Password", "password", authCopy.errors.passwordRequired, "strongpass8"],
+  ])("keeps the %s error live region mounted before, during and after validation", async (label, name, message, validValue) => {
+    setHash("sign-up");
+    render(<AuthScreen />);
+    await screen.findByRole("heading", { name: "Create your account" });
+    const input = screen.getByLabelText(label);
+    const errorId = `${name}-error`;
+    const region = document.getElementById(errorId);
+    expect(region).not.toBeNull();
+    expect(region).toHaveAttribute("aria-live", "polite");
+    expect(region).toHaveAttribute("aria-atomic", "true");
+    expect(region).toBeEmptyDOMElement();
+
+    fireEvent.blur(input);
+    expect(document.getElementById(errorId)).toBe(region);
+    expect(region).toHaveTextContent(message);
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input.getAttribute("aria-describedby")?.split(" ")).toContain(errorId);
+    expectErrorWithIcon(message);
+
+    change(input, validValue);
+    expect(document.getElementById(errorId)).toBe(region);
+    expect(region).toBeEmptyDOMElement();
+    expect(input).toHaveAttribute("aria-invalid", "false");
+    expect(input.getAttribute("aria-describedby")?.split(" ") ?? []).not.toContain(errorId);
+  });
+
   it("validates sign-up fields and leaves submit disabled until every value is valid", async () => {
     setHash("sign-up");
     render(<AuthScreen />);

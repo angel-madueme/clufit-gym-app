@@ -97,14 +97,16 @@ export function AuthField({
           </button>
         ) : null}
       </div>
-      {error ? (
-        <p id={errorId} className={styles.fieldMessage} aria-live="polite">
-          <span className={styles.errorIconSlot} aria-hidden="true">
-            <CircleAlert className={styles.errorIcon} />
-          </span>
-          <span>{error}</span>
-        </p>
-      ) : null}
+      <p id={errorId} className={styles.fieldMessage} aria-live="polite" aria-atomic="true">
+        {error ? (
+          <>
+            <span className={styles.errorIconSlot} aria-hidden="true">
+              <CircleAlert className={styles.errorIcon} />
+            </span>
+            <span>{error}</span>
+          </>
+        ) : null}
+      </p>
       {hint ? (
         <p id={hintId} className={styles.fieldHint} aria-live="polite">
           {hint}
