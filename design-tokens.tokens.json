@@ -1,5 +1,13 @@
 {
   "name": "Clufit Design System",
+  "legalView": {
+    "readingMaxWidth": "var(--layout-legal-reading-max-width)",
+    "hiddenOpacity": "var(--opacity-legal-view-hidden)",
+    "visibleOpacity": "var(--opacity-legal-view-visible)"
+  },
+  "linkColorTransition": {
+    "duration": "var(--motion-duration-link)"
+  },
   "units": {
     "measurement": "CSS px at the Figma 1× design scale",
     "spacing": "px",
@@ -29,9 +37,24 @@
         "hex": "#CBE85D",
         "status": "approved"
       },
-      "deepNavy": {
-        "name": "Deep Navy",
-        "hex": "#19233F",
+      "buttonBackground": {
+        "name": "Marketing primary button background",
+        "lockedTo": "colors.brand.primary",
+        "status": "approved"
+      },
+      "buttonLabel": {
+        "name": "Marketing primary button label",
+        "lockedTo": "colors.brand.white",
+        "status": "approved"
+      },
+      "buttonHoverFill": {
+        "name": "Button hover fill",
+        "lockedTo": "colors.palettes.primary.tones.70",
+        "status": "approved"
+      },
+      "buttonHoverLabel": {
+        "name": "Button hover label",
+        "lockedTo": "colors.palettes.primary.tones.10",
         "status": "approved"
       },
       "softWhite": {

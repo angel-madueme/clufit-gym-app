@@ -200,7 +200,10 @@
   --color-brand-primary: var(--primitive-primary-40);
   --color-brand-secondary: var(--primitive-secondary-source);
   --color-brand-tertiary: var(--primitive-tertiary-source);
-  --color-brand-deep-navy: var(--primitive-neutral-source);
+  --color-brand-button-background: var(--color-brand-primary);
+  --color-brand-button-label: var(--color-brand-white);
+  --color-brand-button-hover-fill: var(--primitive-primary-70);
+  --color-brand-button-hover-label: var(--primitive-primary-10);
   --color-brand-soft-white: var(--primitive-soft-white-source);
   --color-brand-white: var(--primitive-primary-100);
 
@@ -274,13 +277,18 @@
   --focus-ring-width: 2px;
   --focus-ring-offset: var(--space-02);
   --focus-ring-color: var(--color-primary);
+  --focus-ring-color-inverse: var(--color-brand-white);
+
+  /* Opacity */
+  --opacity-dot-grid-rest: 0.5;
+  --opacity-dot-grid-hover: 0.9;
 
   /* Button */
-  --button-primary-padding-block: 14px;
-  --button-secondary-padding-block: 13px;
-  --button-compact-padding-block: 14px;
-  --button-chip-padding-block: 13px;
-  --button-handoff-padding-block: 13px;
+  --button-primary-padding-block: 12px;
+  --button-secondary-padding-block: 12px;
+  --button-compact-padding-block: 12px;
+  --button-chip-padding-block: 12px;
+  --button-handoff-padding-block: 12px;
   --button-icon-padding: 11px;
 
   /* Shadows (Light Default) */
@@ -353,10 +361,18 @@
   --layout-page-inline-padding-spacious: 24px;
   --layout-default-grid-gap: 12px;
   --layout-container-max-width: 1200px;
+  --layout-legal-reading-max-width: 720px;
+  --opacity-legal-view-hidden: 0;
+  --opacity-legal-view-visible: 1;
   --layout-headline-max-width: 540px;
   --layout-section-content-gap: 60px;
   --layout-stage-length: 60vh;
-  --layout-menu-perspective: 1200px;
+  --layout-dot-grid-cta-width-compact: 216px;
+  --layout-dot-grid-cta-height-compact: 48px;
+  --layout-dot-grid-cta-width-standard: 252px;
+  --layout-dot-grid-cta-height-standard: 48px;
+  --layout-dot-grid-cta-width-expanded: 216px;
+  --layout-dot-grid-cta-height-expanded: 160px;
   /* breakpoint medium 768px */
   /* breakpoint large 1024px */
 
@@ -370,14 +386,17 @@
   --radius-lg: 24px;
   --radius-full: 9999px;
   --radius-frame: 8px;
+  --radius-container: 12px;
 
   /* Motion */
   --motion-duration-fast: 150ms;
+  --motion-duration-link: 200ms;
   --motion-duration-base: 280ms;
   --motion-duration-slow: 450ms;
-  --motion-duration-menu: 360ms;
+  --motion-duration-menu: 500ms;
   --motion-ease-standard: cubic-bezier(0.2, 0, 0, 1);
-  --motion-ease-menu: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-ease-menu: var(--motion-ease-out);
   --motion-distance-sm: 8px;
   --motion-distance-md: 16px;
   --motion-stagger-step: 80ms;
