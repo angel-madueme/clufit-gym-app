@@ -42,6 +42,9 @@ const dmSans = localFont({
 const themeColors = readBackgroundThemeColors();
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: themeColors.light },
     { media: "(prefers-color-scheme: dark)", color: themeColors.dark },
