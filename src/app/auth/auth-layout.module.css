@@ -45,7 +45,7 @@
   padding: var(--space-08) var(--space-08) var(--space-20);
   border-radius: var(--radius-container);
   background-color: var(--color-brand-auth-frame);
-  box-shadow: var(--shadow-2);
+  box-shadow: var(--shadow-4);
 }
 
 .card {

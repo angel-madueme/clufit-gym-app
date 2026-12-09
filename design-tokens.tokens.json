@@ -2,7 +2,7 @@
   "name": "Clufit Design System",
   "auth": {
     "tokens": {
-      "--color-brand-auth-frame": "var(--primitive-primary-50)",
+      "--color-brand-auth-frame": "var(--primitive-primary-80)",
       "--color-brand-auth-link": "var(--primitive-primary-0)",
       "--color-brand-auth-question": "var(--primitive-primary-0)",
       "--color-auth-placeholder": "var(--primitive-neutral-variant-60)",
