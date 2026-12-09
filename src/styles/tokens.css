@@ -230,6 +230,8 @@
   --color-on-surface: var(--primitive-neutral-source);
   --color-surface-variant: var(--primitive-neutral-variant-90);
   --color-on-surface-variant: var(--primitive-neutral-variant-30);
+  --color-auth-placeholder: var(--primitive-neutral-variant-60);
+  --color-auth-divider: var(--primitive-neutral-variant-95);
   --color-outline: var(--primitive-neutral-variant-50);
   --color-success: var(--primitive-success-40);
   --color-on-success: var(--primitive-primary-100);
@@ -282,6 +284,7 @@
   /* Opacity */
   --opacity-dot-grid-rest: 0.5;
   --opacity-dot-grid-hover: 0.9;
+  --opacity-disabled: 0.4;
 
   /* Button */
   --button-primary-padding-block: 12px;
@@ -345,6 +348,7 @@
   --sizing-avatar-medium: 40px;
   --sizing-avatar-large: 48px;
   --sizing-icon-xsmall: 16px;
+  --sizing-icon-xxsmall: 14px;
   --sizing-icon-small: 20px;
   --sizing-icon-default: 24px;
   --sizing-icon-large: 28px;
@@ -356,6 +360,7 @@
   --iconography-stroke-width: 2;
 
   /* Layout */
+  --layout-flex-equal: 1 1 0%;
   --layout-page-inline-padding-compact: 16px;
   --layout-page-inline-padding-standard: 20px;
   --layout-page-inline-padding-spacious: 24px;
@@ -470,6 +475,11 @@
   --type-body-small-line-height: 1.333;
   --type-body-small-font-weight: 400;
   --type-body-small-letter-spacing: 0.2px;
+  --type-body-compact-font-family: var(--type-body-medium-font-family);
+  --type-body-compact-font-size: 0.875rem;
+  --type-body-compact-line-height: 1.429;
+  --type-body-compact-font-weight: var(--type-weight-regular);
+  --type-body-compact-letter-spacing: var(--type-body-small-letter-spacing);
   --type-label-large-font-family: var(--font-dm-sans), "DM Sans", sans-serif;
   --type-label-large-font-size: 1rem;
   --type-label-large-line-height: 1.5;
@@ -587,6 +597,8 @@
     --color-on-surface: var(--primitive-neutral-90);
     --color-surface-variant: var(--primitive-neutral-variant-30);
     --color-on-surface-variant: var(--primitive-neutral-variant-80);
+    --color-auth-placeholder: var(--primitive-neutral-variant-90);
+    --color-auth-divider: var(--primitive-neutral-variant-30);
     --color-outline: var(--primitive-neutral-variant-60);
     --color-success: var(--primitive-success-80);
     --color-on-success: var(--primitive-success-20);
@@ -638,6 +650,8 @@
     --color-on-background: var(--primitive-primary-0);
     --color-on-surface: var(--primitive-primary-0);
     --color-on-surface-variant: var(--primitive-primary-0);
+    --color-auth-placeholder: var(--color-on-surface);
+    --color-auth-divider: var(--color-outline);
     --color-outline: var(--primitive-neutral-variant-30);
     --color-outline-variant: var(--primitive-neutral-variant-30);
     --color-border-control: var(--primitive-neutral-variant-30);
@@ -649,6 +663,8 @@
     --color-on-background: var(--primitive-primary-100);
     --color-on-surface: var(--primitive-primary-100);
     --color-on-surface-variant: var(--primitive-primary-100);
+    --color-auth-placeholder: var(--color-on-surface);
+    --color-auth-divider: var(--color-outline);
     --color-outline: var(--primitive-neutral-variant-80);
     --color-outline-variant: var(--primitive-neutral-variant-80);
     --color-border-control: var(--primitive-neutral-variant-80);

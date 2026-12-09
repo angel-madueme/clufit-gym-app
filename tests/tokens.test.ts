@@ -104,6 +104,29 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
   const tokensPath = resolve(process.cwd(), "src/styles/tokens.css");
   const jsonPath = resolve(process.cwd(), "design-tokens.tokens.json");
 
+  it("Keeps the auth token additions and their device overrides in sync with JSON", () => {
+    const css = readFileSync(tokensPath, "utf8");
+    const reference = JSON.parse(readFileSync(jsonPath, "utf8")).auth as {
+      tokens: Record<string, string>;
+      darkTokens: Record<string, string>;
+      highContrastTokens: Record<string, string>;
+    };
+    const root = extractCssDeclarations(css.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "");
+    for (const [name, value] of Object.entries(reference.tokens)) {
+      expect(root.get(name), name).toBe(value);
+    }
+    for (const [query, expected] of [
+      ["(prefers-color-scheme: dark)", reference.darkTokens],
+      ["(prefers-contrast: more)", reference.highContrastTokens],
+      ["(prefers-color-scheme: dark) and (prefers-contrast: more)", reference.highContrastTokens],
+    ] as const) {
+      const declarations = extractCssDeclarations(findMediaBlock(css, query));
+      for (const [name, value] of Object.entries(expected)) {
+        expect(declarations.get(name), name).toBe(value);
+      }
+    }
+  });
+
   it("Defines every non-brand light color role and gradient frame token inside @media (prefers-color-scheme: dark) with a single dark block", () => {
     const css = readFileSync(tokensPath, "utf8");
     expect(css).not.toMatch(/\[data-theme="dark"\]/);
