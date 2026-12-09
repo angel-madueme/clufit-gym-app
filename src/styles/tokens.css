@@ -204,8 +204,10 @@
   --color-brand-button-label: var(--color-brand-white);
   --color-brand-button-hover-fill: var(--primitive-primary-70);
   --color-brand-button-hover-label: var(--primitive-primary-10);
-  --color-brand-soft-white: var(--primitive-soft-white-source);
   --color-brand-white: var(--primitive-primary-100);
+  --color-brand-auth-frame: var(--primitive-primary-50);
+  --color-brand-auth-link: var(--primitive-primary-0);
+  --color-brand-auth-question: var(--primitive-primary-0);
 
   /* Color Roles: Semantic Theme (Light Default) */
   --color-primary: var(--primitive-primary-40);

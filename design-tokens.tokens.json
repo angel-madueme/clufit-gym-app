@@ -2,6 +2,9 @@
   "name": "Clufit Design System",
   "auth": {
     "tokens": {
+      "--color-brand-auth-frame": "var(--primitive-primary-50)",
+      "--color-brand-auth-link": "var(--primitive-primary-0)",
+      "--color-brand-auth-question": "var(--primitive-primary-0)",
       "--color-auth-placeholder": "var(--primitive-neutral-variant-60)",
       "--color-auth-divider": "var(--primitive-neutral-variant-95)",
       "--opacity-disabled": "0.4",
@@ -77,11 +80,6 @@
       "buttonHoverLabel": {
         "name": "Button hover label",
         "lockedTo": "colors.palettes.primary.tones.10",
-        "status": "approved"
-      },
-      "softWhite": {
-        "name": "Soft White",
-        "hex": "#F5F7FF",
         "status": "approved"
       },
       "white": {

@@ -104,6 +104,33 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
   const tokensPath = resolve(process.cwd(), "src/styles/tokens.css");
   const jsonPath = resolve(process.cwd(), "design-tokens.tokens.json");
 
+  it.each(["light", "dark"])("Keeps auth frame text readable and its focus ring visible in %s mode", (mode) => {
+    const css = readFileSync(tokensPath, "utf8");
+    const root = extractCssDeclarations(css.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "");
+    const declarations = new Map(root);
+    if (mode === "dark") {
+      for (const [key, value] of extractCssDeclarations(findMediaBlock(css, "(prefers-color-scheme: dark)"))) {
+        declarations.set(key, value);
+      }
+    }
+    const color = (name: string) => resolveCssVar(`var(${name})`, declarations);
+    expect(root.has("--color-brand-soft-white")).toBe(false);
+    for (const name of ["--color-brand-auth-frame", "--color-brand-auth-link", "--color-brand-auth-question"]) {
+      expect(root.has(name)).toBe(true);
+      expect(Array.from(css.matchAll(new RegExp(`${name}\\s*:`, "g")))).toHaveLength(1);
+    }
+    const frame = color("--color-brand-auth-frame");
+    expect(frame).toBe(color("--primitive-primary-50"));
+    expect(contrastRatio(color("--color-brand-auth-link"), frame)).toBeGreaterThanOrEqual(4.5);
+    expect(contrastRatio(color("--color-brand-auth-question"), frame)).toBeGreaterThanOrEqual(4.5);
+    // Two steps above primary 0 fails, as does the intervening step.
+    for (const name of ["--primitive-primary-20", "--primitive-primary-10"]) {
+      expect(contrastRatio(color(name), frame)).toBeLessThan(4.5);
+    }
+    expect(contrastRatio(color("--focus-ring-color"), frame)).toBeLessThan(3);
+    expect(contrastRatio(color("--color-brand-button-hover-label"), frame)).toBeGreaterThanOrEqual(3);
+  });
+
   it("Keeps the auth token additions and their device overrides in sync with JSON", () => {
     const css = readFileSync(tokensPath, "utf8");
     const reference = JSON.parse(readFileSync(jsonPath, "utf8")).auth as {
