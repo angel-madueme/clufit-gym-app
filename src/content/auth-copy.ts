@@ -59,7 +59,7 @@ export const authCopy = {
   appleLabel: "Continue with Apple",
   appleText: "Apple",
   showPassword: "Show password",
-  hidePassword: "Hide password",
+  opensInNewTab: "Opens in a new tab.",
   errors: {
     fullName: "Enter your first and last name",
     emailRequired: "Enter your email address",

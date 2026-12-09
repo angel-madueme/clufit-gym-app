@@ -28,10 +28,11 @@ export function AuthConsent() {
   return (
     <p className={styles.consent}>
       {authCopy.signUp.consentPrefix}
-      <a href="/#privacy-policy" target="_blank" rel="noopener">{authCopy.signUp.privacy}</a>
+      <a href="/#privacy-policy" target="_blank" rel="noopener" aria-describedby="auth-new-tab">{authCopy.signUp.privacy}</a>
       {authCopy.signUp.consentMiddle}
-      <a href="/#terms-of-service" target="_blank" rel="noopener">{authCopy.signUp.terms}</a>
+      <a href="/#terms-of-service" target="_blank" rel="noopener" aria-describedby="auth-new-tab">{authCopy.signUp.terms}</a>
       {authCopy.signUp.consentSuffix}
+      <span id="auth-new-tab" className={styles.assistiveText}>{authCopy.opensInNewTab}</span>
     </p>
   );
 }

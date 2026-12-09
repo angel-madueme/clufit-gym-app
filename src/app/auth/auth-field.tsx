@@ -7,10 +7,12 @@ import type {
   SVGProps,
   ReactNode,
 } from "react";
+import { useState } from "react";
 import { CircleAlert, Eye, EyeOff } from "lucide-react";
 import { authCopy } from "@/content/auth-copy";
 import type { AuthFieldName } from "./validation";
 import styles from "./auth-field.module.css";
+import sharedStyles from "./auth.module.css";
 
 interface AuthFieldProps {
   name: AuthFieldName;
@@ -21,6 +23,7 @@ interface AuthFieldProps {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   autoComplete: InputHTMLAttributes<HTMLInputElement>["autoComplete"];
   error?: string;
+  getValidationError: () => string | undefined;
   hint?: string;
   inputMode?: InputHTMLAttributes<HTMLInputElement>["inputMode"];
   maxLength?: number;
@@ -41,6 +44,7 @@ export function AuthField({
   icon: Icon,
   autoComplete,
   error,
+  getValidationError,
   hint,
   inputMode,
   maxLength,
@@ -51,6 +55,7 @@ export function AuthField({
   passwordVisible,
   onTogglePassword,
 }: AuthFieldProps) {
+  const [announcement, setAnnouncement] = useState("");
   const errorId = `${name}-error`;
   const hintId = `${name}-hint`;
   const description = [error ? errorId : undefined, hint ? hintId : undefined]
@@ -79,13 +84,17 @@ export function AuthField({
           aria-invalid={Boolean(error)}
           aria-describedby={description || undefined}
           onChange={(event) => onChange(event.currentTarget.value)}
-          onBlur={onBlur}
+          onFocus={() => setAnnouncement("")}
+          onBlur={(event) => {
+            onBlur(event);
+            setAnnouncement(getValidationError() ?? "");
+          }}
         />
         {type === "password" && onTogglePassword ? (
           <button
             type="button"
             className={styles.passwordToggle}
-            aria-label={passwordVisible ? authCopy.hidePassword : authCopy.showPassword}
+            aria-label={authCopy.showPassword}
             aria-pressed={Boolean(passwordVisible)}
             onClick={onTogglePassword}
           >
@@ -97,7 +106,10 @@ export function AuthField({
           </button>
         ) : null}
       </div>
-      <p id={errorId} className={styles.fieldMessage} aria-live="polite" aria-atomic="true">
+      <span id={`${name}-announcement`} className={sharedStyles.assistiveText} aria-live="polite" aria-atomic="true">
+        {announcement}
+      </span>
+      <p id={errorId} className={styles.fieldMessage}>
         {error ? (
           <>
             <span className={styles.errorIconSlot} aria-hidden="true">
@@ -108,7 +120,7 @@ export function AuthField({
         ) : null}
       </p>
       {hint ? (
-        <p id={hintId} className={styles.fieldHint} aria-live="polite">
+        <p id={hintId} className={styles.fieldHint}>
           {hint}
         </p>
       ) : null}

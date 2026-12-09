@@ -1,5 +1,14 @@
 import { authCopy } from "@/content/auth-copy";
 
+export type AuthView = "sign-in" | "sign-up" | "verify-email" | "reset-password";
+
+export function viewFromHash(hash: string): AuthView | undefined {
+  const value = hash.slice(1);
+  return value === "sign-in" || value === "sign-up" || value === "verify-email" || value === "reset-password"
+    ? value
+    : undefined;
+}
+
 export type AuthFieldName =
   | "fullName"
   | "email"

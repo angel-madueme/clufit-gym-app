@@ -4,6 +4,15 @@
   gap: var(--space-20);
 }
 
+.assistiveText {
+  position: absolute;
+  width: var(--border-width-thin);
+  height: var(--border-width-thin);
+  overflow: hidden;
+  clip: rect(var(--space-00), var(--space-00), var(--space-00), var(--space-00));
+  white-space: nowrap;
+}
+
 
 .socialButton:focus-visible,
 .submitButton:focus-visible,

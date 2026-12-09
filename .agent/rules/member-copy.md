@@ -11,6 +11,7 @@ Load this file when you write or change any text a member, staff officer or owne
 
 The fixed Privacy Policy and Terms of Service text lives in `src/content/legal-copy.ts`. Preserve its wording, punctuation and order exactly.
 The fixed authentication screen text lives in `src/content/auth-copy.ts`. Preserve its wording and punctuation exactly.
+The auth consent links use the screen reader description "Opens in a new tab." The password toggle keeps the accessible name "Show password" and exposes its state with `aria-pressed`.
 The approved sign-up supporting line is "Link your gym card to access your membership and get answers anytime." The social buttons show "Google" and "Apple", retaining their existing accessible names.
 
 - The strings below are fixed. Never reword them, shorten them or add to them. Why: wording on money and refusals has trust and legal weight, and the owner approved this wording.

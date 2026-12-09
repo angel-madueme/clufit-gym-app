@@ -21,11 +21,12 @@ function setHash(view: string) {
 }
 
 function change(field: HTMLElement, value: string) {
+  fireEvent.focus(field);
   fireEvent.change(field, { target: { value } });
 }
 
 function expectErrorWithIcon(message: string) {
-  const error = screen.getByText(message);
+  const error = screen.getByText(message, { selector: "p span" });
   const row = error.closest("p");
   expect(row).toHaveClass(inputStyles.fieldMessage);
   expect(row?.children).toHaveLength(2);
@@ -221,21 +222,23 @@ describe("Authentication views", () => {
     await screen.findByRole("heading", { name: "Create your account" });
     const input = screen.getByLabelText(label);
     const errorId = `${name}-error`;
-    const region = document.getElementById(errorId);
+    const announcementId = `${name}-announcement`;
+    const region = document.getElementById(announcementId);
     expect(region).not.toBeNull();
     expect(region).toHaveAttribute("aria-live", "polite");
     expect(region).toHaveAttribute("aria-atomic", "true");
     expect(region).toBeEmptyDOMElement();
 
     fireEvent.blur(input);
-    expect(document.getElementById(errorId)).toBe(region);
+    expect(document.getElementById(announcementId)).toBe(region);
     expect(region).toHaveTextContent(message);
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(input.getAttribute("aria-describedby")?.split(" ")).toContain(errorId);
     expectErrorWithIcon(message);
 
     change(input, validValue);
-    expect(document.getElementById(errorId)).toBe(region);
+    fireEvent.blur(input);
+    expect(document.getElementById(announcementId)).toBe(region);
     expect(region).toBeEmptyDOMElement();
     expect(input).toHaveAttribute("aria-invalid", "false");
     expect(input.getAttribute("aria-describedby")?.split(" ") ?? []).not.toContain(errorId);
@@ -379,6 +382,6 @@ describe("Authentication views", () => {
     const show = await screen.findByRole("button", { name: "Show password" });
     expect(show).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(show);
-    expect(screen.getByRole("button", { name: "Hide password" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Show password" })).toHaveAttribute("aria-pressed", "true");
   });
 });

@@ -25,13 +25,13 @@ import {
   emailError,
   fieldError,
   sanitizeDigits,
+  viewFromHash,
   type AuthFieldName,
+  type AuthView,
 } from "./validation";
 import styles from "./auth.module.css";
 
-type AuthView = "sign-in" | "sign-up" | "verify-email" | "reset-password";
 type FieldValues = Record<AuthFieldName, string>;
-
 const INITIAL_VALUES: FieldValues = {
   fullName: "",
   email: "",
@@ -40,13 +40,6 @@ const INITIAL_VALUES: FieldValues = {
   password: "",
   verificationCode: "",
 };
-
-function viewFromHash(hash: string): AuthView | undefined {
-  const value = hash.slice(1);
-  return value === "sign-in" || value === "sign-up" || value === "verify-email" || value === "reset-password"
-    ? value
-    : undefined;
-}
 
 export function AuthScreen() {
   const [view, setView] = useState<AuthView>("sign-in");
@@ -110,32 +103,27 @@ export function AuthScreen() {
     if (field === "email") setEmailStarted(true);
   };
 
-  const markTouched = (field: AuthFieldName) => {
+  const onBlur = (field: AuthFieldName) => () => {
     setTouched((current) => ({ ...current, [field]: true }));
   };
 
-  const onBlur = (field: AuthFieldName) => () => {
-    markTouched(field);
+  const validate = (field: AuthFieldName, signUpPassword = false) => {
+    if (field === "password" && !signUpPassword) {
+      return values.password ? undefined : authCopy.errors.passwordRequired;
+    }
+    return fieldError(field, values[field]);
   };
 
   const errorFor = (field: AuthFieldName, signUpPassword = false) => {
-    const value = values[field];
     if (field === "email") {
-      return emailStarted || touched.email ? emailError(value) : undefined;
+      return emailStarted || touched.email ? emailError(values.email) : undefined;
     }
     if (!touched[field]) return undefined;
-    if (field === "password" && !signUpPassword) {
-      return value ? undefined : authCopy.errors.passwordRequired;
-    }
-    return fieldError(field, value);
+    return validate(field, signUpPassword);
   };
 
   const isValid = (fields: AuthFieldName[], signUp = false) =>
-    fields.every((field) => {
-      const value = values[field];
-      if (field === "password" && !signUp) return value.length > 0;
-      return fieldError(field, value) === undefined;
-    });
+    fields.every((field) => validate(field, signUp) === undefined);
 
   const signInValid = isValid(["email", "password"]);
   const signUpValid = isValid(
@@ -190,6 +178,7 @@ export function AuthScreen() {
       icon={Icon}
       autoComplete={autoComplete}
       error={errorFor(name, options.signUpPassword)}
+      getValidationError={() => validate(name, options.signUpPassword)}
       hint={options.hint}
       inputMode={options.inputMode}
       maxLength={options.maxLength}
