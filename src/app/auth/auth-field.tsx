@@ -1,0 +1,109 @@
+"use client";
+
+import type {
+  ComponentType,
+  FocusEvent,
+  InputHTMLAttributes,
+  SVGProps,
+} from "react";
+import { CircleAlert, Eye, EyeOff } from "lucide-react";
+import { authCopy } from "@/content/auth-copy";
+import type { AuthFieldName } from "./validation";
+import styles from "./auth.module.css";
+
+interface AuthFieldProps {
+  name: AuthFieldName;
+  label: string;
+  placeholder: string;
+  value: string;
+  icon: ComponentType<SVGProps<SVGSVGElement>>;
+  autoComplete: InputHTMLAttributes<HTMLInputElement>["autoComplete"];
+  error?: string;
+  hint?: string;
+  inputMode?: InputHTMLAttributes<HTMLInputElement>["inputMode"];
+  maxLength?: number;
+  type?: string;
+  required?: boolean;
+  onChange: (value: string) => void;
+  onBlur: (event: FocusEvent<HTMLInputElement>) => void;
+  passwordVisible?: boolean;
+  onTogglePassword?: () => void;
+}
+
+export function AuthField({
+  name,
+  label,
+  placeholder,
+  value,
+  icon: Icon,
+  autoComplete,
+  error,
+  hint,
+  inputMode,
+  maxLength,
+  type = "text",
+  required = true,
+  onChange,
+  onBlur,
+  passwordVisible,
+  onTogglePassword,
+}: AuthFieldProps) {
+  const errorId = `${name}-error`;
+  const hintId = `${name}-hint`;
+  const description = [error ? errorId : undefined, hint ? hintId : undefined]
+    .filter(Boolean)
+    .join(" ");
+
+  return (
+    <div className={styles.fieldGroup}>
+      <label className={styles.fieldLabel} htmlFor={name}>
+        {label}
+      </label>
+      <div className={`${styles.inputShell} ${error ? styles.inputError : ""}`}>
+        <Icon className={styles.fieldIcon} aria-hidden="true" />
+        <input
+          id={name}
+          name={name}
+          className={styles.input}
+          type={type === "password" && passwordVisible ? "text" : type}
+          value={value}
+          placeholder={placeholder}
+          autoComplete={autoComplete}
+          inputMode={inputMode}
+          maxLength={maxLength}
+          required={required}
+          aria-invalid={Boolean(error)}
+          aria-describedby={description || undefined}
+          onChange={(event) => onChange(event.currentTarget.value)}
+          onBlur={onBlur}
+        />
+        {type === "password" && onTogglePassword ? (
+          <button
+            type="button"
+            className={styles.passwordToggle}
+            aria-label={passwordVisible ? authCopy.hidePassword : authCopy.showPassword}
+            aria-pressed={Boolean(passwordVisible)}
+            onClick={onTogglePassword}
+          >
+            {passwordVisible ? (
+              <EyeOff className={styles.fieldIcon} aria-hidden="true" />
+            ) : (
+              <Eye className={styles.fieldIcon} aria-hidden="true" />
+            )}
+          </button>
+        ) : null}
+      </div>
+      {error ? (
+        <p id={errorId} className={styles.fieldMessage} aria-live="polite">
+          <CircleAlert className={styles.errorIcon} aria-hidden="true" />
+          {error}
+        </p>
+      ) : null}
+      {hint ? (
+        <p id={hintId} className={styles.fieldHint} aria-live="polite">
+          {hint}
+        </p>
+      ) : null}
+    </div>
+  );
+}

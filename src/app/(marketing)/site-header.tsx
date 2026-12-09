@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Menu, X } from "lucide-react";
 import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
 import { ButtonHoverContent } from "./button-hover-content";
+import { SiteWordmark } from "./site-wordmark";
 import { useIsMediumUp, useReducedMotion } from "./use-media-query";
 import styles from "./welcome.module.css";
 
@@ -261,15 +262,7 @@ export function SiteHeader({
     <>
       <header ref={headerRef} className={styles.nav}>
         <div className={`${styles.container} ${styles.navInner}`}>
-          {legalView ? (
-            <Link href="/" className={styles.wordmark} onClick={onLegalHome}>
-              Clufit
-            </Link>
-          ) : (
-            <Link href="/" className={styles.wordmark}>
-              Clufit
-            </Link>
-          )}
+          <SiteWordmark onClick={legalView ? onLegalHome : undefined} />
 
           {legalView ? null : isDesktop ? (
             <>

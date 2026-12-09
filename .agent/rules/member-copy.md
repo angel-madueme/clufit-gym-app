@@ -10,6 +10,7 @@ Load this file when you write or change any text a member, staff officer or owne
 ## Rules
 
 The fixed Privacy Policy and Terms of Service text lives in `src/content/legal-copy.ts`. Preserve its wording, punctuation and order exactly.
+The fixed authentication screen text lives in `src/content/auth-copy.ts`. Preserve its wording and punctuation exactly.
 
 - The strings below are fixed. Never reword them, shorten them or add to them. Why: wording on money and refusals has trust and legal weight, and the owner approved this wording.
 - Words in capitals are filled in by code: NAME, DATE, AMOUNT, PERIOD, TIER, GRACE_END. AMOUNT reads like "15,000 naira" (FR-26). PERIOD is a month name such as "July". DATE and time follow the format rule below. Why: a guessed format may confuse members.

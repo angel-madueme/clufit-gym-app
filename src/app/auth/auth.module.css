@@ -1,0 +1,318 @@
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-06);
+}
+
+.fieldLabel {
+  color: var(--color-on-surface);
+  font-family: var(--type-label-small-font-family);
+  font-size: var(--type-label-small-font-size);
+  font-weight: var(--type-label-small-font-weight);
+  line-height: var(--type-label-small-line-height);
+  letter-spacing: var(--type-label-small-letter-spacing);
+}
+
+.inputShell {
+  width: 100%;
+  min-height: var(--sizing-input-default-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  padding-inline: var(--space-field-horizontal);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-background);
+  color: var(--color-on-surface);
+}
+
+.inputShell:focus-within {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.inputShell.inputError {
+  outline: var(--border-width-thin) solid var(--color-error);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.inputShell.inputError:focus-within {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+}
+
+.fieldIcon {
+  width: var(--sizing-icon-small);
+  height: var(--sizing-icon-small);
+  flex: none;
+  color: var(--color-on-surface-variant);
+  stroke-width: var(--sizing-icon-stroke);
+}
+
+.input {
+  width: 100%;
+  min-width: var(--space-00);
+  min-height: var(--sizing-input-default-height);
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-on-surface);
+  font-family: var(--type-body-medium-font-family);
+  font-size: var(--type-body-medium-font-size);
+  font-weight: var(--type-body-medium-font-weight);
+  line-height: var(--type-body-medium-line-height);
+  letter-spacing: var(--type-body-medium-letter-spacing);
+}
+
+.input::placeholder {
+  color: var(--color-on-surface-variant);
+  opacity: var(--opacity-legal-view-visible);
+}
+
+.passwordToggle {
+  min-width: var(--sizing-icon-button-target);
+  min-height: var(--sizing-icon-button-target);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--color-on-surface-variant);
+  cursor: pointer;
+}
+
+.passwordToggle:focus-visible,
+.socialButton:focus-visible,
+.submitButton:focus-visible,
+.textLink:focus-visible,
+.swapStrip a:focus-visible,
+.consent a:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.fieldMessage,
+.fieldHint {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-06);
+  font-family: var(--type-body-small-font-family);
+  font-size: var(--type-body-small-font-size);
+  font-weight: var(--type-body-small-font-weight);
+  line-height: var(--type-body-small-line-height);
+  letter-spacing: var(--type-body-small-letter-spacing);
+}
+
+.fieldMessage {
+  color: var(--color-error);
+}
+
+.fieldHint {
+  color: var(--color-on-surface-variant);
+}
+
+.errorIcon {
+  width: var(--sizing-icon-small);
+  height: var(--sizing-icon-small);
+  flex: none;
+  stroke-width: var(--sizing-icon-stroke);
+}
+
+.textLink {
+  align-self: flex-end;
+  color: var(--color-primary);
+  text-decoration: none;
+  font-family: var(--type-label-medium-font-family);
+  font-size: var(--type-label-medium-font-size);
+  font-weight: var(--type-label-medium-font-weight);
+  line-height: var(--type-label-medium-line-height);
+  letter-spacing: var(--type-label-medium-letter-spacing);
+}
+
+.textLink:hover,
+.textLink:focus-visible,
+.swapStrip a:hover,
+.swapStrip a:focus-visible,
+.consent a:hover,
+.consent a:focus-visible {
+  color: var(--color-primary);
+}
+
+.linkDisabled {
+  color: var(--color-on-surface-variant);
+  cursor: not-allowed;
+}
+
+.submitButton {
+  width: 100%;
+  min-height: var(--sizing-button-primary-height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--button-primary-padding-block) var(--space-20);
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-brand-button-background);
+  color: var(--color-brand-button-label);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+  font-family: var(--type-label-large-emphasized-font-family);
+  font-size: var(--type-label-large-emphasized-font-size);
+  font-weight: var(--type-label-large-emphasized-font-weight);
+  line-height: var(--type-label-large-emphasized-line-height);
+  letter-spacing: var(--type-label-large-emphasized-letter-spacing);
+}
+
+.submitButton:disabled {
+  background-color: var(--color-surface-variant);
+  color: var(--color-on-surface-variant);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-block: var(--space-24);
+  color: var(--color-on-surface-variant);
+  font-family: var(--type-body-small-font-family);
+  font-size: var(--type-body-small-font-size);
+  font-weight: var(--type-body-small-font-weight);
+  line-height: var(--type-body-small-line-height);
+  letter-spacing: var(--type-body-small-letter-spacing);
+  white-space: nowrap;
+}
+
+.divider::before,
+.divider::after {
+  height: var(--border-width-thin);
+  flex: auto;
+  background-color: var(--color-outline-variant);
+  content: "";
+}
+
+.socialButtons {
+  display: flex;
+  justify-content: center;
+  gap: var(--space-12);
+}
+
+.socialButton {
+  min-width: var(--sizing-button-primary-height);
+  min-height: var(--sizing-button-primary-height);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: var(--border-width-thin) solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
+  cursor: pointer;
+}
+
+.socialButton img {
+  width: var(--sizing-icon-default);
+  height: var(--sizing-icon-default);
+}
+
+.appleIcon {
+  width: var(--sizing-icon-default);
+  height: var(--sizing-icon-default);
+  color: var(--color-on-surface);
+}
+
+.swapStrip {
+  width: 100%;
+  max-width: var(--layout-headline-max-width);
+  margin-block-start: var(--space-04);
+  padding: var(--space-16) var(--space-24);
+  border-radius: var(--radius-container);
+  background-color: var(--color-surface-variant);
+  color: var(--color-on-surface-variant);
+  text-align: center;
+  font-family: var(--type-body-small-font-family);
+  font-size: var(--type-body-small-font-size);
+  font-weight: var(--type-body-small-font-weight);
+  line-height: var(--type-body-small-line-height);
+  letter-spacing: var(--type-body-small-letter-spacing);
+}
+
+.swapStrip a,
+.consent a {
+  color: var(--color-primary);
+  text-decoration: none;
+  font-weight: var(--type-weight-semibold);
+}
+
+.consent {
+  margin-block-start: var(--space-16);
+  color: var(--color-on-surface-variant);
+  font-family: var(--type-body-small-font-family);
+  font-size: var(--type-body-small-font-size);
+  font-weight: var(--type-body-small-font-weight);
+  line-height: var(--type-body-small-line-height);
+  letter-spacing: var(--type-body-small-letter-spacing);
+}
+
+.confirmation {
+  padding-block: var(--space-24);
+  color: var(--color-success);
+  text-align: center;
+  font-family: var(--type-title-medium-emphasized-font-family);
+  font-size: var(--type-title-medium-emphasized-font-size);
+  font-weight: var(--type-title-medium-emphasized-font-weight);
+  line-height: var(--type-title-medium-emphasized-line-height);
+  letter-spacing: var(--type-title-medium-emphasized-letter-spacing);
+}
+
+.textLink[aria-disabled="true"] {
+  pointer-events: none;
+}
+
+@media (forced-colors: active) {
+  .inputShell {
+    border: var(--border-width-thin) solid CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+  }
+
+  .inputShell:focus-within {
+    outline-color: Highlight;
+  }
+
+  .input,
+  .fieldLabel,
+  .supporting,
+  .fieldIcon,
+  .fieldHint,
+  .divider,
+  .consent,
+  .swapStrip {
+    color: CanvasText;
+  }
+
+  .input::placeholder {
+    color: GrayText;
+  }
+
+  .submitButton,
+  .submitButton:disabled,
+  .socialButton {
+    border: var(--border-width-thin) solid ButtonText;
+    background-color: ButtonFace;
+    color: ButtonText;
+    box-shadow: none;
+  }
+
+  .submitButton:disabled {
+    color: GrayText;
+  }
+
+  .swapStrip {
+    background-color: Canvas;
+  }
+}
