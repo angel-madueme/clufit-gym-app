@@ -48,6 +48,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    window.history.replaceState(null, "", "/");
   });
 
   it("Opens with no session and carries Sample across both hero frames and all six feature previews", () => {
@@ -58,7 +59,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
     expect(within(wideFrame).getByText("Sample")).toBeInTheDocument();
     expect(within(narrowFrame).getByText("Sample")).toBeInTheDocument();
 
-    const whatItDoes = container.querySelector("#what-it-does") as HTMLElement;
+    const whatItDoes = container.querySelector("#features") as HTMLElement;
     const panels = whatItDoes.querySelectorAll("[data-illustration]");
     expect(panels).toHaveLength(6);
     for (const panel of panels) {
@@ -101,12 +102,68 @@ describe("Welcome page marketing sections (FR-87)", () => {
     expect(heroLinks).toHaveLength(1);
     expect(heroLinks[0]).toHaveAccessibleName("Get Started");
     expect(heroLinks[0]).toHaveAttribute("href", "/activate");
+    const slidingFill = heroLinks[0]?.querySelector('[aria-hidden="true"]');
+    expect(slidingFill).toHaveTextContent("Get Started");
+    expect(slidingFill?.firstElementChild).toHaveTextContent("Get Started");
     expect(
       within(heroSection).queryByRole("link", { name: "See how it works" })
     ).not.toBeInTheDocument();
   });
 
-  it("Renders navigation with Clufit wordmark, What it does link, and single Get Started link", () => {
+  it.each([true, false])(
+    "Gives every Get Started link the shared sliding label and one accessible name with desktop=%s",
+    (isDesktop) => {
+      mockMatchMedia(false, isDesktop);
+      const { container } = render(<WelcomePage />);
+      if (!isDesktop) {
+        fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
+      }
+
+      const links = container.querySelectorAll('a[href="/activate"]');
+      expect(links).toHaveLength(3);
+      for (const link of links) {
+        expect(link).toHaveAccessibleName("Get Started");
+        expect(link.className).toMatch(/buttonHover/);
+        expect(link.children).toHaveLength(2);
+        const label = link.children[0];
+        const fill = link.children[1];
+        expect(label).toHaveTextContent("Get Started");
+        expect(fill).toHaveAttribute("aria-hidden", "true");
+        expect(fill?.firstElementChild).toHaveTextContent("Get Started");
+      }
+    }
+  );
+
+  it.each([true, false])(
+    "Uses fixed resting colors only on the filled Get Started buttons with desktop=%s",
+    (isDesktop) => {
+      mockMatchMedia(false, isDesktop);
+      const { container } = render(<WelcomePage />);
+      if (!isDesktop) {
+        fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
+      }
+      const links = Array.from(container.querySelectorAll('a[href="/activate"]'));
+      const filled = links.filter((link) => /buttonPrimary/.test(link.className));
+      expect(filled).toHaveLength(2);
+      for (const link of filled) {
+        expect(link).toHaveAccessibleName("Get Started");
+        expect(link.className).toMatch(/buttonHover/);
+      }
+      const closing = links.filter((link) => /closingCtaButton/.test(link.className));
+      expect(closing).toHaveLength(1);
+      expect(closing[0]?.className).not.toMatch(/buttonPrimary/);
+      const css = readFileSync(
+        resolve(process.cwd(), "src/app/(marketing)/welcome.module.css"), "utf8"
+      );
+      const rule = css.match(/\.buttonPrimary,\s*\.buttonPrimaryCompact\s*\{([^}]*)\}/)?.[1] ?? "";
+      expect(rule).toContain("background-color: var(--color-brand-button-background);");
+      expect(rule).toContain("color: var(--color-brand-button-label);");
+      expect(rule).not.toMatch(/var\(--color-(?:on-)?primary\)/);
+      expect(css).toMatch(/\.closingCtaButton\s*\{[^}]*background-color:\s*var\(--color-brand-white\);[^}]*color:\s*var\(--color-brand-primary\);/s);
+    }
+  );
+
+  it("Renders navigation with Clufit wordmark, Features link, and single Get Started link", () => {
     mockMatchMedia(false);
     const { container } = render(<WelcomePage />);
     const header = container.querySelector("header") as HTMLElement;
@@ -115,8 +172,10 @@ describe("Welcome page marketing sections (FR-87)", () => {
       within(header).getByRole("link", { name: "Clufit" })
     ).toHaveAttribute("href", "/");
     expect(
-      within(header).getByRole("link", { name: "What it does" })
-    ).toHaveAttribute("href", "#what-it-does");
+      within(header).getByRole("link", { name: "Features" })
+    ).toHaveAttribute("href", "#features");
+    expect(container.querySelector("#features")).toBeInTheDocument();
+    expect(container.querySelector("#what-it-does")).toBeNull();
     expect(
       within(header).queryByRole("link", { name: "Trust" })
     ).not.toBeInTheDocument();
@@ -380,7 +439,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
       )
     ).toEqual(["primary", "secondary", "tertiary"]);
 
-    const whatItDoes = container.querySelector("#what-it-does") as HTMLElement;
+    const whatItDoes = container.querySelector("#features") as HTMLElement;
     expect(
       within(whatItDoes).getByRole("heading", {
         name: "What you can do with Clufit.",
@@ -437,7 +496,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
     });
 
     const { container } = render(<WelcomePage />);
-    const whatItDoes = container.querySelector("#what-it-does") as HTMLElement;
+    const whatItDoes = container.querySelector("#features") as HTMLElement;
     const rows = Array.from(
       whatItDoes.querySelectorAll("button[data-feature-id]")
     );
@@ -529,7 +588,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
     });
 
     const { container } = render(<WelcomePage />);
-    const whatItDoes = container.querySelector("#what-it-does") as HTMLElement;
+    const whatItDoes = container.querySelector("#features") as HTMLElement;
     const track = whatItDoes.querySelector(
       "[data-mode='desktop-scroll']"
     ) as HTMLElement;
@@ -616,7 +675,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
     });
 
     const { container } = render(<WelcomePage />);
-    const whatItDoes = container.querySelector("#what-it-does") as HTMLElement;
+    const whatItDoes = container.querySelector("#features") as HTMLElement;
     const track = whatItDoes.querySelector("[data-mode]") as HTMLElement;
     expect(track).toHaveAttribute("data-mode", "mobile-accordion");
 
@@ -677,7 +736,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
     });
 
     const { container } = render(<WelcomePage />);
-    const whatItDoes = container.querySelector("#what-it-does") as HTMLElement;
+    const whatItDoes = container.querySelector("#features") as HTMLElement;
     expect(whatItDoes).toHaveAttribute("data-reduced-motion", "true");
 
     const stage = whatItDoes.querySelector(
@@ -711,14 +770,23 @@ describe("Welcome page marketing sections (FR-87)", () => {
       within(header).getByRole("button", { name: "Open menu" })
     ).toHaveAttribute("aria-expanded", "false");
     expect(
-      within(header).queryByRole("link", { name: "What it does" })
+      within(header).queryByRole("link", { name: "Features" })
     ).not.toBeInTheDocument();
   });
 
-  it("Opens and closes mobile menu sheet, updates aria-expanded, traps focus, locks scroll, and removes sheet after closing animation", () => {
+  it("Opens and closes mobile menu sheet with slide transform, updates aria-expanded and inert, traps focus, locks scroll, and removes sheet after transitionend", () => {
     mockMatchMedia(false, false);
+
+    const rafCallbacks: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    });
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
     const { container } = render(<WelcomePage />);
     const header = container.querySelector("header") as HTMLElement;
+    const main = container.querySelector("main") as HTMLElement;
 
     const trigger = within(header).getByRole("button", { name: "Open menu" });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -729,21 +797,32 @@ describe("Welcome page marketing sections (FR-87)", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     expect(trigger).toHaveAttribute("aria-label", "Close menu");
     expect(document.body.style.overflow).toBe("hidden");
+    expect(header).toHaveAttribute("inert");
+    expect(main).toHaveAttribute("inert");
 
     const dialog = screen.getByRole("dialog", { name: "Menu" });
     expect(dialog).toHaveAttribute("aria-modal", "true");
-    expect(dialog.className).toMatch(/menuSheetOpening/);
+    expect(dialog.className).not.toMatch(/menuSheetOpen/);
+
+    act(() => {
+      const cb = rafCallbacks.shift();
+      cb?.(16);
+    });
+    expect(screen.getByRole("dialog", { name: "Menu" }).className).toMatch(
+      /menuSheetOpen/
+    );
 
     const closeBtn = within(dialog).getByRole("button", { name: "Close menu" });
     expect(document.activeElement).toBe(closeBtn);
 
     const whatItDoesLink = within(dialog).getByRole("link", {
-      name: "What it does",
+      name: "Features",
     });
     const getStartedLink = within(dialog).getByRole("link", {
       name: "Get Started",
     });
-    expect(whatItDoesLink).toHaveAttribute("href", "#what-it-does");
+    expect(whatItDoesLink).toHaveAttribute("href", "#features");
+    expect(whatItDoesLink.className).toMatch(/navLink/);
     expect(getStartedLink).toHaveAttribute("href", "/activate");
 
     // Shift+Tab from first item wraps to last item
@@ -755,15 +834,17 @@ describe("Welcome page marketing sections (FR-87)", () => {
     fireEvent.keyDown(document, { key: "Tab" });
     expect(document.activeElement).toBe(closeBtn);
 
-    // Escape starts close animation, restores focus, keeps dialog in DOM until animationend
+    // Escape slides sheet back off-screen, restores focus and background interactivity, keeps dialog mounted until transitionend
     fireEvent.keyDown(document, { key: "Escape" });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(header).not.toHaveAttribute("inert");
+    expect(main).not.toHaveAttribute("inert");
     expect(document.activeElement).toBe(trigger);
-    expect(screen.getByRole("dialog", { name: "Menu" }).className).toMatch(
-      /menuSheetClosing/
+    expect(screen.getByRole("dialog", { name: "Menu" }).className).not.toMatch(
+      /menuSheetOpen/
     );
 
-    fireEvent.animationEnd(screen.getByRole("dialog", { name: "Menu" }));
+    fireEvent.transitionEnd(screen.getByRole("dialog", { name: "Menu" }));
     expect(
       screen.queryByRole("dialog", { name: "Menu" })
     ).not.toBeInTheDocument();
@@ -805,12 +886,12 @@ describe("Welcome page marketing sections (FR-87)", () => {
       name: "Open menu",
     });
 
-    // Open then click a link -> closes menu
+    // Open then click a link -> closes menu after transitionend
     fireEvent.click(trigger);
     const dialog = screen.getByRole("dialog", { name: "Menu" });
-    fireEvent.click(within(dialog).getByRole("link", { name: "What it does" }));
+    fireEvent.click(within(dialog).getByRole("link", { name: "Features" }));
     expect(trigger).toHaveAttribute("aria-expanded", "false");
-    fireEvent.animationEnd(screen.getByRole("dialog", { name: "Menu" }));
+    fireEvent.transitionEnd(screen.getByRole("dialog", { name: "Menu" }));
     expect(
       screen.queryByRole("dialog", { name: "Menu" })
     ).not.toBeInTheDocument();
@@ -834,7 +915,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("Renders mobile menu sheet without animation classes under prefers-reduced-motion", () => {
+  it("Renders mobile menu sheet immediately open and closes immediately under prefers-reduced-motion", () => {
     mockMatchMedia(true, false);
     const { container } = render(<WelcomePage />);
     const trigger = within(container).getByRole("button", {
@@ -843,7 +924,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
 
     fireEvent.click(trigger);
     const dialog = screen.getByRole("dialog", { name: "Menu" });
-    expect(dialog.className).not.toMatch(/menuSheetOpening|menuSheetClosing/);
+    expect(dialog.className).toMatch(/menuSheetOpen/);
 
     fireEvent.click(within(dialog).getByRole("button", { name: "Close menu" }));
     expect(
@@ -1101,5 +1182,239 @@ describe("Welcome page marketing sections (FR-87)", () => {
       prefersReducedMotion: true,
     });
     expect(reducedMotionRow.fillScaleY).toBe(1);
+  });
+
+  it("Renders the closing CTA section as the last section with copy, /activate link, and three total Get Started links", () => {
+    mockMatchMedia(false);
+    const { container } = render(<WelcomePage />);
+
+    const sections = container.querySelectorAll("main > section");
+    expect(sections).toHaveLength(4);
+    const closingSection = sections[sections.length - 1] as HTMLElement;
+
+    expect(
+      within(closingSection).getByRole("heading", {
+        name: "Make your next visit easier.",
+      })
+    ).toBeInTheDocument();
+    expect(
+      within(closingSection).getByText(
+        "Spend more time training and less time sorting out your membership."
+      )
+    ).toBeInTheDocument();
+
+    const closingCtaLink = within(closingSection).getByRole("link", {
+      name: "Get Started",
+    });
+    expect(closingCtaLink).toHaveAttribute("href", "/activate");
+
+    expect(
+      screen.getAllByRole("link", { name: "Get Started" })
+    ).toHaveLength(3);
+
+    const header = container.querySelector("header") as HTMLElement;
+    expect(within(header).getAllByRole("link")).toHaveLength(3);
+  });
+
+  it("Marks both closing CTA corner dot grids aria-hidden with no tab stops and supports tap state", () => {
+    mockMatchMedia(false);
+    const { container } = render(<WelcomePage />);
+
+    const sections = container.querySelectorAll("main > section");
+    const closingSection = sections[sections.length - 1] as HTMLElement;
+    const host = closingSection.querySelector(
+      '[data-dot-grid-host="true"]'
+    ) as HTMLElement;
+    expect(host).toBeInTheDocument();
+    expect(host).toHaveAttribute("data-dot-grid-active", "false");
+
+    const canvases = host.querySelectorAll("canvas");
+    expect(canvases).toHaveLength(2);
+    for (const canvas of canvases) {
+      expect(canvas).toHaveAttribute("aria-hidden", "true");
+      expect(canvas).not.toHaveAttribute("tabindex");
+      expect(canvas).not.toHaveAttribute("aria-label");
+      expect(canvas.parentElement).toHaveAttribute("aria-hidden", "true");
+    }
+
+    fireEvent.pointerDown(host);
+    expect(host).toHaveAttribute("data-dot-grid-active", "true");
+    fireEvent.pointerUp(host);
+    expect(host).toHaveAttribute("data-dot-grid-active", "false");
+  });
+
+  it("Uses only --color-brand-* color variables in closing CTA CSS outside forced-colors", () => {
+    const cssPath = resolve(
+      process.cwd(),
+      "src/app/(marketing)/welcome.module.css"
+    );
+    const css = readFileSync(cssPath, "utf8");
+    const withoutForcedColors = css.split("@media (forced-colors: active)")[0] ?? css;
+
+    const closingRuleMatches = withoutForcedColors.matchAll(
+      /([^{}]*\.closingCta[^{]*)\{([^}]*)\}/g
+    );
+    const closingRules = Array.from(closingRuleMatches);
+    expect(closingRules.length).toBeGreaterThan(0);
+
+    for (const match of closingRules) {
+      const body = match[2] ?? "";
+      const colorVars = Array.from(body.matchAll(/--color-[a-z0-9-]+/g)).map(
+        (m) => m[0]
+      );
+      for (const token of colorVars) {
+        expect(token.startsWith("--color-brand-")).toBe(true);
+      }
+    }
+  });
+
+  it("Uses 12px block padding, 24px inline padding on Hero/Closing CTA buttons, and stretches mobile buttons within margins until 768px+", () => {
+    const tokensCss = readFileSync(
+      resolve(process.cwd(), "src/styles/tokens.css"),
+      "utf8"
+    );
+    for (const tokenName of [
+      "--button-primary-padding-block",
+      "--button-secondary-padding-block",
+      "--button-compact-padding-block",
+      "--button-chip-padding-block",
+      "--button-handoff-padding-block",
+    ]) {
+      expect(tokensCss).toMatch(new RegExp(`${tokenName}:\\s*12px;`));
+    }
+
+    const welcomeCss = readFileSync(
+      resolve(process.cwd(), "src/app/(marketing)/welcome.module.css"),
+      "utf8"
+    );
+    expect(welcomeCss).toMatch(
+      /\.buttonPrimary,\s*\.buttonPrimaryDisabled\s*\{[^}]*padding:\s*var\(--button-primary-padding-block\)\s+var\(--space-24\);/s
+    );
+    expect(welcomeCss).toMatch(
+      /\.closingCtaButton\s*\{[^}]*padding:\s*var\(--button-primary-padding-block\)\s+var\(--space-24\);/s
+    );
+    expect(welcomeCss).toMatch(
+      /\.heroActions\s*\{[^}]*width:\s*100%;[^}]*flex-direction:\s*column;[^}]*align-items:\s*stretch;/s
+    );
+    expect(welcomeCss).toMatch(
+      /\.closingCtaContent\s*\{[^}]*width:\s*100%;[^}]*flex-direction:\s*column;[^}]*align-items:\s*stretch;/s
+    );
+
+    const mediumUpBlock = welcomeCss.split("/* breakpoint medium 768px */")[1] ?? "";
+    expect(mediumUpBlock).toMatch(/\.heroActions\s*\{[^}]*flex-direction:\s*row;/s);
+    expect(mediumUpBlock).toMatch(
+      /\.closingCtaContent\s*\{[^}]*width:\s*auto;[^}]*align-items:\s*center;/s
+    );
+  });
+
+  it("Sets mobile hero/section gaps, removes nav bottom stroke, and uses 0.5 non-stacking CTA dot opacity", () => {
+    const tokensCss = readFileSync(
+      resolve(process.cwd(), "src/styles/tokens.css"),
+      "utf8"
+    );
+    expect(tokensCss).toMatch(/--opacity-dot-grid-rest:\s*0\.5;/);
+    expect(tokensCss).toMatch(/--layout-dot-grid-cta-height-compact:\s*48px;/);
+    expect(tokensCss).toMatch(/--layout-dot-grid-cta-height-standard:\s*48px;/);
+
+    const welcomeCss = readFileSync(
+      resolve(process.cwd(), "src/app/(marketing)/welcome.module.css"),
+      "utf8"
+    );
+    const mobileBlock = welcomeCss.split("/* breakpoint medium 768px */")[0] ?? "";
+    const mediumUpBlock = welcomeCss.split("/* breakpoint medium 768px */")[1] ?? "";
+
+    expect(welcomeCss).not.toMatch(/\.nav\s*\{[^}]*border-bottom/s);
+    expect(mobileBlock).toMatch(/\.heroCopy\s*\{[^}]*gap:\s*var\(--space-32\);/s);
+    expect(mobileBlock).toMatch(
+      /\.heroActions\s*\{[^}]*padding-top:\s*var\(--space-00\);/s
+    );
+    expect(mobileBlock).toMatch(
+      /\.problemSection\s+\.sectionHeader\s*\{[^}]*margin-bottom:\s*var\(--space-40\);/s
+    );
+    expect(mobileBlock).toMatch(
+      /\.whatItDoesSection\s+\.sectionHeader\s*\{[^}]*margin-bottom:\s*var\(--space-40\);/s
+    );
+    expect(mobileBlock).toMatch(
+      /\.whatItDoesSticky\s*\{[^}]*padding-block:\s*var\(--space-00\);/s
+    );
+    expect(mobileBlock).toMatch(
+      /\.closingCtaDotGridTopRight\s*\{[^}]*top:\s*var\(--space-00\);[^}]*right:\s*var\(--space-00\);/s
+    );
+
+    expect(mediumUpBlock).toMatch(/\.heroCopy\s*\{[^}]*gap:\s*var\(--space-16\);/s);
+    expect(mediumUpBlock).toMatch(
+      /\.heroActions\s*\{[^}]*padding-top:\s*var\(--space-24\);/s
+    );
+    expect(mediumUpBlock).toMatch(
+      /\.problemSection\s+\.sectionHeader\s*\{[^}]*margin-bottom:\s*var\(--layout-section-content-gap\);/s
+    );
+  });
+
+  it("Keeps the nav button hover fill beyond the clipped edge at rest with matching label compensation", () => {
+    const css = readFileSync(
+      resolve(process.cwd(), "src/app/(marketing)/welcome.module.css"), "utf8"
+    );
+    expect(css).toMatch(
+      /\.buttonPrimaryCompact\s+\.buttonFill\s*\{\s*transform:\s*translateX\(calc\(-100%\s*-\s*var\(--border-width-thin\)\)\);\s*\}/
+    );
+    expect(css).toMatch(
+      /\.buttonPrimaryCompact\s+\.buttonFillLabel\s*\{\s*transform:\s*translateX\(calc\(100%\s*\+\s*var\(--border-width-thin\)\)\);\s*\}/
+    );
+  });
+
+  it("Removes rotate/perspective from menu CSS, sizes sheet with 100dvh and safe-area tokens, and animates shared button fill with transform only", () => {
+    const tokensCss = readFileSync(
+      resolve(process.cwd(), "src/styles/tokens.css"),
+      "utf8"
+    );
+    expect(tokensCss).not.toMatch(/perspective/i);
+    expect(tokensCss).toMatch(/--motion-duration-menu:\s*500ms;/);
+    expect(tokensCss).toMatch(/--motion-ease-out:\s*cubic-bezier\(/);
+
+    const welcomeCss = readFileSync(
+      resolve(process.cwd(), "src/app/(marketing)/welcome.module.css"),
+      "utf8"
+    );
+    expect(welcomeCss).not.toMatch(/rotate|perspective/i);
+    expect(welcomeCss).toMatch(
+      /\.menuSheet\s*\{[^}]*height:\s*100dvh;[^}]*transform:\s*translateX\(100%\);[^}]*transition:\s*transform\s+var\(--motion-duration-menu\)\s+var\(--motion-ease-menu\);[^}]*calc\(var\(--space-20\)\s*\+\s*env\(safe-area-inset-bottom/s
+    );
+    expect(welcomeCss).toMatch(
+      /\.buttonHover:hover,\s*\.buttonHover:focus-visible\s*\{[^}]*transform:\s*none;/s
+    );
+    expect(welcomeCss).toMatch(
+      /\.buttonFill\s*\{[^}]*background-color:\s*var\(--color-brand-button-hover-fill\);[^}]*transform:\s*translateX\(-100%\);[^}]*transition:\s*transform\s+var\(--motion-duration-slow\)\s+var\(--motion-ease-out\);/s
+    );
+    expect(welcomeCss).toMatch(
+      /\.buttonFillLabel\s*\{[^}]*color:\s*var\(--color-brand-button-hover-label\);[^}]*transform:\s*translateX\(100%\);[^}]*transition:\s*transform\s+var\(--motion-duration-slow\)\s+var\(--motion-ease-out\);/s
+    );
+
+    const buttonFillBlock =
+      welcomeCss.match(/\.buttonFill\s*\{([^}]*)\}/)?.[1] ?? "";
+    const buttonFillLabelBlock =
+      welcomeCss.match(/\.buttonFillLabel\s*\{([^}]*)\}/)?.[1] ?? "";
+    expect(buttonFillBlock).toMatch(/transition:\s*transform\b/);
+    expect(buttonFillLabelBlock).toMatch(/transition:\s*transform\b/);
+    for (const block of [buttonFillBlock, buttonFillLabelBlock]) {
+      expect(block.match(/transition:\s*([^;]+);/)?.[1]?.trim()).toBe(
+        "transform var(--motion-duration-slow) var(--motion-ease-out)"
+      );
+      expect(block).not.toMatch(/animation(?:-name)?:/);
+    }
+    for (const part of ["buttonFill", "buttonFillLabel"]) {
+      for (const state of ["hover", "focus-visible", "active"]) {
+        expect(welcomeCss).toContain(`.buttonHover:${state} .${part}`);
+      }
+    }
+    const reducedMotionCss =
+      welcomeCss.split("@media (prefers-reduced-motion: reduce)")[1] ?? "";
+    expect(reducedMotionCss).toMatch(
+      /\.buttonFill,\s*\.buttonFillLabel\s*\{\s*transition:\s*none;/
+    );
+    const forcedColorsCss =
+      welcomeCss.split("@media (forced-colors: active)")[1] ?? "";
+    expect(forcedColorsCss).toMatch(
+      /\.buttonFill\s*\{\s*display:\s*none;/
+    );
   });
 });

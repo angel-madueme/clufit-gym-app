@@ -51,6 +51,42 @@ describe("Home screen (PRD 6.2, FR-10 to FR-13)", () => {
     fetchSpy.mockRestore();
   });
 
+  it("Names the status cards and suggested question controls from their visible labels", () => {
+    render(<HomePage />);
+
+    expect(
+      screen.getByRole("article", {
+        name: "[copy needed: membership status label]",
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("article", {
+        name: "[copy needed: days trained label]",
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", {
+        name: "[copy needed: suggested questions heading]",
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", {
+        name: "[copy needed: suggested questions heading]",
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "Days I trained this month" })
+    ).toHaveAttribute("aria-pressed", "false");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Days I trained this month" })
+    );
+
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "[copy needed: tapped question response]"
+    );
+  });
+
   it("A new member with no check ins sees 0 days this month.", () => {
     render(
       <HomeScreen

@@ -12,6 +12,7 @@ describe("Route titles and marketing metadata", () => {
       default: "Clufit",
       template: "%s | Clufit",
     });
+    expect(viewport.viewportFit).toBe("cover");
     expect(viewport.themeColor).toEqual([
       { media: "(prefers-color-scheme: light)", color: "#F5F7FF" },
       { media: "(prefers-color-scheme: dark)", color: "#10172B" },

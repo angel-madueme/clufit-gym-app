@@ -65,8 +65,11 @@ export function HomeScreen({ data }: HomeScreenProps) {
       </header>
 
       <section className={styles.statusStack}>
-        <article className={styles.card}>
-          <p className={styles.cardLabel}>
+        <article
+          className={styles.card}
+          aria-labelledby="membership-status-label"
+        >
+          <p id="membership-status-label" className={styles.cardLabel}>
             [copy needed: membership status label]
           </p>
           <p className={styles.cardBody}>
@@ -74,8 +77,10 @@ export function HomeScreen({ data }: HomeScreenProps) {
           </p>
         </article>
 
-        <article className={styles.card}>
-          <p className={styles.cardLabel}>[copy needed: days trained label]</p>
+        <article className={styles.card} aria-labelledby="days-trained-label">
+          <p id="days-trained-label" className={styles.cardLabel}>
+            [copy needed: days trained label]
+          </p>
           {showEmptyAttendance ? (
             <p className={styles.cardBody}>0 days this month.</p>
           ) : (
@@ -91,11 +96,18 @@ export function HomeScreen({ data }: HomeScreenProps) {
         </article>
       </section>
 
-      <section className={styles.questionsSection}>
-        <h2 className={styles.sectionHeading}>
+      <section
+        className={styles.questionsSection}
+        aria-labelledby="suggested-questions-heading"
+      >
+        <h2 id="suggested-questions-heading" className={styles.sectionHeading}>
           [copy needed: suggested questions heading]
         </h2>
-        <div className={styles.questionList}>
+        <div
+          className={styles.questionList}
+          role="group"
+          aria-labelledby="suggested-questions-heading"
+        >
           {data.suggestedQuestions.map((question) => (
             <button
               key={question.id}
@@ -109,7 +121,7 @@ export function HomeScreen({ data }: HomeScreenProps) {
           ))}
         </div>
         {selectedQuestionId ? (
-          <p className={styles.questionNotice}>
+          <p className={styles.questionNotice} role="status">
             [copy needed: tapped question response]
           </p>
         ) : null}

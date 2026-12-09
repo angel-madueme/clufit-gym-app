@@ -212,6 +212,137 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
     expect(darkSurfaceRatio - lightSurfaceRatio).toBeLessThanOrEqual(0.6);
   });
 
+  it("Defines all fixed marketing button colors once in root and never overrides them in any media block", () => {
+    const css = readFileSync(tokensPath, "utf8");
+    const root = css.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const declarations = extractCssDeclarations(root);
+    for (const name of [
+      "--color-brand-button-background",
+      "--color-brand-button-label",
+      "--color-brand-button-hover-fill",
+      "--color-brand-button-hover-label",
+    ]) {
+      expect(declarations.has(name)).toBe(true);
+      expect(Array.from(css.matchAll(new RegExp(`${name}\\s*:`, "g")))).toHaveLength(1);
+      expect(css.slice(css.indexOf("@media"))).not.toContain(name);
+    }
+    expect(declarations.get("--color-brand-button-background")).toBe(
+      "var(--color-brand-primary)"
+    );
+    expect(declarations.get("--color-brand-button-label")).toBe(
+      "var(--color-brand-white)"
+    );
+    expect(resolveCssVar("var(--color-brand-primary)", declarations)).toBe(
+      resolveCssVar("var(--color-primary)", declarations)
+    );
+  });
+
+  it("Uses fixed primary blue primitives for the shared button hover colors and keeps their JSON references in sync", () => {
+    const css = readFileSync(tokensPath, "utf8");
+    const lightRoot = css.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const declarations = extractCssDeclarations(lightRoot);
+    const darkBlock = findMediaBlock(css, "(prefers-color-scheme: dark)");
+    const json = JSON.parse(readFileSync(jsonPath, "utf8")) as {
+      colors: { brand: Record<string, { lockedTo?: string }> };
+    };
+
+    expect(declarations.get("--color-brand-button-hover-fill")).toBe(
+      "var(--primitive-primary-70)"
+    );
+    expect(declarations.get("--color-brand-button-hover-label")).toBe(
+      "var(--primitive-primary-10)"
+    );
+    expect(darkBlock).not.toContain("--color-brand-button-hover-");
+    expect(css).not.toContain("--color-brand-deep-navy");
+    expect(json.colors.brand.buttonBackground?.lockedTo).toBe("colors.brand.primary");
+    expect(json.colors.brand.buttonLabel?.lockedTo).toBe("colors.brand.white");
+    expect(json.colors.brand.buttonHoverFill?.lockedTo).toBe(
+      "colors.palettes.primary.tones.70"
+    );
+    expect(json.colors.brand.buttonHoverLabel?.lockedTo).toBe(
+      "colors.palettes.primary.tones.10"
+    );
+    expect(json.colors.brand).not.toHaveProperty("deepNavy");
+  });
+
+  it.each(["light", "dark"])(
+    "Meets 4.5:1 contrast for the resting and hover CTA labels in %s mode",
+    (mode) => {
+      const css = readFileSync(tokensPath, "utf8");
+      const lightRoot = css.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+      const declarations = extractCssDeclarations(lightRoot);
+      const lightDeclarations = new Map(declarations);
+      if (mode === "dark") {
+        const darkBlock = findMediaBlock(css, "(prefers-color-scheme: dark)");
+        for (const [name, value] of extractCssDeclarations(darkBlock)) {
+          declarations.set(name, value);
+        }
+      }
+      const color = (name: string) =>
+        resolveCssVar(declarations.get(name) ?? "", declarations);
+
+      expect(
+        contrastRatio(color("--color-brand-button-label"), color("--color-brand-button-background"))
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(color("--color-brand-button-background")).toBe(
+        resolveCssVar("var(--color-primary)", lightDeclarations)
+      );
+      expect(color("--color-brand-button-label")).toBe(color("--color-brand-white"));
+      expect(
+        contrastRatio(color("--color-brand-primary"), color("--color-brand-white"))
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(
+          color("--color-brand-button-hover-label"),
+          color("--color-brand-button-hover-fill")
+        )
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  );
+
+  it.each(["light", "dark"])("Meets 4.5:1 contrast for legal view body text in %s mode", (mode) => {
+    const css = readFileSync(tokensPath, "utf8");
+    const root = css.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "";
+    const declarations = extractCssDeclarations(root);
+    if (mode === "dark") {
+      for (const [name, value] of extractCssDeclarations(findMediaBlock(css, "(prefers-color-scheme: dark)"))) {
+        declarations.set(name, value);
+      }
+    }
+    expect(contrastRatio(
+      resolveCssVar("var(--color-on-surface-variant)", declarations),
+      resolveCssVar("var(--color-surface)", declarations)
+    )).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each(["light", "dark"])(
+    "Meets 4.5:1 contrast for legal pills and nav hover links in %s mode",
+    (mode) => {
+      const css = readFileSync(tokensPath, "utf8");
+      const declarations = extractCssDeclarations(
+        css.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? ""
+      );
+      if (mode === "dark") {
+        for (const [name, value] of extractCssDeclarations(
+          findMediaBlock(css, "(prefers-color-scheme: dark)")
+        )) {
+          declarations.set(name, value);
+        }
+      }
+      const color = (name: string) =>
+        resolveCssVar(declarations.get(name) ?? "", declarations);
+      expect(
+        contrastRatio(
+          color("--color-on-secondary-container"),
+          color("--color-secondary-container")
+        )
+      ).toBeGreaterThanOrEqual(4.5);
+      expect(
+        contrastRatio(color("--color-primary"), color("--color-background"))
+      ).toBeGreaterThanOrEqual(4.5);
+    }
+  );
+
   it("Includes prefers-contrast, prefers-reduced-transparency, and forced-colors rules in tokens.css", () => {
     const css = readFileSync(tokensPath, "utf8");
 
