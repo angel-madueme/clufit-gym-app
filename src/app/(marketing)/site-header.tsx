@@ -277,7 +277,7 @@ export function SiteHeader({
               </nav>
 
               <Link
-                href="/activate"
+                href="/auth#sign-up"
                 className={`${styles.buttonPrimaryCompact} ${styles.buttonHover}`}
               >
                 <ButtonHoverContent>Get Started</ButtonHoverContent>
@@ -340,7 +340,7 @@ export function SiteHeader({
               </a>
               <div className={styles.menuSheetActions}>
                 <Link
-                  href="/activate"
+                  href="/auth#sign-up"
                   className={`${styles.buttonPrimary} ${styles.buttonHover}`}
                   onClick={() => requestClose(false)}
                 >

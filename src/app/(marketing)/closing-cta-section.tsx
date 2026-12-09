@@ -49,7 +49,7 @@ export function ClosingCtaSection() {
             </div>
 
             <Link
-              href="/activate"
+              href="/auth#sign-up"
               className={`${styles.closingCtaButton} ${styles.buttonHover}`}
             >
               <ButtonHoverContent>Get Started</ButtonHoverContent>
