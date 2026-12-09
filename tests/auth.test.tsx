@@ -1,5 +1,5 @@
 // no database
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AuthPage, { metadata } from "@/app/auth/page";
 import { AuthScreen } from "@/app/auth/screen";
@@ -7,6 +7,8 @@ import { authCopy } from "@/content/auth-copy";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
 import layoutStyles from "@/app/auth/auth-layout.module.css";
+import fieldStyles from "@/app/auth/auth.module.css";
+import inputStyles from "@/app/auth/auth-field.module.css";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
@@ -24,7 +26,12 @@ function change(field: HTMLElement, value: string) {
 
 function expectErrorWithIcon(message: string) {
   const error = screen.getByText(message);
-  expect(error.closest("p")?.querySelector("svg")).not.toBeNull();
+  const row = error.closest("p");
+  expect(row).toHaveClass(inputStyles.fieldMessage);
+  expect(row?.children).toHaveLength(2);
+  expect(row?.firstElementChild).toHaveClass(inputStyles.errorIconSlot);
+  expect(row?.firstElementChild?.querySelector("svg")).not.toBeNull();
+  expect(row?.lastElementChild).toHaveTextContent(message);
 }
 
 beforeEach(() => {
@@ -36,6 +43,36 @@ afterEach(() => {
 });
 
 describe("Authentication views", () => {
+  it.each([
+    ["sign-in", "Welcome back", "Don't have an account? Sign up", "Sign up", "#sign-up"],
+    ["sign-up", "Create your account", "Already have an account? Sign in", "Sign in", "#sign-in"],
+    ["reset-password", "Reset your password", "Back to sign in", "Back to sign in", "#sign-in"],
+    ["verify-email", "Check your email", "", "", ""],
+  ])("wraps #%s in the blue frame with its appropriate swap line", async (hash, title, swap, link, href) => {
+    setHash(hash);
+    const { container } = render(<AuthScreen />);
+    const heading = await screen.findByRole("heading", { name: title });
+    const card = heading.closest(`.${layoutStyles.card}`);
+    const frame = container.querySelector(`.${layoutStyles.frame}`);
+    expect(card?.parentElement).toBe(frame);
+    const line = frame?.querySelector(`.${fieldStyles.swapLine}`);
+    if (swap) {
+      expect(line).toHaveTextContent(swap);
+      expect(line?.previousElementSibling).toBe(card);
+      expect(within(line as HTMLElement).getByRole("link", { name: link })).toHaveAttribute("href", href);
+      expect(card?.contains(line ?? null)).toBe(false);
+    } else {
+      expect(line).toBeNull();
+      expect(frame?.children).toHaveLength(1);
+    }
+  });
+
+  it("shows the approved sign-up supporting line", async () => {
+    setHash("sign-up");
+    render(<AuthScreen />);
+    await screen.findByRole("heading", { name: "Create your account" });
+    expect(screen.getByText("Link your gym card to access your membership and get answers anytime.")).toBeVisible();
+  });
   it.each([
     ["sign-up", "Create your account"],
     ["verify-email", "Check your email"],
@@ -251,10 +288,10 @@ describe("Authentication views", () => {
     await waitFor(() => expect(window.location.hash).toBe("#verify-email"));
   });
 
-  it("shows labelled, focusable Google and Apple buttons without a Facebook button", async () => {
+  it("shows visible Google and Apple labels with their existing accessible names", async () => {
     render(<AuthScreen />);
-    expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Continue with Apple" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Continue with Google" })).toHaveTextContent("Google");
+    expect(screen.getByRole("button", { name: "Continue with Apple" })).toHaveTextContent("Apple");
     expect(screen.queryByRole("button", { name: /facebook/i })).toBeNull();
     expect(screen.getByText("Or continue with")).toBeTruthy();
   });

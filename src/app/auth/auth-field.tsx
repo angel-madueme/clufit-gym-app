@@ -5,15 +5,17 @@ import type {
   FocusEvent,
   InputHTMLAttributes,
   SVGProps,
+  ReactNode,
 } from "react";
 import { CircleAlert, Eye, EyeOff } from "lucide-react";
 import { authCopy } from "@/content/auth-copy";
 import type { AuthFieldName } from "./validation";
-import styles from "./auth.module.css";
+import styles from "./auth-field.module.css";
 
 interface AuthFieldProps {
   name: AuthFieldName;
   label: string;
+  labelAction?: ReactNode;
   placeholder: string;
   value: string;
   icon: ComponentType<SVGProps<SVGSVGElement>>;
@@ -33,6 +35,7 @@ interface AuthFieldProps {
 export function AuthField({
   name,
   label,
+  labelAction,
   placeholder,
   value,
   icon: Icon,
@@ -56,9 +59,10 @@ export function AuthField({
 
   return (
     <div className={styles.fieldGroup}>
-      <label className={styles.fieldLabel} htmlFor={name}>
-        {label}
-      </label>
+      <div className={styles.labelRow}>
+        <label className={styles.fieldLabel} htmlFor={name}>{label}</label>
+        {labelAction}
+      </div>
       <div className={`${styles.inputShell} ${error ? styles.inputError : ""}`}>
         <Icon className={styles.fieldIcon} aria-hidden="true" />
         <input
@@ -95,8 +99,10 @@ export function AuthField({
       </div>
       {error ? (
         <p id={errorId} className={styles.fieldMessage} aria-live="polite">
-          <CircleAlert className={styles.errorIcon} aria-hidden="true" />
-          {error}
+          <span className={styles.errorIconSlot} aria-hidden="true">
+            <CircleAlert className={styles.errorIcon} />
+          </span>
+          <span>{error}</span>
         </p>
       ) : null}
       {hint ? (

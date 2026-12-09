@@ -1,0 +1,165 @@
+.fieldGroup {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-08);
+}
+
+.fieldLabel {
+  color: var(--color-on-surface);
+  font-family: var(--type-label-small-font-family);
+  font-size: var(--type-label-small-font-size);
+  font-weight: var(--type-label-small-font-weight);
+  line-height: var(--type-label-small-line-height);
+  letter-spacing: var(--type-label-small-letter-spacing);
+}
+
+.inputShell {
+  width: 100%;
+  min-height: var(--sizing-input-default-height);
+  display: flex;
+  align-items: center;
+  gap: var(--space-08);
+  padding-inline: var(--space-08);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-background);
+  color: var(--color-on-surface);
+}
+
+.inputShell:focus-within {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.inputShell.inputError {
+  outline: var(--border-width-thin) solid var(--color-error);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.inputShell.inputError:focus-within {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+}
+
+.fieldIcon {
+  width: var(--sizing-icon-small);
+  height: var(--sizing-icon-small);
+  flex: none;
+  color: var(--color-on-surface-variant);
+  stroke-width: var(--sizing-icon-stroke);
+}
+
+.input {
+  width: 100%;
+  min-width: var(--space-00);
+  min-height: var(--sizing-input-default-height);
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--color-on-surface);
+  font-family: var(--type-body-compact-font-family);
+  font-size: var(--type-body-compact-font-size);
+  font-weight: var(--type-body-compact-font-weight);
+  line-height: var(--type-body-compact-line-height);
+  letter-spacing: var(--type-body-compact-letter-spacing);
+}
+
+.input::placeholder {
+  color: var(--color-auth-placeholder);
+  opacity: var(--opacity-legal-view-visible);
+}
+
+.passwordToggle {
+  min-width: var(--sizing-icon-button-target);
+  min-height: var(--sizing-icon-button-target);
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--color-on-surface-variant);
+  cursor: pointer;
+}
+
+.passwordToggle:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.fieldMessage,
+.fieldHint {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-06);
+  font-family: var(--type-body-small-font-family);
+  font-size: var(--type-body-small-font-size);
+  font-weight: var(--type-body-small-font-weight);
+  line-height: var(--type-body-small-line-height);
+  letter-spacing: var(--type-body-small-letter-spacing);
+}
+
+.fieldMessage {
+  color: var(--color-error);
+}
+
+.errorIconSlot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  height: calc(var(--type-body-small-font-size) * var(--type-body-small-line-height));
+}
+
+.fieldHint {
+  color: var(--color-on-surface-variant);
+}
+
+.errorIcon {
+  width: var(--sizing-icon-xxsmall);
+  height: var(--sizing-icon-xxsmall);
+  flex: none;
+  stroke-width: var(--sizing-icon-stroke);
+}
+
+.labelRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-08);
+}
+
+@media (min-width: 768px) {
+  .inputShell { padding-inline: var(--space-field-horizontal); gap: var(--space-12); }
+  .fieldLabel {
+    font-family: var(--type-label-medium-font-family);
+    font-size: var(--type-label-medium-font-size);
+    font-weight: var(--type-label-medium-font-weight);
+    line-height: var(--type-label-medium-line-height);
+    letter-spacing: var(--type-label-medium-letter-spacing);
+  }
+  .input {
+    font-family: var(--type-body-medium-font-family);
+    font-size: var(--type-body-medium-font-size);
+    font-weight: var(--type-body-medium-font-weight);
+    line-height: var(--type-body-medium-line-height);
+    letter-spacing: var(--type-body-medium-letter-spacing);
+  }
+  .fieldMessage, .fieldHint {
+    font-family: var(--type-body-compact-font-family);
+    font-size: var(--type-body-compact-font-size);
+    font-weight: var(--type-body-compact-font-weight);
+    line-height: var(--type-body-compact-line-height);
+    letter-spacing: var(--type-body-compact-letter-spacing);
+  }
+  .errorIcon { width: var(--sizing-icon-xsmall); height: var(--sizing-icon-xsmall); }
+  .errorIconSlot { height: calc(var(--type-body-compact-font-size) * var(--type-body-compact-line-height)); }
+}
+
+@media (forced-colors: active) {
+  .inputShell {
+    border: var(--border-width-thin) solid CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+  }
+  .inputShell:focus-within { outline-color: Highlight; }
+  .input, .fieldLabel, .fieldIcon, .fieldHint { color: CanvasText; }
+  .input::placeholder { color: GrayText; }
+}

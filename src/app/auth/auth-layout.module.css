@@ -39,11 +39,19 @@
   visibility: hidden;
 }
 
-.card {
+.frame {
   width: 100%;
   max-width: var(--layout-headline-max-width);
-  padding: var(--space-24);
+  padding: var(--space-08);
   border-radius: var(--radius-container);
+  background-color: var(--color-brand-button-background);
+}
+
+.card {
+  width: 100%;
+  min-width: var(--space-00);
+  padding: var(--space-16);
+  border-radius: var(--radius-sm);
   background-color: var(--color-surface);
   color: var(--color-on-surface);
   box-shadow: var(--shadow-2);
@@ -67,10 +75,31 @@
 .supporting {
   margin-block-end: var(--space-24);
   color: var(--color-on-surface-variant);
-  font-family: var(--type-body-small-font-family);
-  font-size: var(--type-body-small-font-size);
-  font-weight: var(--type-body-small-font-weight);
-  line-height: var(--type-body-small-line-height);
-  letter-spacing: var(--type-body-small-letter-spacing);
+  font-family: var(--type-body-compact-font-family);
+  font-size: var(--type-body-compact-font-size);
+  font-weight: var(--type-body-compact-font-weight);
+  line-height: var(--type-body-compact-line-height);
+  letter-spacing: var(--type-body-compact-letter-spacing);
   text-align: center;
+}
+
+@media (min-width: 768px) {
+  .frame { padding: var(--space-16); }
+  .card { padding: var(--space-24); }
+  .supporting {
+    font-family: var(--type-body-medium-font-family);
+    font-size: var(--type-body-medium-font-size);
+    font-weight: var(--type-body-medium-font-weight);
+    line-height: var(--type-body-medium-line-height);
+    letter-spacing: var(--type-body-medium-letter-spacing);
+  }
+}
+
+@media (forced-colors: active) {
+  .frame {
+    border: var(--border-width-thin) solid CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+  }
+  .card { background-color: Canvas; color: CanvasText; }
 }

@@ -10,6 +10,7 @@ import {
 import {
   type FormEvent,
   type MouseEvent,
+  type ReactNode,
   useCallback,
   useEffect,
   useRef,
@@ -18,7 +19,7 @@ import {
 import { SiteWordmark } from "@/app/(marketing)/site-wordmark";
 import { authCopy } from "@/content/auth-copy";
 import { AuthField } from "./auth-field";
-import { AuthConsent, AuthSocialButtons, AuthSwapStrip } from "./auth-extras";
+import { AuthConsent, AuthSocialButtons, AuthSwapLine } from "./auth-extras";
 import layoutStyles from "./auth-layout.module.css";
 import {
   emailError,
@@ -176,12 +177,14 @@ export function AuthScreen() {
       inputMode?: "text" | "email" | "tel" | "numeric";
       signUpPassword?: boolean;
       hint?: string;
+      labelAction?: ReactNode;
     } = {}
   ) => (
     <AuthField
       key={name}
       name={name}
       label={label}
+      labelAction={options.labelAction}
       placeholder={placeholder}
       value={values[name]}
       icon={Icon}
@@ -228,80 +231,80 @@ export function AuthScreen() {
         aria-hidden={!hashResolved}
         inert={!hashResolved}
       >
-        <div className={layoutStyles.card}>
-          <h1 id="auth-title" ref={headingRef} tabIndex={-1} className={layoutStyles.title}>
-            {currentTitle}
-          </h1>
+        <div className={layoutStyles.frame}>
+          <div className={layoutStyles.card}>
+            <h1 id="auth-title" ref={headingRef} tabIndex={-1} className={layoutStyles.title}>
+              {currentTitle}
+            </h1>
 
-          {view === "sign-in" ? (
-            <>
-              <p className={layoutStyles.supporting}>{authCopy.signIn.supporting}</p>
-              <form className={styles.form} onSubmit={submitSignIn} noValidate>
-                {field("email", authCopy.signIn.emailLabel, authCopy.signIn.emailPlaceholder, "email", Mail, { type: "email", inputMode: "email" })}
-                {field("password", authCopy.signIn.passwordLabel, authCopy.signIn.passwordPlaceholder, "current-password", Lock, { type: "password" })}
-                <a className={styles.textLink} href="#reset-password">{authCopy.signIn.forgotPassword}</a>
-                <button className={styles.submitButton} type="submit" disabled={!signInValid}>{authCopy.signIn.submit}</button>
-              </form>
-              <AuthSocialButtons />
-            </>
-          ) : null}
-
-          {view === "sign-up" ? (
-            <>
-              <p className={layoutStyles.supporting}>{authCopy.signUp.supporting}</p>
-              <form className={styles.form} onSubmit={submitSignUp} noValidate>
-                {field("fullName", authCopy.signUp.fullNameLabel, authCopy.signUp.fullNamePlaceholder, "name", UserRound)}
-                {field("email", authCopy.signUp.emailLabel, authCopy.signUp.emailPlaceholder, "email", Mail, { type: "email", inputMode: "email" })}
-                {field("phone", authCopy.signUp.phoneLabel, authCopy.signUp.phonePlaceholder, "tel", Phone, { type: "tel", inputMode: "tel" })}
-                {field("memberNumber", authCopy.signUp.memberNumberLabel, authCopy.signUp.memberNumberPlaceholder, "off", Hash, { inputMode: "numeric", maxLength: 6, hint: authCopy.signUp.memberNumberHint })}
-                {field("password", authCopy.signUp.passwordLabel, authCopy.signUp.passwordPlaceholder, "new-password", Lock, { type: "password", signUpPassword: true, hint: values.password ? authCopy.signUp.passwordHint : undefined })}
-                <button className={styles.submitButton} type="submit" disabled={!signUpValid}>{authCopy.signUp.submit}</button>
-              </form>
-              <AuthConsent />
-              <AuthSocialButtons />
-            </>
-          ) : null}
-
-          {view === "verify-email" ? (
-            <>
-              <p className={layoutStyles.supporting}>{authCopy.verifyEmail.supporting}</p>
-              {complete ? (
-                <p className={styles.confirmation} role="status">{authCopy.verifyEmail.verified}</p>
-              ) : (
-                <>
-                  <form className={styles.form} onSubmit={submitVerify} noValidate>
-                    {field("verificationCode", authCopy.verifyEmail.codeLabel, authCopy.verifyEmail.codePlaceholder, "one-time-code", Hash, { inputMode: "numeric", maxLength: 6 })}
-                    <button className={styles.submitButton} type="submit" disabled={!codeValid}>{authCopy.verifyEmail.submit}</button>
-                  </form>
-                  <a
-                    className={`${styles.textLink} ${resendCooldown > 0 ? styles.linkDisabled : ""}`}
-                    href="#verify-email"
-                    aria-disabled={resendCooldown > 0}
-                    onClick={resend}
-                  >
-                    {authCopy.verifyEmail.resend}
-                  </a>
-                </>
-              )}
-            </>
-          ) : null}
-
-          {view === "reset-password" ? (
-            <>
-              <p className={layoutStyles.supporting}>{authCopy.resetPassword.supporting}</p>
-              {complete ? (
-                <p className={styles.confirmation} role="status">{authCopy.resetPassword.confirmation}</p>
-              ) : (
-                <form className={styles.form} onSubmit={submitReset} noValidate>
-                  {field("email", authCopy.resetPassword.emailLabel, authCopy.resetPassword.emailPlaceholder, "email", Mail, { type: "email", inputMode: "email" })}
-                  <button className={styles.submitButton} type="submit" disabled={!resetValid}>{authCopy.resetPassword.submit}</button>
+            {view === "sign-in" ? (
+              <>
+                <p className={layoutStyles.supporting}>{authCopy.signIn.supporting}</p>
+                <form className={styles.form} onSubmit={submitSignIn} noValidate>
+                  {field("email", authCopy.signIn.emailLabel, authCopy.signIn.emailPlaceholder, "email", Mail, { type: "email", inputMode: "email" })}
+                  {field("password", authCopy.signIn.passwordLabel, authCopy.signIn.passwordPlaceholder, "current-password", Lock, { type: "password", labelAction: <a className={styles.textLink} href="#reset-password">{authCopy.signIn.forgotPassword}</a> })}
+                  <button className={styles.submitButton} type="submit" disabled={!signInValid}>{authCopy.signIn.submit}</button>
                 </form>
-              )}
-              <a className={styles.textLink} href="#sign-in">{authCopy.resetPassword.back}</a>
-            </>
-          ) : null}
+                <AuthSocialButtons />
+              </>
+            ) : null}
+
+            {view === "sign-up" ? (
+              <>
+                <p className={layoutStyles.supporting}>{authCopy.signUp.supporting}</p>
+                <form className={styles.form} onSubmit={submitSignUp} noValidate>
+                  {field("fullName", authCopy.signUp.fullNameLabel, authCopy.signUp.fullNamePlaceholder, "name", UserRound)}
+                  {field("email", authCopy.signUp.emailLabel, authCopy.signUp.emailPlaceholder, "email", Mail, { type: "email", inputMode: "email" })}
+                  {field("phone", authCopy.signUp.phoneLabel, authCopy.signUp.phonePlaceholder, "tel", Phone, { type: "tel", inputMode: "tel" })}
+                  {field("memberNumber", authCopy.signUp.memberNumberLabel, authCopy.signUp.memberNumberPlaceholder, "off", Hash, { inputMode: "numeric", maxLength: 6, hint: authCopy.signUp.memberNumberHint })}
+                  {field("password", authCopy.signUp.passwordLabel, authCopy.signUp.passwordPlaceholder, "new-password", Lock, { type: "password", signUpPassword: true, hint: values.password ? authCopy.signUp.passwordHint : undefined })}
+                  <button className={styles.submitButton} type="submit" disabled={!signUpValid}>{authCopy.signUp.submit}</button>
+                </form>
+                <AuthConsent />
+                <AuthSocialButtons />
+              </>
+            ) : null}
+
+            {view === "verify-email" ? (
+              <>
+                <p className={layoutStyles.supporting}>{authCopy.verifyEmail.supporting}</p>
+                {complete ? (
+                  <p className={styles.confirmation} role="status">{authCopy.verifyEmail.verified}</p>
+                ) : (
+                  <>
+                    <form className={styles.form} onSubmit={submitVerify} noValidate>
+                      {field("verificationCode", authCopy.verifyEmail.codeLabel, authCopy.verifyEmail.codePlaceholder, "one-time-code", Hash, { inputMode: "numeric", maxLength: 6 })}
+                      <button className={styles.submitButton} type="submit" disabled={!codeValid}>{authCopy.verifyEmail.submit}</button>
+                    </form>
+                    <a
+                      className={`${styles.textLink} ${resendCooldown > 0 ? styles.linkDisabled : ""}`}
+                      href="#verify-email"
+                      aria-disabled={resendCooldown > 0}
+                      onClick={resend}
+                    >
+                      {authCopy.verifyEmail.resend}
+                    </a>
+                  </>
+                )}
+              </>
+            ) : null}
+
+            {view === "reset-password" ? (
+              <>
+                <p className={layoutStyles.supporting}>{authCopy.resetPassword.supporting}</p>
+                {complete ? (
+                  <p className={styles.confirmation} role="status">{authCopy.resetPassword.confirmation}</p>
+                ) : (
+                  <form className={styles.form} onSubmit={submitReset} noValidate>
+                    {field("email", authCopy.resetPassword.emailLabel, authCopy.resetPassword.emailPlaceholder, "email", Mail, { type: "email", inputMode: "email" })}
+                    <button className={styles.submitButton} type="submit" disabled={!resetValid}>{authCopy.resetPassword.submit}</button>
+                  </form>
+                )}
+              </>
+            ) : null}
+          </div>
+          {view !== "verify-email" ? <AuthSwapLine view={view} /> : null}
         </div>
-        {view === "sign-in" || view === "sign-up" ? <AuthSwapStrip view={view} /> : null}
       </section>
     </main>
   );

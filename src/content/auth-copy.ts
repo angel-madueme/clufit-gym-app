@@ -13,7 +13,7 @@ export const authCopy = {
   },
   signUp: {
     title: "Create your account",
-    supporting: "Link your gym membership to your personal portal.",
+    supporting: "Link your gym card to access your membership and get answers anytime.",
     fullNameLabel: "Full name",
     fullNamePlaceholder: "Enter your full name",
     emailLabel: "Email",
@@ -55,7 +55,9 @@ export const authCopy = {
   },
   divider: "Or continue with",
   googleLabel: "Continue with Google",
+  googleText: "Google",
   appleLabel: "Continue with Apple",
+  appleText: "Apple",
   showPassword: "Show password",
   hidePassword: "Hide password",
   errors: {
