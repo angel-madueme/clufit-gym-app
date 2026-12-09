@@ -1,0 +1,270 @@
+// no database
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import AuthPage, { metadata } from "@/app/auth/page";
+import { AuthScreen } from "@/app/auth/screen";
+import { authCopy } from "@/content/auth-copy";
+
+function setPath(path: string) {
+  window.history.replaceState(null, "", path);
+}
+
+function setHash(view: string) {
+  setPath(`/auth#${view}`);
+}
+
+function change(field: HTMLElement, value: string) {
+  fireEvent.change(field, { target: { value } });
+}
+
+function expectErrorWithIcon(message: string) {
+  const error = screen.getByText(message);
+  expect(error.closest("p")?.querySelector("svg")).not.toBeNull();
+}
+
+beforeEach(() => {
+  setPath("/auth");
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("Authentication views", () => {
+  it("defaults to sign-in and resolves every supported hash", async () => {
+    const { unmount } = render(<AuthScreen />);
+    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeTruthy();
+    await waitFor(() => expect(window.location.hash).toBe("#sign-in"));
+    unmount();
+
+    for (const [hash, title] of [
+      ["sign-in", "Welcome back"],
+      ["sign-up", "Create your account"],
+      ["verify-email", "Check your email"],
+      ["reset-password", "Reset your password"],
+    ]) {
+      setHash(hash);
+      const view = render(<AuthScreen />);
+      expect(await screen.findByRole("heading", { name: title })).toBeTruthy();
+      view.unmount();
+    }
+
+    setHash("unknown-view");
+    render(<AuthScreen />);
+    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeTruthy();
+    await waitFor(() => expect(window.location.hash).toBe("#sign-in"));
+  });
+
+  it("updates the view when the browser hash changes", async () => {
+    render(<AuthScreen />);
+    await screen.findByRole("heading", { name: "Welcome back" });
+    setHash("sign-up");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    expect(await screen.findByRole("heading", { name: "Create your account" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Create your account" })).toHaveFocus();
+  });
+
+  it("reuses the Clufit wordmark as the link back to the marketing page", async () => {
+    render(<AuthScreen />);
+    const wordmark = await screen.findByRole("link", { name: "Clufit" });
+    expect(wordmark).toHaveAttribute("href", "/");
+  });
+
+  it("sets noindex metadata for the auth route", () => {
+    expect(metadata.title).toBe("Sign in");
+    expect(metadata.robots).toEqual({ index: false, follow: false });
+    expect(AuthPage).toBeTypeOf("function");
+  });
+
+  it("shows visible labels and placeholders for every field", async () => {
+    render(<AuthScreen />);
+    expect(await screen.findByLabelText("Email")).toHaveAttribute("placeholder", "Enter your email address");
+    expect(screen.getByLabelText("Password")).toHaveAttribute("placeholder", "Enter your password");
+
+    setHash("sign-up");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await screen.findByRole("heading", { name: "Create your account" });
+    for (const [label, placeholder] of [
+      ["Full name", "Enter your full name"],
+      ["Email", "Enter your email address"],
+      ["Phone number", "Enter your phone number"],
+      ["Member number", "Enter your 6-digit number"],
+      ["Password", "Create a password"],
+    ]) {
+      expect(screen.getByLabelText(label)).toHaveAttribute("placeholder", placeholder);
+    }
+    expect(screen.getByText("Find this on your gym card.")).toBeTruthy();
+
+    setHash("verify-email");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await screen.findByRole("heading", { name: "Check your email" });
+    expect(screen.getByLabelText("Verification code")).toHaveAttribute("placeholder", "Enter the 6-digit code");
+
+    setHash("reset-password");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+    await screen.findByRole("heading", { name: "Reset your password" });
+    expect(screen.getByLabelText("Email")).toHaveAttribute("placeholder", "Enter your email address");
+  });
+
+  it("validates email as the member types and requires both sign-in fields", async () => {
+    render(<AuthScreen />);
+    const submit = await screen.findByRole("button", { name: "Sign in" });
+    const email = screen.getByLabelText("Email");
+    const password = screen.getByLabelText("Password");
+    expect(submit).toBeDisabled();
+
+    fireEvent.blur(email);
+    expectErrorWithIcon(authCopy.errors.emailRequired);
+    change(email, "member@");
+    expectErrorWithIcon(authCopy.errors.emailInvalid);
+    change(email, "member@example.com");
+    expect(screen.queryByText(authCopy.errors.emailInvalid)).toBeNull();
+    fireEvent.blur(password);
+    expectErrorWithIcon(authCopy.errors.passwordRequired);
+    change(password, "password");
+    expect(submit).toBeEnabled();
+    expect(email).toHaveAttribute("autocomplete", "email");
+    expect(password).toHaveAttribute("autocomplete", "current-password");
+  });
+
+  it("validates sign-up fields and leaves submit disabled until every value is valid", async () => {
+    setHash("sign-up");
+    render(<AuthScreen />);
+    const submit = await screen.findByRole("button", { name: "Create account" });
+    const name = screen.getByLabelText("Full name");
+    const email = screen.getByLabelText("Email");
+    const phone = screen.getByLabelText("Phone number");
+    const memberNumber = screen.getByLabelText("Member number");
+    const password = screen.getByLabelText("Password");
+    expect(submit).toBeDisabled();
+
+    fireEvent.blur(name);
+    expectErrorWithIcon(authCopy.errors.fullName);
+    change(name, "Amy");
+    fireEvent.blur(name);
+    expectErrorWithIcon(authCopy.errors.fullName);
+    change(name, "Amy Ma");
+    change(email, "amy@example.com");
+    fireEvent.blur(phone);
+    expectErrorWithIcon(authCopy.errors.phoneRequired);
+    change(phone, "12345");
+    fireEvent.blur(phone);
+    expectErrorWithIcon(authCopy.errors.phoneInvalid);
+    change(phone, "1234567890123456");
+    fireEvent.blur(phone);
+    expectErrorWithIcon(authCopy.errors.phoneInvalid);
+    change(phone, "+2348012345678");
+
+    fireEvent.blur(memberNumber);
+    expectErrorWithIcon(authCopy.errors.memberNumber);
+    change(memberNumber, "12x34567890");
+    expect(memberNumber).toHaveValue("123456");
+    expect(memberNumber).toHaveAttribute("maxlength", "6");
+    expect(memberNumber).toHaveAttribute("inputmode", "numeric");
+
+    expect(screen.queryByText(authCopy.signUp.passwordHint)).toBeNull();
+    change(password, "abc");
+    expect(screen.getByText(authCopy.signUp.passwordHint)).toBeTruthy();
+    fireEvent.blur(password);
+    expectErrorWithIcon(authCopy.errors.passwordRequired);
+    change(password, "abcdefgh");
+    fireEvent.blur(password);
+    expectErrorWithIcon(authCopy.errors.passwordRequired);
+    change(password, "12345678");
+    fireEvent.blur(password);
+    expectErrorWithIcon(authCopy.errors.passwordRequired);
+    expect(submit).toBeDisabled();
+    change(password, "strongpass8");
+    expect(submit).toBeEnabled();
+    expect(name).toHaveAttribute("autocomplete", "name");
+    expect(phone).toHaveAttribute("autocomplete", "tel");
+    expect(password).toHaveAttribute("autocomplete", "new-password");
+  });
+
+  it("shows consent links that open the legal views in a new tab", async () => {
+    setHash("sign-up");
+    render(<AuthScreen />);
+    await screen.findByRole("button", { name: "Create account" });
+    const privacy = screen.getByRole("link", { name: "Privacy Policy" });
+    const terms = screen.getByRole("link", { name: "Terms of Service" });
+    expect(privacy).toHaveAttribute("href", "/#privacy-policy");
+    expect(privacy).toHaveAttribute("target", "_blank");
+    expect(privacy).toHaveAttribute("rel", "noopener");
+    expect(terms).toHaveAttribute("href", "/#terms-of-service");
+    expect(terms).toHaveAttribute("target", "_blank");
+    expect(terms).toHaveAttribute("rel", "noopener");
+  });
+
+  it("sends a valid create account submission to the verify-email view", async () => {
+    setHash("sign-up");
+    render(<AuthScreen />);
+    await screen.findByRole("heading", { name: "Create your account" });
+    change(screen.getByLabelText("Full name"), "Amy Ma");
+    change(screen.getByLabelText("Email"), "amy@example.com");
+    change(screen.getByLabelText("Phone number"), "+2348012345678");
+    change(screen.getByLabelText("Member number"), "123456");
+    change(screen.getByLabelText("Password"), "strongpass8");
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeTruthy();
+    await waitFor(() => expect(window.location.hash).toBe("#verify-email"));
+  });
+
+  it("shows labelled, focusable Google and Apple buttons without a Facebook button", async () => {
+    render(<AuthScreen />);
+    expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continue with Apple" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /facebook/i })).toBeNull();
+    expect(screen.getByText("Or continue with")).toBeTruthy();
+  });
+
+  it("verifies only six digits and shows the confirmation", async () => {
+    setHash("verify-email");
+    render(<AuthScreen />);
+    const code = await screen.findByLabelText("Verification code");
+    const verify = screen.getByRole("button", { name: "Verify" });
+    expect(code).toHaveAttribute("autocomplete", "one-time-code");
+    expect(verify).toBeDisabled();
+    fireEvent.blur(code);
+    expectErrorWithIcon(authCopy.errors.verificationCode);
+    change(code, "12a345678");
+    expect(code).toHaveValue("123456");
+    expect(verify).toBeEnabled();
+    fireEvent.click(verify);
+    expect(await screen.findByRole("status")).toHaveTextContent("Email verified");
+  });
+
+  it("keeps resend unavailable for its thirty second cooldown", async () => {
+    setHash("verify-email");
+    render(<AuthScreen />);
+    const resend = await screen.findByRole("link", { name: "Resend code" });
+    vi.useFakeTimers();
+    fireEvent.click(resend);
+    expect(resend).toHaveAttribute("aria-disabled", "true");
+    await act(async () => vi.advanceTimersByTime(29_000));
+    expect(resend).toHaveAttribute("aria-disabled", "true");
+    await act(async () => vi.advanceTimersByTime(1_000));
+    expect(resend).toHaveAttribute("aria-disabled", "false");
+  });
+
+  it("confirms a valid reset email and links back to sign-in", async () => {
+    setHash("reset-password");
+    render(<AuthScreen />);
+    await screen.findByRole("heading", { name: "Reset your password" });
+    const email = await screen.findByLabelText("Email");
+    const submit = screen.getByRole("button", { name: "Send reset link" });
+    expect(submit).toBeDisabled();
+    change(email, "member@example.com");
+    expect(submit).toBeEnabled();
+    fireEvent.click(submit);
+    expect(await screen.findByRole("status")).toHaveTextContent("Check your email");
+    expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", "#sign-in");
+  });
+
+  it("provides password visibility controls with pressed state", async () => {
+    render(<AuthScreen />);
+    const show = await screen.findByRole("button", { name: "Show password" });
+    expect(show).toHaveAttribute("aria-pressed", "false");
+    fireEvent.click(show);
+    expect(screen.getByRole("button", { name: "Hide password" })).toHaveAttribute("aria-pressed", "true");
+  });
+});
