@@ -207,7 +207,7 @@
   --color-brand-white: var(--primitive-primary-100);
   --color-brand-auth-frame: var(--primitive-primary-90);
   --color-brand-auth-link: var(--primitive-primary-0);
-  --color-brand-auth-question: var(--primitive-primary-30);
+  --color-brand-auth-question: var(--primitive-neutral-variant-40);
 
   /* Color Roles: Semantic Theme (Light Default) */
   --color-primary: var(--primitive-primary-40);

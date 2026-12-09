@@ -121,6 +121,7 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
     }
     const frame = color("--color-brand-auth-frame");
     expect(frame).toBe(color("--primitive-primary-90"));
+    expect(color("--color-brand-auth-question")).toBe(color("--primitive-neutral-variant-40"));
     expect(contrastRatio(color("--color-brand-auth-link"), frame)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(color("--color-brand-auth-question"), frame)).toBeGreaterThanOrEqual(4.5);
     expect(contrastRatio(color("--color-brand-button-hover-label"), frame)).toBeGreaterThanOrEqual(3);
