@@ -39,7 +39,7 @@
 .submitButton {
   margin-block-start: var(--space-12);
   width: 100%;
-  min-height: var(--sizing-button-primary-height);
+  min-height: var(--sizing-target-minimum-preferred);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -94,11 +94,11 @@
   flex: var(--layout-flex-equal);
   min-width: var(--space-00);
   gap: var(--space-08);
-  min-height: var(--sizing-button-primary-height);
+  min-height: var(--sizing-target-minimum-preferred);
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: var(--border-width-thin) solid var(--color-border-control);
+  border: var(--border-width-thin) solid var(--color-auth-divider);
   border-radius: var(--radius-sm);
   background-color: var(--color-surface);
   color: var(--color-on-surface);
@@ -117,24 +117,24 @@
 }
 
 .swapLine {
-  margin-block-start: var(--space-12);
-  color: var(--color-brand-soft-white);
+  margin-block-start: var(--space-16);
+  color: var(--color-brand-auth-question);
   text-align: center;
   font-family: var(--type-body-compact-font-family);
-  font-size: var(--type-body-compact-font-size);
+  font-size: var(--type-label-large-emphasized-font-size);
   font-weight: var(--type-body-compact-font-weight);
   line-height: var(--type-body-compact-line-height);
   letter-spacing: var(--type-body-compact-letter-spacing);
 }
 
 .swapLine a {
-  color: var(--color-brand-white);
+  color: var(--color-brand-auth-link);
   font-weight: var(--type-weight-semibold);
   text-decoration: none;
 }
 
 .swapLine a:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color-inverse);
+  outline: var(--focus-ring-width) solid var(--color-brand-button-hover-label);
   outline-offset: var(--focus-ring-offset);
 }
 
@@ -185,10 +185,11 @@
 }
 
 @media (min-width: 768px) {
+  .submitButton, .socialButton { min-height: var(--sizing-button-primary-height); }
   .swapLine {
     margin-block-start: var(--space-16);
     font-family: var(--type-body-medium-font-family);
-    font-size: var(--type-body-medium-font-size);
+    font-size: var(--type-label-large-emphasized-font-size);
     font-weight: var(--type-body-medium-font-weight);
     line-height: var(--type-body-medium-line-height);
     letter-spacing: var(--type-body-medium-letter-spacing);

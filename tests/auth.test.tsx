@@ -48,7 +48,7 @@ describe("Authentication views", () => {
     ["sign-up", "Create your account", "Already have an account? Sign in", "Sign in", "#sign-in"],
     ["reset-password", "Reset your password", "Back to sign in", "Back to sign in", "#sign-in"],
     ["verify-email", "Check your email", "", "", ""],
-  ])("wraps #%s in the blue frame with its appropriate swap line", async (hash, title, swap, link, href) => {
+  ])("wraps #%s in the fixed blue frame with its appropriate swap line", async (hash, title, swap, link, href) => {
     setHash(hash);
     const { container } = render(<AuthScreen />);
     const heading = await screen.findByRole("heading", { name: title });
@@ -59,7 +59,10 @@ describe("Authentication views", () => {
     if (swap) {
       expect(line).toHaveTextContent(swap);
       expect(line?.previousElementSibling).toBe(card);
-      expect(within(line as HTMLElement).getByRole("link", { name: link })).toHaveAttribute("href", href);
+      const swapLink = within(line as HTMLElement).getByRole("link", { name: link });
+      expect(swapLink).toHaveAttribute("href", href);
+      swapLink.focus();
+      expect(swapLink).toHaveFocus();
       expect(card?.contains(line ?? null)).toBe(false);
     } else {
       expect(line).toBeNull();

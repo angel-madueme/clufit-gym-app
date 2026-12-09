@@ -15,7 +15,7 @@
 
 .inputShell {
   width: 100%;
-  min-height: var(--sizing-input-default-height);
+  min-height: var(--sizing-target-minimum-preferred);
   display: flex;
   align-items: center;
   gap: var(--space-08);
@@ -50,7 +50,7 @@
 .input {
   width: 100%;
   min-width: var(--space-00);
-  min-height: var(--sizing-input-default-height);
+  min-height: var(--sizing-target-minimum-preferred);
   border: none;
   outline: none;
   background: transparent;
@@ -127,6 +127,7 @@
 }
 
 @media (min-width: 768px) {
+  .inputShell, .input { min-height: var(--sizing-input-default-height); }
   .inputShell { padding-inline: var(--space-field-horizontal); gap: var(--space-12); }
   .fieldLabel {
     font-family: var(--type-label-medium-font-family);

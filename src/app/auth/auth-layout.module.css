@@ -42,9 +42,9 @@
 .frame {
   width: 100%;
   max-width: var(--layout-headline-max-width);
-  padding: var(--space-08);
+  padding: var(--space-08) var(--space-08) var(--space-16);
   border-radius: var(--radius-container);
-  background-color: var(--color-brand-button-background);
+  background-color: var(--color-brand-auth-frame);
 }
 
 .card {
@@ -58,7 +58,7 @@
 }
 
 .title {
-  margin-block-end: var(--space-08);
+  margin-block-end: var(--space-12);
   font-family: var(--type-headline-small-emphasized-font-family);
   font-size: var(--type-headline-small-emphasized-font-size);
   font-weight: var(--type-headline-small-emphasized-font-weight);
@@ -75,16 +75,15 @@
 .supporting {
   margin-block-end: var(--space-24);
   color: var(--color-on-surface-variant);
-  font-family: var(--type-body-compact-font-family);
-  font-size: var(--type-body-compact-font-size);
-  font-weight: var(--type-body-compact-font-weight);
-  line-height: var(--type-body-compact-line-height);
-  letter-spacing: var(--type-body-compact-letter-spacing);
+  font-family: var(--type-body-small-font-family);
+  font-size: var(--type-body-small-font-size);
+  font-weight: var(--type-body-small-font-weight);
+  line-height: var(--type-body-small-line-height);
+  letter-spacing: var(--type-body-small-letter-spacing);
   text-align: center;
 }
 
 @media (min-width: 768px) {
-  .frame { padding: var(--space-16); }
   .card { padding: var(--space-24); }
   .supporting {
     font-family: var(--type-body-medium-font-family);
