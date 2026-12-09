@@ -373,14 +373,14 @@ export function WhatItDoesSection() {
 
   return (
     <section
-      id="what-it-does"
+      id="features"
       className={styles.whatItDoesSection}
-      aria-labelledby="what-it-does-heading"
+      aria-labelledby="features-heading"
       data-reduced-motion={prefersReducedMotion ? "true" : "false"}
     >
       <div className={styles.container}>
         <div className={styles.sectionHeader}>
-          <h2 id="what-it-does-heading" className={styles.sectionHeadline}>
+          <h2 id="features-heading" className={styles.sectionHeadline}>
             What you can do with Clufit.
           </h2>
           <p className={styles.sectionSubcopy}>

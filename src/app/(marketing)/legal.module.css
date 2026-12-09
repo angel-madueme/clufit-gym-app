@@ -1,0 +1,132 @@
+.viewMain {
+  flex: 1;
+}
+
+.legalView {
+  width: 100%;
+  max-width: var(--layout-legal-reading-max-width);
+  margin-inline: auto;
+  padding-block: var(--space-32) var(--space-64);
+  animation: legalViewFadeIn var(--motion-duration-base) var(--motion-ease-out) both;
+}
+
+.legalContent {
+  margin-top: var(--space-08);
+  font-family: var(--type-body-medium-font-family);
+  font-size: var(--type-body-medium-font-size);
+  font-weight: var(--type-body-medium-font-weight);
+  line-height: var(--type-body-medium-line-height);
+  letter-spacing: var(--type-body-medium-letter-spacing);
+  color: var(--color-on-surface-variant);
+}
+
+.updated {
+  width: fit-content;
+  margin-bottom: var(--space-40);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  margin-bottom: var(--space-32);
+}
+
+.section h2 {
+  font-family: var(--type-title-medium-emphasized-font-family);
+  font-size: var(--type-title-medium-emphasized-font-size);
+  font-weight: var(--type-title-medium-emphasized-font-weight);
+  line-height: var(--type-title-medium-emphasized-line-height);
+  letter-spacing: var(--type-title-medium-emphasized-letter-spacing);
+  color: var(--color-on-background);
+}
+
+.section p,
+.section li {
+  font-family: var(--type-body-medium-font-family);
+  font-size: var(--type-body-medium-font-size);
+  font-weight: var(--type-body-medium-font-weight);
+  line-height: var(--type-body-medium-line-height);
+  letter-spacing: var(--type-body-medium-letter-spacing);
+  color: var(--color-on-surface-variant);
+}
+
+.section ul {
+  padding-inline-start: var(--space-24);
+}
+
+.section li + li {
+  margin-top: var(--space-08);
+}
+
+.footer {
+  padding-block: var(--space-32);
+  background-color: var(--color-background);
+  color: var(--color-on-background);
+}
+
+.footerInner {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-20);
+}
+
+.footerLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-24);
+}
+
+.textLink,
+.textLink:visited,
+.textLink:hover,
+.textLink:focus,
+.textLink:active {
+  text-decoration: none;
+}
+
+@keyframes legalViewFadeIn {
+  from {
+    opacity: var(--opacity-legal-view-hidden);
+  }
+  to {
+    opacity: var(--opacity-legal-view-visible);
+  }
+}
+
+@media (min-width: 768px) {
+  .updated {
+    margin-bottom: var(--space-48);
+  }
+
+  .section {
+    margin-bottom: var(--space-40);
+  }
+
+  .footerInner {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .legalView {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .legalContent,
+  .updated,
+  .section h2,
+  .section p,
+  .section li {
+    color: CanvasText;
+  }
+
+  .textLink:focus-visible {
+    outline-color: Highlight;
+  }
+}

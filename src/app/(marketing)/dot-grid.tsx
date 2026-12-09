@@ -4,6 +4,15 @@ import { useEffect, useRef } from "react";
 import { useReducedMotion, useTouchPrimary } from "./use-media-query";
 import styles from "./welcome.module.css";
 
+export type DotGridCorner = "bottom-right" | "top-right" | "bottom-left";
+
+export interface DotGridProps {
+  corner?: DotGridCorner;
+  colorVar?: string;
+  className?: string;
+  useLayerOpacity?: boolean;
+}
+
 interface Dot {
   x: number;
   y: number;
@@ -39,19 +48,27 @@ function deterministicHash(col: number, row: number): number {
   return (hashed % 1000) / 1000;
 }
 
-function resolveDiamondColor(canvas: HTMLCanvasElement): string {
+function resolveDiamondColor(
+  canvas: HTMLCanvasElement,
+  colorVar: string
+): string {
   if (typeof window === "undefined") {
     return "currentColor";
   }
   const computed = window.getComputedStyle(canvas);
-  const roleColor = computed.getPropertyValue("--color-primary").trim();
+  const roleColor = computed.getPropertyValue(colorVar).trim();
   if (roleColor) {
     return roleColor;
   }
   return computed.color || "currentColor";
 }
 
-function buildDots(width: number, height: number): Dot[] {
+function buildDots(
+  width: number,
+  height: number,
+  corner: DotGridCorner,
+  useLayerOpacity: boolean
+): Dot[] {
   if (width <= 0 || height <= 0) {
     return [];
   }
@@ -61,20 +78,26 @@ function buildDots(width: number, height: number): Dot[] {
   const dots: Dot[] = [];
 
   for (let col = 0; col < cols; col += 1) {
-    const x = width - (col + 0.5) * GRID_SPACING;
-    if (x < 0) {
+    const x =
+      corner === "bottom-left"
+        ? (col + 0.5) * GRID_SPACING
+        : width - (col + 0.5) * GRID_SPACING;
+    if (x < 0 || x > width) {
       continue;
     }
-    const tx = x / width;
+    const tx = corner === "bottom-left" ? 1 - x / width : x / width;
 
     for (let row = 0; row < rows; row += 1) {
-      const y = height - (row + 0.5) * GRID_SPACING;
-      if (y < 0) {
+      const y =
+        corner === "top-right"
+          ? (row + 0.5) * GRID_SPACING
+          : height - (row + 0.5) * GRID_SPACING;
+      if (y < 0 || y > height) {
         continue;
       }
-      const ty = y / height;
+      const ty = corner === "top-right" ? 1 - y / height : y / height;
 
-      // Fade density and opacity diagonally toward bottom-left; strongest sits at bottom-right.
+      // Fade density and opacity diagonally away from the anchored corner toward center.
       const leftCutoff = 0.42 - 0.3 * ty;
       const horizontalFade = smoothstep(leftCutoff, 1, tx);
       const verticalBias = 0.48 + 0.52 * ty;
@@ -92,7 +115,8 @@ function buildDots(width: number, height: number): Dot[] {
       }
 
       const baseRadius = BASE_DIAMOND_RADIUS * (0.65 + 0.35 * strength);
-      const baseAlpha = 0.14 + 0.56 * strength;
+      // When CSS layer opacity tokens drive visibility, keep per-dot baseAlpha at 1 so alphas do not multiply.
+      const baseAlpha = useLayerOpacity ? 1 : 0.14 + 0.56 * strength;
 
       dots.push({
         x,
@@ -145,7 +169,12 @@ function drawDiamonds(
   ctx.globalAlpha = 1;
 }
 
-export function DotGrid() {
+export function DotGrid({
+  corner = "bottom-right",
+  colorVar = "--color-primary",
+  className,
+  useLayerOpacity = false,
+}: DotGridProps = {}) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const prefersReducedMotion = useReducedMotion();
   const isTouchPrimary = useTouchPrimary();
@@ -169,7 +198,7 @@ export function DotGrid() {
     let width = 0;
     let height = 0;
     let dpr = 1;
-    let diamondColor = resolveDiamondColor(canvas);
+    let diamondColor = resolveDiamondColor(canvas, colorVar);
     let dots: Dot[] = [];
     let isVisible = true;
     let pointerX = 0;
@@ -196,15 +225,19 @@ export function DotGrid() {
 
         if (dist >= HOVER_RADIUS) {
           dot.targetScale = FAR_SCALE_FACTOR;
-          dot.targetAlpha = dot.baseAlpha * FAR_ALPHA_FACTOR;
+          dot.targetAlpha = useLayerOpacity
+            ? dot.baseAlpha
+            : dot.baseAlpha * FAR_ALPHA_FACTOR;
         } else {
           const normalized = 1 - dist / HOVER_RADIUS;
           const falloff = normalized * normalized * (3 - 2 * normalized);
           dot.targetScale =
             FAR_SCALE_FACTOR + (MAX_HOVER_SCALE - FAR_SCALE_FACTOR) * falloff;
-          const fadedAlpha = dot.baseAlpha * FAR_ALPHA_FACTOR;
-          dot.targetAlpha =
-            fadedAlpha + (HOVER_PEAK_ALPHA - fadedAlpha) * falloff;
+          const fadedAlpha = useLayerOpacity
+            ? dot.baseAlpha
+            : dot.baseAlpha * FAR_ALPHA_FACTOR;
+          const peakAlpha = useLayerOpacity ? 1 : HOVER_PEAK_ALPHA;
+          dot.targetAlpha = fadedAlpha + (peakAlpha - fadedAlpha) * falloff;
         }
       }
     }
@@ -307,11 +340,11 @@ export function DotGrid() {
         dpr = nextDpr;
         canvas.width = Math.round(width * dpr);
         canvas.height = Math.round(height * dpr);
-        dots = buildDots(width, height);
+        dots = buildDots(width, height, corner, useLayerOpacity);
         applyTargets();
       }
 
-      diamondColor = resolveDiamondColor(canvas);
+      diamondColor = resolveDiamondColor(canvas, colorVar);
       drawDiamonds(ctx, width, height, dpr, diamondColor, dots);
     }
 
@@ -331,7 +364,7 @@ export function DotGrid() {
     window.addEventListener("resize", handleWindowResize);
 
     const handleColorSchemeChange = () => {
-      diamondColor = resolveDiamondColor(canvas);
+      diamondColor = resolveDiamondColor(canvas, colorVar);
       drawDiamonds(ctx, width, height, dpr, diamondColor, dots);
     };
     const colorSchemeQuery =
@@ -405,10 +438,14 @@ export function DotGrid() {
         host.removeEventListener("pointerleave", handlePointerLeave);
       }
     };
-  }, [isStaticMode]);
+  }, [colorVar, corner, isStaticMode, useLayerOpacity]);
+
+  const layerClassName = className
+    ? `${styles.dotGridLayer} ${className}`
+    : styles.dotGridLayer;
 
   return (
-    <div className={styles.dotGridLayer} aria-hidden="true">
+    <div className={layerClassName} aria-hidden="true">
       <canvas
         ref={canvasRef}
         className={styles.dotGridCanvas}

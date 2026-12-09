@@ -2,19 +2,27 @@
 
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { type MouseEvent, useCallback, useEffect, useRef, useState } from "react";
+import { ButtonHoverContent } from "./button-hover-content";
 import { useIsMediumUp, useReducedMotion } from "./use-media-query";
 import styles from "./welcome.module.css";
 
-type MenuPhase = "closed" | "open" | "closing";
+type MenuPhase = "closed" | "opening" | "open" | "closing";
 
-const MENU_CLOSE_FALLBACK_MS = 400;
+const MENU_CLOSE_FALLBACK_MS = 560;
 
-export function SiteHeader() {
+export function SiteHeader({
+  legalView = false,
+  onLegalHome,
+}: {
+  legalView?: boolean;
+  onLegalHome?: (event: MouseEvent<HTMLAnchorElement>) => void;
+}) {
   const isDesktop = useIsMediumUp();
   const prefersReducedMotion = useReducedMotion();
 
   const [phase, setPhase] = useState<MenuPhase>("closed");
+  const headerRef = useRef<HTMLElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
@@ -23,8 +31,26 @@ export function SiteHeader() {
     setPhase("closed");
   }, []);
 
+  const clearBackgroundInert = useCallback(() => {
+    const headerEl = headerRef.current;
+    if (!headerEl) {
+      return;
+    }
+    headerEl.removeAttribute("inert");
+    const parent = headerEl.parentElement;
+    if (!parent) {
+      return;
+    }
+    for (const child of Array.from(parent.children)) {
+      if (child instanceof HTMLElement && !child.dataset.menuOverlay) {
+        child.removeAttribute("inert");
+      }
+    }
+  }, []);
+
   const requestClose = useCallback(
     (restoreFocus: boolean) => {
+      clearBackgroundInert();
       if (restoreFocus) {
         triggerRef.current?.focus();
       }
@@ -34,14 +60,14 @@ export function SiteHeader() {
       }
       setPhase("closing");
     },
-    [finishClose, prefersReducedMotion]
+    [clearBackgroundInert, finishClose, prefersReducedMotion]
   );
 
   function handleToggleClick() {
-    if (phase === "open") {
+    if (phase === "opening" || phase === "open") {
       requestClose(true);
     } else {
-      setPhase("open");
+      setPhase(prefersReducedMotion ? "open" : "opening");
     }
   }
 
@@ -55,15 +81,18 @@ export function SiteHeader() {
     const mediaQuery = window.matchMedia("(min-width: 768px)");
     const handleViewportChange = (event: MediaQueryListEvent) => {
       if (event.matches) {
+        clearBackgroundInert();
         finishClose();
       }
     };
     mediaQuery.addEventListener("change", handleViewportChange);
     return () =>
       mediaQuery.removeEventListener("change", handleViewportChange);
-  }, [finishClose]);
+  }, [clearBackgroundInert, finishClose]);
 
-  const isSheetRendered = !isDesktop && phase !== "closed";
+  const isSheetRendered = !legalView && !isDesktop && phase !== "closed";
+  const isSheetActive =
+    !legalView && !isDesktop && (phase === "opening" || phase === "open");
 
   useEffect(() => {
     if (!isSheetRendered) {
@@ -77,25 +106,99 @@ export function SiteHeader() {
   }, [isSheetRendered]);
 
   useEffect(() => {
+    const headerEl = headerRef.current;
+    if (!headerEl || !isSheetActive) {
+      return;
+    }
+    const affected: { element: HTMLElement; wasInert: boolean }[] = [
+      { element: headerEl, wasInert: headerEl.hasAttribute("inert") },
+    ];
+    headerEl.setAttribute("inert", "");
+
+    const parent = headerEl.parentElement;
+    if (parent) {
+      for (const child of Array.from(parent.children)) {
+        if (
+          child instanceof HTMLElement &&
+          child !== headerEl &&
+          !child.dataset.menuOverlay
+        ) {
+          affected.push({
+            element: child,
+            wasInert: child.hasAttribute("inert"),
+          });
+          child.setAttribute("inert", "");
+        }
+      }
+    }
+
+    return () => {
+      for (const entry of affected) {
+        if (!entry.wasInert) {
+          entry.element.removeAttribute("inert");
+        }
+      }
+    };
+  }, [isSheetActive]);
+
+  useEffect(() => {
+    if (isDesktop || phase !== "opening") {
+      return;
+    }
+    let frameId = 0;
+    let fallbackTimer = 0;
+    const dialog = dialogRef.current;
+    if (typeof window.requestAnimationFrame === "function") {
+      frameId = window.requestAnimationFrame(() => {
+        // Commit the initial off-screen translateX(100%) style before opening on the next frame.
+        dialog?.getBoundingClientRect();
+        setPhase("open");
+      });
+    } else {
+      fallbackTimer = window.setTimeout(() => {
+        dialog?.getBoundingClientRect();
+        setPhase("open");
+      }, 0);
+    }
+    return () => {
+      if (frameId && typeof window.cancelAnimationFrame === "function") {
+        window.cancelAnimationFrame(frameId);
+      }
+      if (fallbackTimer) {
+        window.clearTimeout(fallbackTimer);
+      }
+    };
+  }, [isDesktop, phase]);
+
+  useEffect(() => {
     if (isDesktop || phase !== "closing") {
       return;
     }
     const dialog = dialogRef.current;
-    const handleAnimationEnd = (event: Event) => {
-      if (event.target === dialog) {
+    const handleTransitionEnd = (event: TransitionEvent) => {
+      if (
+        event.target === dialog &&
+        (!event.propertyName || event.propertyName === "transform")
+      ) {
         finishClose();
       }
     };
-    dialog?.addEventListener("animationend", handleAnimationEnd);
+    dialog?.addEventListener(
+      "transitionend",
+      handleTransitionEnd as EventListener
+    );
     const timer = window.setTimeout(finishClose, MENU_CLOSE_FALLBACK_MS);
     return () => {
-      dialog?.removeEventListener("animationend", handleAnimationEnd);
+      dialog?.removeEventListener(
+        "transitionend",
+        handleTransitionEnd as EventListener
+      );
       window.clearTimeout(timer);
     };
   }, [finishClose, isDesktop, phase]);
 
   useEffect(() => {
-    if (isDesktop || phase !== "open") {
+    if (!isSheetActive) {
       return;
     }
 
@@ -140,46 +243,51 @@ export function SiteHeader() {
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isDesktop, phase, requestClose]);
+  }, [isSheetActive, requestClose]);
 
-  const isExpanded = !isDesktop && phase === "open";
+  const isExpanded = isSheetActive;
 
-  const backdropClassName = prefersReducedMotion
-    ? styles.menuBackdrop
-    : `${styles.menuBackdrop} ${
-        phase === "closing"
-          ? styles.menuBackdropClosing
-          : styles.menuBackdropOpen
-      }`;
+  const backdropClassName =
+    phase === "open"
+      ? `${styles.menuBackdrop} ${styles.menuBackdropOpen}`
+      : styles.menuBackdrop;
 
-  const sheetClassName = prefersReducedMotion
-    ? styles.menuSheet
-    : `${styles.menuSheet} ${
-        phase === "closing" ? styles.menuSheetClosing : styles.menuSheetOpening
-      }`;
+  const sheetClassName =
+    phase === "open"
+      ? `${styles.menuSheet} ${styles.menuSheetOpen}`
+      : styles.menuSheet;
 
   return (
     <>
-      <header className={styles.nav}>
+      <header ref={headerRef} className={styles.nav}>
         <div className={`${styles.container} ${styles.navInner}`}>
-          <Link href="/" className={styles.wordmark}>
-            Clufit
-          </Link>
+          {legalView ? (
+            <Link href="/" className={styles.wordmark} onClick={onLegalHome}>
+              Clufit
+            </Link>
+          ) : (
+            <Link href="/" className={styles.wordmark}>
+              Clufit
+            </Link>
+          )}
 
-          {isDesktop ? (
+          {legalView ? null : isDesktop ? (
             <>
               <nav aria-label="Clufit" className={styles.desktopNav}>
                 <ul className={styles.navLinks}>
                   <li>
-                    <a href="#what-it-does" className={styles.navLink}>
-                      What it does
+                    <a href="#features" className={styles.navLink}>
+                      Features
                     </a>
                   </li>
                 </ul>
               </nav>
 
-              <Link href="/activate" className={styles.buttonPrimaryCompact}>
-                Get Started
+              <Link
+                href="/activate"
+                className={`${styles.buttonPrimaryCompact} ${styles.buttonHover}`}
+              >
+                <ButtonHoverContent>Get Started</ButtonHoverContent>
               </Link>
             </>
           ) : (
@@ -203,7 +311,7 @@ export function SiteHeader() {
       </header>
 
       {isSheetRendered ? (
-        <div className={styles.menuOverlay}>
+        <div className={styles.menuOverlay} data-menu-overlay="true">
           <div
             className={backdropClassName}
             aria-hidden="true"
@@ -231,19 +339,21 @@ export function SiteHeader() {
 
             <nav aria-label="Menu" className={styles.menuSheetNav}>
               <a
-                href="#what-it-does"
-                className={styles.menuNavLink}
+                href="#features"
+                className={`${styles.navLink} ${styles.menuNavLink}`}
                 onClick={() => requestClose(false)}
               >
-                What it does
+                Features
               </a>
-              <Link
-                href="/activate"
-                className={styles.buttonPrimary}
-                onClick={() => requestClose(false)}
-              >
-                Get Started
-              </Link>
+              <div className={styles.menuSheetActions}>
+                <Link
+                  href="/activate"
+                  className={`${styles.buttonPrimary} ${styles.buttonHover}`}
+                  onClick={() => requestClose(false)}
+                >
+                  <ButtonHoverContent>Get Started</ButtonHoverContent>
+                </Link>
+              </div>
             </nav>
           </div>
         </div>
