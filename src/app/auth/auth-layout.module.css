@@ -42,9 +42,10 @@
 .frame {
   width: 100%;
   max-width: var(--layout-headline-max-width);
-  padding: var(--space-08) var(--space-08) var(--space-16);
+  padding: var(--space-08) var(--space-08) var(--space-20);
   border-radius: var(--radius-container);
   background-color: var(--color-brand-auth-frame);
+  box-shadow: var(--shadow-2);
 }
 
 .card {
@@ -96,6 +97,7 @@
 
 @media (forced-colors: active) {
   .frame {
+    box-shadow: none;
     border: var(--border-width-thin) solid CanvasText;
     background-color: Canvas;
     color: CanvasText;
