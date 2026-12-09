@@ -34,6 +34,11 @@
   padding: var(--space-32) var(--layout-page-inline-padding-compact);
 }
 
+/* Preserve the layout without exposing a fallback view before the hash is read. */
+.pending {
+  visibility: hidden;
+}
+
 .card {
   width: 100%;
   max-width: var(--layout-headline-max-width);

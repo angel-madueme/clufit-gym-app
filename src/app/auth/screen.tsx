@@ -49,6 +49,7 @@ function viewFromHash(hash: string): AuthView | undefined {
 
 export function AuthScreen() {
   const [view, setView] = useState<AuthView>("sign-in");
+  const [hashResolved, setHashResolved] = useState(false);
   const [values, setValues] = useState<FieldValues>(INITIAL_VALUES);
   const [touched, setTouched] = useState<Partial<Record<AuthFieldName, boolean>>>({});
   const [emailStarted, setEmailStarted] = useState(false);
@@ -59,6 +60,7 @@ export function AuthScreen() {
 
   const resolveLocation = useCallback(() => {
     const nextView = viewFromHash(window.location.hash);
+    setHashResolved(true);
     setValues(INITIAL_VALUES);
     setTouched({});
     setEmailStarted(false);
@@ -83,8 +85,8 @@ export function AuthScreen() {
   }, [resolveLocation]);
 
   useEffect(() => {
-    headingRef.current?.focus();
-  }, [view]);
+    if (hashResolved) headingRef.current?.focus();
+  }, [view, hashResolved]);
 
   useEffect(() => {
     if (resendCooldown === 0) return;
@@ -220,7 +222,12 @@ export function AuthScreen() {
           <SiteWordmark />
         </div>
       </header>
-      <section className={layoutStyles.authArea} aria-labelledby="auth-title">
+      <section
+        className={`${layoutStyles.authArea} ${hashResolved ? "" : layoutStyles.pending}`}
+        aria-labelledby="auth-title"
+        aria-hidden={!hashResolved}
+        inert={!hashResolved}
+      >
         <div className={layoutStyles.card}>
           <h1 id="auth-title" ref={headingRef} tabIndex={-1} className={layoutStyles.title}>
             {currentTitle}

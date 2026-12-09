@@ -4,6 +4,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AuthPage, { metadata } from "@/app/auth/page";
 import { AuthScreen } from "@/app/auth/screen";
 import { authCopy } from "@/content/auth-copy";
+import { renderToString } from "react-dom/server";
+import { hydrateRoot } from "react-dom/client";
+import layoutStyles from "@/app/auth/auth-layout.module.css";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 function setPath(path: string) {
   window.history.replaceState(null, "", path);
@@ -31,6 +36,42 @@ afterEach(() => {
 });
 
 describe("Authentication views", () => {
+  it.each([
+    ["sign-up", "Create your account"],
+    ["verify-email", "Check your email"],
+    ["reset-password", "Reset your password"],
+  ])("never displays sign-in while hydrating a direct #%s link", async (hash, title) => {
+    vi.useFakeTimers();
+    setHash(hash);
+    const container = document.createElement("div");
+    container.innerHTML = renderToString(<AuthScreen />);
+    document.body.append(container);
+    // Load the actual pending rule because jsdom does not apply imported CSS modules.
+    const style = document.createElement("style");
+    style.textContent = readFileSync(resolve("src/app/auth/auth-layout.module.css"), "utf8")
+      .replace(/\.pending/g, `.${layoutStyles.pending}`);
+    document.head.append(style);
+    const initialHeading = container.querySelector("h1");
+    const recoverableError = vi.fn();
+    let root: ReturnType<typeof hydrateRoot> | undefined;
+    try {
+      expect(initialHeading).not.toBeVisible();
+      expect(container.querySelector("section")).toHaveAttribute("inert");
+      root = hydrateRoot(container, <AuthScreen />, { onRecoverableError: recoverableError });
+      await act(async () => {});
+      expect(initialHeading).not.toBeVisible();
+      await act(async () => vi.runOnlyPendingTimers());
+      expect(container.querySelector("h1")).toHaveTextContent(title);
+      expect(container.querySelector("h1")).toBeVisible();
+      expect(container.querySelector("h1")).toHaveFocus();
+      expect(recoverableError).not.toHaveBeenCalled();
+    } finally {
+      await act(async () => root?.unmount());
+      container.remove();
+      style.remove();
+    }
+  });
+
   it("defaults to sign-in and resolves every supported hash", async () => {
     const { unmount } = render(<AuthScreen />);
     expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeTruthy();
@@ -78,6 +119,7 @@ describe("Authentication views", () => {
 
   it("shows visible labels and placeholders for every field", async () => {
     render(<AuthScreen />);
+    await screen.findByRole("heading", { name: "Welcome back" });
     expect(await screen.findByLabelText("Email")).toHaveAttribute("placeholder", "Enter your email address");
     expect(screen.getByLabelText("Password")).toHaveAttribute("placeholder", "Enter your password");
 
