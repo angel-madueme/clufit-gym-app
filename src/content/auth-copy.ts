@@ -67,7 +67,7 @@ export const authCopy = {
     phoneRequired: "Enter your phone number",
     phoneInvalid: "Enter a valid phone number",
     memberNumber: "Enter the 6-digit number on your card",
-    passwordRequired: "Enter a password",
+    passwordRequired: "Enter a valid password",
     verificationCode: "Enter the 6-digit code",
   },
 } as const;
