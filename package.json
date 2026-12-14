@@ -36,6 +36,7 @@
     "eslint-config-next": "latest",
     "jsdom": "latest",
     "prisma": "^7.10.1",
+    "tsx": "^4.23.16",
     "typescript": "latest",
     "vitest": "latest"
   }
