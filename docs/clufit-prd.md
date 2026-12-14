@@ -927,6 +927,16 @@ enum Tier {
   BASIC
   PREMIUM
 }
+
+enum UserStatus {
+  ACTIVE
+  BANNED
+}
+
+enum OAuthProvider {
+  GOOGLE
+  APPLE
+}
  
 enum StaffRole {
   OWNER
@@ -1033,6 +1043,7 @@ model Gym {
   createdAt    DateTime @default(now())
  
   members            Member[]
+  signupAttempts     MemberSignupAttempt[]
   staff              Staff[]
   cards              Card[]
   checkInCodes       CheckInCode[]
@@ -1179,31 +1190,33 @@ model Member {
 // PRIVATE login account. Created only after the server's member match.
 // Unique memberId enforces one account per gym member, including races.
 model User {
-  id                  String    @id @default(cuid())
-  memberId            String    @unique
-  member              Member    @relation(fields: [memberId], references: [id], onDelete: Restrict)
-  email               String    @unique // normalized lowercase
-  name                String    // normalized spaces, original capitalization
-  passwordHash        String    // argon2id
+  id                  String     @id @default(cuid())
+  memberId            String     @unique
+  member              Member     @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  email               String     @unique // normalized lowercase
+  fullName            String     // normalized spaces, original capitalization
+  passwordHash        String?    // argon2id; nullable for OAuth-only accounts
   emailVerifiedAt     DateTime?
   privacyAcceptedAt   DateTime
+  status              UserStatus @default(ACTIVE)
+  failedLogins        Int        @default(0)
   lockedUntil         DateTime?
-  bannedAt            DateTime?
   deletionScheduledAt DateTime?  // set when soft deletion is requested; access stops now
   deleteAfter         DateTime?  // request time + configured thirty-day grace
-  createdAt           DateTime  @default(now())
-  updatedAt           DateTime  @updatedAt
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
 
-  sessions            MemberSession[]
+  sessions            Session[]
   verificationCode    EmailVerificationCode?
   resetTokens         PasswordResetToken[]
-  googleLinks         GoogleAccount[]
+  oauthIdentities     OAuthIdentity[]
 
   @@index([deleteAfter])
+  @@index([deletionScheduledAt, deleteAfter])
 }
 
 // PRIVATE. Multiple devices allowed; raw token exists only in the cookie.
-model MemberSession {
+model Session {
   id         String    @id @default(cuid())
   userId     String
   user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1227,6 +1240,9 @@ model EmailVerificationCode {
   resendAfter   DateTime  // sixty seconds after issuance
   usedAt        DateTime?
   createdAt     DateTime  @default(now())
+
+  @@index([codeHash])
+  @@index([expiresAt])
 }
 
 // PRIVATE. Lifetime and issuance policy need approval before implementation.
@@ -1238,15 +1254,38 @@ model PasswordResetToken {
   expiresAt DateTime
   usedAt    DateTime?
   createdAt DateTime  @default(now())
+
+  @@index([userId, usedAt])
+  @@index([expiresAt])
 }
 
-// PRIVATE, future Google sign-in only. Do not enable the provider now.
-model GoogleAccount {
-  id        String   @id @default(cuid())
+// PRIVATE. Provider identities linked to a verified User account.
+model OAuthIdentity {
+  id        String        @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  subject   String   @unique
-  createdAt DateTime @default(now())
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider  OAuthProvider
+  subject   String
+  createdAt DateTime      @default(now())
+
+  @@unique([provider, subject])
+  @@unique([userId, provider])
+  @@index([userId])
+}
+
+// PRIVATE. Sign-up membership-match failure counter keyed by submitted member number.
+model MemberSignupAttempt {
+  id             String    @id @default(cuid())
+  gymId          String
+  gym            Gym       @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  memberNumber   String
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  windowStart    DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([gymId, memberNumber])
+  @@index([lockedUntil])
 }
 
 // ---------- shared records ----------

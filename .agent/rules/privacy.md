@@ -10,7 +10,7 @@ Load this file for any change that reads, writes, logs or sends member data.
 ## Private and shared records
 
 - A private record belongs to one member. A shared record is a card, the same for everyone. Why: the two kinds follow opposite rules. Cards may be searched. Private rows may not.
-- Private models: `Member`, `User`, `MemberSession`, `EmailVerificationCode`, `PasswordResetToken`, `GoogleAccount` (future provider link), `CheckIn`, `LedgerEntry`, `Payment`, `PaymentAttempt`, `MembershipChange`, `QuestionLog`, `PrivateAccessLog`, `WrongAnswerReport`, `Handoff`. `ActivationCode` is retired.
+- Private models: `Member`, `User`, `Session`, `EmailVerificationCode`, `PasswordResetToken`, `OAuthIdentity`, `MemberSignupAttempt`, `CheckIn`, `LedgerEntry`, `Payment`, `PaymentAttempt`, `MembershipChange`, `QuestionLog`, `PrivateAccessLog`, `WrongAnswerReport`, `Handoff`. `ActivationCode` is retired.
 - Adding a private model means adding it to this list and to the ESLint ban on retrieval code (PRD 8.3, 9.3). Why: the list is what the build checks. A model missing from it can leak.
 
 ## Reading private records
@@ -61,10 +61,11 @@ The existing gym-record periods remain assumptions for accountant/legal confirma
 | Payment records and receipts | 7 years |
 | Member identity records | While active, and 24 months after cancellation |
 | `User` login account | While retained as an account; hard delete after scheduled deletion plus `ACCOUNT_DELETION_GRACE_DAYS` (approved thirty days) |
-| `MemberSession` token hashes | Thirty-day validity maximum; revoke on logout/reset/deletion and remove at revocation/expiry or account purge |
+| `Session` token hashes | Thirty-day validity maximum; revoke on logout/reset/deletion and remove at revocation/expiry or account purge |
 | `EmailVerificationCode` hashes | At most ten minutes of validity, or until use/replacement/five wrong attempts; remove the challenge when no longer needed and at account purge |
 | `PasswordResetToken` hashes | Until use/expiry or account purge; token lifetime needs approval before implementation |
-| `GoogleAccount` links (future) | Until provider unlink/account purge; no Google sign-in in the current phase |
+| `OAuthIdentity` links | Until provider unlink or account purge |
+| `MemberSignupAttempt` counters | One-hour lock/attempt window keyed by submitted member number; cleared/reset when expired |
 
 The nightly job clears question text. See `.agent/rules/jobs.md`.
 
