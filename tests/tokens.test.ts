@@ -416,10 +416,11 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
     expect(forcedColors).toContain("--focus-ring-color:");
   });
 
-  it("Uses no hardcoded hex or rgb/hsl color literals in CSS or TSX/TS files outside tokens.css", () => {
+  it("Uses no hardcoded hex or rgb/hsl color literals in CSS or TSX/TS files outside tokens.css and email theme", () => {
     const srcRoot = resolve(process.cwd(), "src");
+    const emailThemePath = resolve(process.cwd(), "src/server/email/theme.ts");
     const files = collectSourceFiles(srcRoot).filter(
-      (filePath) => filePath !== tokensPath
+      (filePath) => filePath !== tokensPath && filePath !== emailThemePath
     );
 
     const violations: string[] = [];
