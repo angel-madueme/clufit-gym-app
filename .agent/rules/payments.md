@@ -27,7 +27,7 @@ PRD Q-11 is open: Flutterwave's live fee and cap, API version, webhook signature
 
 ## Starting a payment (FR-40)
 
-1. She confirms the amount and re enters her PIN.
+1. She confirms the amount. The server validates her session/account and email verification; PIN re-entry is retired. No replacement step-up challenge is approved.
 2. The client posts to `POST /api/payments/initiate` with a client generated idempotency key and the purpose.
 3. The server creates a `PaymentAttempt` with status PENDING, a unique reference, the amount, and `expiryAtInitiation` set to her current expiry date.
 4. The server initialises the Flutterwave payment.
@@ -35,7 +35,8 @@ PRD Q-11 is open: Flutterwave's live fee and cap, API version, webhook signature
 6. Her screen polls the attempt for up to 90 seconds, then shows the waiting message.
 
 - Two rapid taps with one key produce one Flutterwave transaction. Why: a double tap must not charge twice.
-- Flutterwave needs a customer email. Send `MEMBERNUMBER@PAYER_EMAIL_DOMAIN`, on a domain the gym owns. ASSUMPTION: Flutterwave requires an email and accepts this form. Verify in test mode (FR-41). Why: members have no email.
+- Flutterwave uses the generated payer address `MEMBERNUMBER@PAYER_EMAIL_DOMAIN`, on a domain the gym owns (FR-41). ASSUMPTION: the gateway requires an email and accepts this form; verify under Q-11. Members now have account email addresses, but changing the gateway's payer-address policy is not approved by the auth decision. Receipts remain in the app.
+- Account deletion never deletes a member, payment, receipt, ledger entry or pending attempt. Webhook/reconciliation processing remains independent of whether a login account exists. See `account-deletion.md`.
 
 ## The webhook (FR-42, FR-43)
 

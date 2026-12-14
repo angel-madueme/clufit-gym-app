@@ -10,12 +10,14 @@ Load this file for any change that reads, writes, logs or sends member data.
 ## Private and shared records
 
 - A private record belongs to one member. A shared record is a card, the same for everyone. Why: the two kinds follow opposite rules. Cards may be searched. Private rows may not.
-- Private models: `Member`, `CheckIn`, `LedgerEntry`, `Payment`, `PaymentAttempt`, `MembershipChange`, `MemberSession`, `ActivationCode`, `QuestionLog`, `PrivateAccessLog`, `WrongAnswerReport`, `Handoff`.
+- Private models: `Member`, `User`, `MemberSession`, `EmailVerificationCode`, `PasswordResetToken`, `GoogleAccount` (future provider link), `CheckIn`, `LedgerEntry`, `Payment`, `PaymentAttempt`, `MembershipChange`, `QuestionLog`, `PrivateAccessLog`, `WrongAnswerReport`, `Handoff`. `ActivationCode` is retired.
 - Adding a private model means adding it to this list and to the ESLint ban on retrieval code (PRD 8.3, 9.3). Why: the list is what the build checks. A model missing from it can leak.
 
 ## Reading private records
 
-- The member ID comes from the session only. Only `src/server/auth/session.ts` reads the session cookie. Ignore any member ID in a request body (FR-23). Why: a client can send any ID.
+- The member ID comes from the validated server account/session only. `getCurrentUser()` uses `src/server/auth/session.ts` for cookie/token validation; `src/proxy.ts` may check presence only. Ignore a member ID in a request body (FR-23).
+- Every member data access requires verified email on the server before querying member records. Unverified accounts receive only an auth/dashboard shell and minimal verification state, never member data in HTML, APIs or client caches. Account existence, lock, ban and scheduled deletion are checked by `getCurrentUser()`.
+- Pre-auth credential, token and member-number/phone matching lookups are restricted to `src/server/auth/`. They establish identity and do not expose gym records; the member-read ownership wrapper remains mandatory for ordinary member data access.
 - Private reads live in `src/server/private/`. Every export takes the member ID as its first argument. Why: it is hard to write a private read that forgets the member.
 - Every function there runs through one wrapper. After the query, the wrapper checks that every returned row belongs to the session member (FR-30). Why: it catches a forgotten WHERE clause at run time.
 - If one row does not belong, the wrapper returns nothing, writes a `PrivateAccessLog` row with `violation = true`, and the screen shows the error state. The owner review page shows every violation. Why: a leak must be visible, not silent.
@@ -38,9 +40,9 @@ Load this file for any change that reads, writes, logs or sends member data.
 
 ## Notice and consent
 
-- The privacy notice shows at activation. The member accepts it before she sets a PIN. The server stores `privacyAcceptedAt` (FR-3, FR-81). Why: consent must come before any data is held.
+- The privacy notice is presented at account sign-up; acceptance is required before creation and `User.privacyAcceptedAt` is recorded with the account (FR-1, FR-81). PIN and desk activation consent steps are retired. Exact updated consent/legal wording still needs approval; do not rewrite fixed copy files.
 - The notice says what is stored, who sees it, how long it is kept, that her typed questions are processed by Google's AI service, and how to ask for a copy or deletion. Why: the notice must match what the app does.
-- The PRD defines no in app screen for a copy or a deletion. Do not build one. Ask first. Why: unrequested features widen what the app holds.
+- Account soft deletion and account-only purge after a thirty-day configured grace period are approved; the request UI/endpoint and restoration policy still need decisions. A data export screen is not approved. See `account-deletion.md`.
 - The gym is the data controller and the developer is the processor. ASSUMPTION: under the Nigeria Data Protection Act. A lawyer confirms before launch (FR-82, Q-6). Put no legal claim in the app beyond the PRD wording. Why: a wrong legal claim is worse than none.
 
 ## AI data
@@ -50,7 +52,7 @@ Load this file for any change that reads, writes, logs or sends member data.
 
 ## Retention
 
-ASSUMPTION: all periods below. The accountant confirms the financial period (FR-83, Q-6). Why: holding less personal data is safer, and version two needs some history.
+The existing gym-record periods remain assumptions for accountant/legal confirmation (FR-83, Q-6). The new auth lifecycle periods below are approved decisions, not replacements for gym retention.
 
 | Data | Kept |
 |------|------|
@@ -58,8 +60,19 @@ ASSUMPTION: all periods below. The accountant confirms the financial period (FR-
 | Attendance and access logs | 24 months |
 | Payment records and receipts | 7 years |
 | Member identity records | While active, and 24 months after cancellation |
+| `User` login account | While retained as an account; hard delete after scheduled deletion plus `ACCOUNT_DELETION_GRACE_DAYS` (approved thirty days) |
+| `MemberSession` token hashes | Thirty-day validity maximum; revoke on logout/reset/deletion and remove at revocation/expiry or account purge |
+| `EmailVerificationCode` hashes | At most ten minutes of validity, or until use/replacement/five wrong attempts; remove the challenge when no longer needed and at account purge |
+| `PasswordResetToken` hashes | Until use/expiry or account purge; token lifetime needs approval before implementation |
+| `GoogleAccount` links (future) | Until provider unlink/account purge; no Google sign-in in the current phase |
 
 The nightly job clears question text. See `.agent/rules/jobs.md`.
+
+Account hard deletion removes only the login, sessions, verification/reset tokens and Google links. It preserves `Member`, attendance/access records, payment attempts, payments, receipts and the ledger under their own retention periods. The daily purge is implemented behind a protected route first and scheduled after hosting is decided.
+
+## Authentication email
+
+Welcome email goes to every account immediately after creation; verification and recovery email use nodemailer and Next.js `after()` only. Never log codes, tokens or email bodies. Email addresses and credential data never enter retrieval, model prompts or a shared cache. See `email.md` for SMTP variables and the email-only copied-color exception.
 
 ## Exit
 

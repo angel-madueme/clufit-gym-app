@@ -1,56 +1,59 @@
 ---
 trigger: model_decision
-description: "Use for any change to activation, PINs, member sessions, staff or owner login or route guards."
+description: "Use for sign-up, verification, passwords, sessions, logout or route guards."
 ---
 
 # Identity and sessions
 
-Load this file for any change to activation, PINs, member sessions, staff or owner login or route guards.
+Approved authentication decisions replace the former PIN and desk activation design (PRD 6.1, FR-1 to FR-9). The daily gym check in code is unaffected.
 
-## Activation codes (FR-1, FR-2)
+## Sign-up and sign-in
 
-- The desk issues a code only in person, after checking the member's gym card or photo ID. The staff screen requires a tick that says "identity checked in person." There is no remote issue. Why: a code is the only proof the member is who she says she is.
-- A code has eight characters from this alphabet: `ABCDEFGHJKMNPQRTUVWXYZ23456789`. It never holds 0, O, 1, I, L or S. Why: a code read aloud must not be misheard.
-- The system generates the code and shows it once.
-- Store only an HMAC-SHA256 hash of the code, keyed with `ACTIVATION_PEPPER`. Why: a stolen database must not reveal live codes.
-- A code expires 72 hours after issue or on first use. It can never be used twice. ASSUMPTION: 72 hours, so a Friday evening code still works on Sunday.
+- The server matches the submitted six-digit member number and phone number against the same existing gym member record. No match means refusal and no account. Do not create a gym member from sign-up input or disclose which field failed.
+- One person has one account linked to one member record. Enforce unique member linkage and normalized email in the database, including concurrent sign-ups. Do not silently relink an existing account.
+- Accounts sign in with email and password. Passwords use argon2id, never scrypt or a four-digit PIN. Google sign-in is deferred. Apple waits for an Apple Developer account; a rendered social button is not a working provider.
+- Use shared Zod schemas on client and server. Trim surrounding spaces, collapse repeated spaces in text fields and lowercase emails. Preserve name capitalization. Do not trim, collapse or lowercase passwords, codes or opaque tokens as if they were names.
+- Phone canonicalization beyond these text rules, password-reset token lifetime, auth rate-limit thresholds and logout scope across devices still need decisions before implementation. Do not invent them.
+- `/auth#sign-in` is the default view; sign-up, verify-email and reset-password are conditional views on the same route. `/activate` redirects to `/auth` with HTTP 308. Desk activation codes, PIN login and device re-linking are retired.
 
-## PIN (FR-3)
+## Email verification (FR-2, FR-7)
 
-- On a valid code the member reads the privacy notice and accepts it, then sets a four digit PIN. See `.agent/rules/privacy.md`.
-- Store the PIN as a scrypt hash mixed with `PIN_PEPPER`. Why: four digits have only ten thousand values, so the pepper is what protects a stolen database.
-- The plain PIN is never stored, logged or returned in any response or error. Why: a PIN in a log is a PIN leaked.
-- The error for a bad code never says which part failed. Why: it would help a guesser.
+- Generate a zero-padded six-digit code with Node `crypto.randomInt`. Never use `Math.random`.
+- Store only an HMAC-SHA256 hash with `OTP_PEPPER`, linked to the account, expiry and wrong-attempt count. Compare hashes in constant time. Never store or log the plain code, token or email body.
+- Codes expire after ten minutes. The server enforces a sixty-second resend wait and at most five wrong attempts; the client countdown is not enforcement. A used, expired or exhausted code cannot verify an email.
+- Resend/replacement invalidates the previous challenge; acceptance and attempt changes must be atomic. Additional endpoint rate limits need approval.
+- Send verification and welcome emails through nodemailer with Next.js `after()`. Every new account receives its welcome email immediately after creation, without waiting for verification. See `email.md`.
 
-## Member sessions (FR-4 to FR-7)
+## Unverified dashboard and data access (FR-3)
 
-- One member has one active session. Activating on a second device revokes the first. Treat the browser device ID as a hint, not proof. The real protection is that a new binding needs a code from the desk. ASSUMPTION. Why: a web app has no hardware ID, and a member can clear her storage.
-- Re linking needs a fresh code from the desk. There is no self service reset, no SMS, no email and no remote code. Why: remote recovery is a takeover route.
-- A session lasts 90 days from last use. The member re enters her PIN after seven days idle and always before a payment. Why: a lost phone should not be able to pay.
-- Five wrong PINs in a row lock the account for 15 minutes. Ten wrong PINs in 24 hours revoke the session and need a fresh code. After ten wrong PINs the session is gone. Why: it stops guessing.
-- The session secret is `SESSION_SECRET`. Only `src/server/auth/session.ts` reads the session cookie. Why: one reader means no route can trust a member ID from anywhere else.
+- An unverified account may open the `/home` dashboard shell. The server data access layer returns no gym member data until email verification succeeds. A hidden widget or client check is insufficient.
+- The dashboard shows a banner opening a pop-up with six code boxes, a one-minute resend countdown, resend and close controls. Closing it does not grant access.
+- Return only the minimal account/verification state needed for authentication. Do not include attendance, balance, membership, receipts or any other member record in HTML, API responses or client caches for an unverified account.
+- Every member data entry point enforces verification before a member query, in addition to the ownership wrapper. Authentication lookups needed for sign-up/session verification stay in `src/server/auth/` and are not general member read APIs.
 
-## Activation limits (FR-8)
+## Sessions and guards (FR-4 to FR-6, FR-9)
 
-The activation endpoint allows 10 failed attempts per hour per IP address and 100 failed attempts per day across the gym. After the limit it refuses without checking the code. ASSUMPTION: these limits. Why: a mobile network shares one IP across many phones, so the limit is loose enough for real use and tight enough to stop guessing.
+- Issue a fresh cryptographically random opaque token on every sign-in. Store only its hash in `MemberSession`, linked to `User`, with a thirty-day expiry. Never store the raw token in the database or client storage; it belongs only in the cookie.
+- Several sessions/devices per account are allowed. Remove browser-device binding and the single-active-session rule. Device hints used for attendance anomaly detection are not authentication credentials.
+- Cookies are HttpOnly, Secure and SameSite=Lax. Logout, password reset and account deletion revoke sessions in the database; clearing the cookie alone is insufficient. Logout scope (current or all sessions) needs approval; reset and deletion must invalidate the account's sessions.
+- `src/proxy.ts` checks cookie presence only and redirects missing member cookies to `/auth#sign-in`. It does not query the database, verify a token or authorize access. It may inspect presence despite the server cookie-reading boundary.
+- `getCurrentUser()` in `src/server/auth/get-current-user.ts` uses `src/server/auth/session.ts` to hash and look up the cookie token, reject expired/revoked sessions, confirm the account still exists and reject locked, banned or scheduled-for-deletion accounts. Pages and API routes call it. The hash construction and use of `SESSION_SECRET` must be agreed before implementation.
+- `getCurrentUser()` establishes identity; a mandatory check in the member data access layer enforces `emailVerifiedAt` before returning any member data. Never trust proxy passage, a client member ID or a cached verification flag.
+- Keep Origin and JSON checks on auth mutations (FR-9). Rate limit sign-in, sign-up, verification, resend and reset endpoints; new numerical limits need approval rather than reusing retired PIN/activation limits.
 
-## Cookies and requests (FR-9)
+## Staff and owner (FR-76)
 
-The cookie flags, the Origin check and the JSON content type check are in `.agent/rules/security-and-secrets.md`. Every POST route here follows them.
+- Staff and owner routes, cookies and session tables stay separate from member accounts. The member thirty-day session policy does not replace their twelve-hour sessions or fifteen-minute lock after five failures.
+- Their passwords also use argon2id. TOTP remains recommended for the owner and optional for staff (existing PRD assumption).
+- Their server helpers validate the appropriate role/session; proxy presence alone never authorizes a staff or owner action.
 
-## Staff and owner login (FR-76)
+## Required implementation tests
 
-- Staff and owner use separate routes (`/staff`, `/owner`), separate guard logic in `src/proxy.ts` (Next.js 16 Proxy, replacing `middleware.ts`), a separate cookie and a separate session table. They are never reachable from the member app. Why: staff screens hold powers a member must never reach.
-- Login is email and password, hashed with scrypt. A session lasts 12 hours. Five failures lock the account for 15 minutes.
-- The owner account should add an authenticator app code (TOTP). It is optional for staff. ASSUMPTION. Why: the owner login controls approvals and payment backdating, and TOTP costs nothing.
+- Mismatched member number/phone or duplicate linkage creates no account; concurrent requests cannot bypass uniqueness.
+- Unverified accounts can open the shell but receive no member data, including direct API/private-function calls.
+- Code expiry, sixty-second resend wait, five-attempt limit, one-time use and challenge replacement are enforced on the server.
+- Multiple devices work; each sign-in issues a new token; expired/revoked tokens and locked, banned or deletion-scheduled users fail server checks.
+- Logout/reset/deletion revocation takes effect on the server. Secrets and email bodies never appear in logs.
+- `/activate` responds with 308 to `/auth`; a forged cookie passing the proxy cannot bypass `getCurrentUser()`.
 
-## Screens with no session
-
-A visitor with no session sees only the activation screen. Wording is in `.agent/rules/member-copy.md`.
-
-## Tests
-
-- A code cannot be used twice.
-- A member cannot hold two active sessions.
-- The PIN never appears in a log or an error.
-- The eleventh failed activation from one IP in an hour is refused without checking the code.
+Copy for refusals, email, the verification banner and pop-up needs approval. Existing typed copy files are not changed by this decision record.

@@ -20,6 +20,9 @@ Load this file for every change that adds or edits code.
 
 - Each outside service is touched in exactly one module: the database, the AI model, the payment gateway. The rest of the code calls that module. Why: a change of vendor or version then touches one file.
 - Server code is never imported into a client component. Why: it would ship server code, and maybe secrets, to the browser.
+- Auth input schemas and normalization live in `src/validation/auth.ts` and use Zod on both client and server. Shared schemas import no server-only modules or secrets. Trim/collapse text spaces, lowercase emails and preserve name capitalization; leave passwords and opaque credentials unchanged.
+- Auth screens use TanStack Query for server state. Client validation and query state never substitute for server session/verification/ownership checks. Never persist credentials or auth query payloads in browser storage.
+- Email has one boundary at `src/server/email/`, using nodemailer and Next.js `after()` only. No other email library is approved. Copied email theme colors are the narrow no-hex exception and require a token-sync test; see `email.md`.
 - Start every module under `src/server/` with `import "server-only";` so the build fails if a client component imports it. ASSUMPTION: the `server-only` package is the guard, and the PRD does not name it. It is not yet installed in `package.json`; ask before adding it when creating the first `src/server/` module. Why: the build then catches a leak that a reviewer could miss.
 
 ## Errors
@@ -33,3 +36,4 @@ Load this file for every change that adds or edits code.
 - Change only what the task names. Do not refactor, rename or reformat code you were not asked to touch. Why: a small change is easy to review. A wide one hides mistakes.
 - Follow the lint and format settings already in the repo. Do not change them. Why: the pipeline enforces them. See `.agent/rules/continuous-integration.md`.
 - Prefer built in features of the framework and the language over a new package. When `AGENTS.md` makes you ask first, say what the package does, why built in code is not enough and whether it is maintained. Why: every package adds upkeep and risk.
+- The approved authentication design names argon2id, Zod, TanStack Query and nodemailer. Record these choices in documents now; a documents-only task installs nothing. Package installation still follows the developer's authorization for the implementation task.

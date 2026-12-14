@@ -28,11 +28,20 @@ Load this file for any change that touches keys, env files, auth, cookies, webho
 - Validate every input on the server: type, length and allowed values. Why: the client can send anything.
 - Check that the Origin header matches the app URL on every request that changes data. Why: it stops other sites from making a member's browser send requests.
 - Cookies are HttpOnly, Secure and SameSite=Lax. Why: scripts cannot read them, they travel only over HTTPS, and other sites cannot attach them to side requests.
-- Rate limit every login and code endpoint. The Clufit limits are in `.agent/rules/identity-and-sessions.md`. Why: it stops guessing.
+- Rate limit every login and code endpoint. Verification expires in ten minutes, permits five wrong attempts and enforces sixty seconds before resend; other new auth thresholds need approval. Do not reuse retired PIN/activation rules. See `identity-and-sessions.md`.
 - Compare secrets and signatures with a constant time comparison. Why: an ordinary comparison leaks timing hints.
-- Hash passwords with a deliberately slow hash, such as scrypt. Never store one in plain form. Why: a stolen database should not reveal passwords.
+- Hash all passwords with argon2id, including staff/owner passwords. This replaces scrypt; never store or log a plain password. Parameter choices require review before implementation.
+- Use shared Zod schemas on client and server; server validation is mandatory. Normalize text by trimming and collapsing repeated spaces, lowercase emails, and preserve name capitalization. Do not transform passwords or opaque credentials as text normalization.
+- Verification codes use `crypto.randomInt` and HMAC-SHA256 with `OTP_PEPPER`. Sessions use fresh random opaque tokens, hash-only database storage, thirty-day member expiry and multiple devices. Logout/reset/deletion revoke server sessions. Never put secrets in client storage.
+- `src/proxy.ts` checks cookie presence only. Pages/API routes call `getCurrentUser()` for hashed-session/account checks; the member data access layer additionally requires verified email. Missing, expired, revoked, locked, banned and deletion-scheduled identities must not expose member data.
 - Verify a third party webhook on the raw request body before any write. A bad signature changes nothing. Why: anyone can post to a public URL.
 - Never render user text as raw HTML. Why: it stops script injection.
+
+## Email and account lifecycle
+
+- SMTP uses nodemailer only and Next.js `after()`; settings live in the server environment. Never add another email library. A welcome email is sent immediately after every successful account creation, even before verification. See `email.md`.
+- Never log a code, token or email body. A small email theme may copy color values because email cannot read CSS variables; a test must compare them to `tokens.css`. App screen styles keep the normal no-hex rule.
+- Account soft deletion revokes sessions immediately and blocks `getCurrentUser()`. After `ACCOUNT_DELETION_GRACE_DAYS` (approved thirty days), a protected daily purge removes credentials only and preserves gym/financial records. See `account-deletion.md`.
 
 ## Logging
 
