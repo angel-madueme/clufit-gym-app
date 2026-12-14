@@ -4,7 +4,12 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderEmailLayout } from "@/server/email/layout";
 import { buildTestEmail } from "@/server/email/templates/test-email";
-import { EMAIL_THEME_COLORS, EMAIL_THEME_FONTS, emailTheme } from "@/server/email/theme";
+import {
+  EMAIL_THEME_COLORS,
+  EMAIL_THEME_FONTS,
+  EMAIL_THEME_RADII,
+  emailTheme,
+} from "@/server/email/theme";
 
 const { sendMailMock, createTransportMock, afterMock } = vi.hoisted(() => ({
   sendMailMock: vi.fn(),
@@ -262,5 +267,29 @@ describe("Nodemailer transport, background sender, layout, and email theme", () 
       const emailFallbackStack = tokenValue.replace(/^var\(--font-[^)]+\),\s*/i, "").trim();
       expect(copiedFont, tokenName).toBe(emailFallbackStack);
     }
+
+    for (const [tokenName, copiedRadius] of Object.entries(EMAIL_THEME_RADII)) {
+      const tokenValue = declarations.get(tokenName) ?? "";
+      expect(copiedRadius, tokenName).toBe(tokenValue);
+    }
+  });
+
+  it("Sets matching container radius on the header top corners and bottom cell corners", () => {
+    const rendered = renderEmailLayout({
+      heading: "Radius check",
+      paragraphs: ["Body text"],
+    });
+
+    const parsed = new DOMParser().parseFromString(rendered.html, "text/html");
+    const rows = parsed.querySelectorAll("tr");
+    const headerCell = rows[0]?.querySelector("td");
+    const lastRowCell = rows[rows.length - 1]?.querySelector("td");
+
+    expect(headerCell?.style.borderTopLeftRadius).toBe(emailTheme.radii.container);
+    expect(headerCell?.style.borderTopRightRadius).toBe(emailTheme.radii.container);
+    expect(lastRowCell?.style.borderBottomLeftRadius).toBe(emailTheme.radii.container);
+    expect(lastRowCell?.style.borderBottomRightRadius).toBe(emailTheme.radii.container);
+    expect(lastRowCell?.style.borderBottomLeftRadius).toBe(headerCell?.style.borderTopLeftRadius);
+    expect(lastRowCell?.style.borderBottomRightRadius).toBe(headerCell?.style.borderTopRightRadius);
   });
 });

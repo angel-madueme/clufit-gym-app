@@ -19,6 +19,10 @@ export const EMAIL_THEME_FONTS = {
   "--type-family-ui": '"DM Sans", sans-serif',
 } as const;
 
+export const EMAIL_THEME_RADII = {
+  "--radius-container": "12px",
+} as const;
+
 export const emailTheme = {
   colors: {
     brandPrimary: EMAIL_THEME_COLORS["--color-brand-primary"],
@@ -32,5 +36,8 @@ export const emailTheme = {
   fonts: {
     brand: EMAIL_THEME_FONTS["--type-family-brand"],
     ui: EMAIL_THEME_FONTS["--type-family-ui"],
+  },
+  radii: {
+    container: EMAIL_THEME_RADII["--radius-container"],
   },
 } as const;
