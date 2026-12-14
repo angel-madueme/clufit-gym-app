@@ -144,7 +144,7 @@ export function WelcomePageContent() {
 
                 <div className={styles.heroActions}>
                   <Link
-                    href="/activate"
+                    href="/auth#sign-up"
                     className={`${styles.buttonPrimary} ${styles.buttonHover}`}
                   >
                     <ButtonHoverContent>Get Started</ButtonHoverContent>

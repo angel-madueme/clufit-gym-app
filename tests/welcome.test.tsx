@@ -69,7 +69,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
     expect(screen.getAllByText("Sample")).toHaveLength(8);
   });
 
-  it("Renders member-facing hero copy with no eyebrow and a single Get Started link to /activate", () => {
+  it("Renders member-facing hero copy with no eyebrow and a single Get Started link to /auth#sign-up", () => {
     mockMatchMedia(false);
     const { container } = render(<WelcomePage />);
     const { heroSection } = getHeroFrames(container);
@@ -101,7 +101,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
     const heroLinks = within(heroSection).getAllByRole("link");
     expect(heroLinks).toHaveLength(1);
     expect(heroLinks[0]).toHaveAccessibleName("Get Started");
-    expect(heroLinks[0]).toHaveAttribute("href", "/activate");
+    expect(heroLinks[0]).toHaveAttribute("href", "/auth#sign-up");
     const slidingFill = heroLinks[0]?.querySelector('[aria-hidden="true"]');
     expect(slidingFill).toHaveTextContent("Get Started");
     expect(slidingFill?.firstElementChild).toHaveTextContent("Get Started");
@@ -119,7 +119,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
         fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
       }
 
-      const links = container.querySelectorAll('a[href="/activate"]');
+      const links = container.querySelectorAll('a[href="/auth#sign-up"]');
       expect(links).toHaveLength(3);
       for (const link of links) {
         expect(link).toHaveAccessibleName("Get Started");
@@ -142,7 +142,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
       if (!isDesktop) {
         fireEvent.click(screen.getByRole("button", { name: "Open menu" }));
       }
-      const links = Array.from(container.querySelectorAll('a[href="/activate"]'));
+      const links = Array.from(container.querySelectorAll('a[href="/auth#sign-up"]'));
       const filled = links.filter((link) => /buttonPrimary/.test(link.className));
       expect(filled).toHaveLength(2);
       for (const link of filled) {
@@ -186,7 +186,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
     const getStarted = within(header).getByRole("link", {
       name: "Get Started",
     });
-    expect(getStarted).toHaveAttribute("href", "/activate");
+    expect(getStarted).toHaveAttribute("href", "/auth#sign-up");
   });
 
   it("Has no WhatsApp link anywhere on the page", () => {
@@ -823,7 +823,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
     });
     expect(whatItDoesLink).toHaveAttribute("href", "#features");
     expect(whatItDoesLink.className).toMatch(/navLink/);
-    expect(getStartedLink).toHaveAttribute("href", "/activate");
+    expect(getStartedLink).toHaveAttribute("href", "/auth#sign-up");
 
     // Shift+Tab from first item wraps to last item
     fireEvent.keyDown(document, { key: "Shift" });
@@ -1184,7 +1184,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
     expect(reducedMotionRow.fillScaleY).toBe(1);
   });
 
-  it("Renders the closing CTA section as the last section with copy, /activate link, and three total Get Started links", () => {
+  it("Renders the closing CTA section as the last section with copy, /auth#sign-up link, and three total Get Started links", () => {
     mockMatchMedia(false);
     const { container } = render(<WelcomePage />);
 
@@ -1206,7 +1206,7 @@ describe("Welcome page marketing sections (FR-87)", () => {
     const closingCtaLink = within(closingSection).getByRole("link", {
       name: "Get Started",
     });
-    expect(closingCtaLink).toHaveAttribute("href", "/activate");
+    expect(closingCtaLink).toHaveAttribute("href", "/auth#sign-up");
 
     expect(
       screen.getAllByRole("link", { name: "Get Started" })
