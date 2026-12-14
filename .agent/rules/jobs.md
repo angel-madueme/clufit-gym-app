@@ -1,31 +1,38 @@
 ---
 trigger: model_decision
-description: "Use for any change to the nightly job or any scheduled work."
+description: "Use for nightly maintenance, daily account purging or scheduling."
 ---
 
 # Jobs
 
-Load this file for any change to the nightly job or any scheduled work.
+## Approved daily work (PRD 8.1)
 
-## One job only
+- Existing nightly maintenance remains at `src/app/api/cron/nightly/route.ts`, with the four duties below. Its intended time is 03:00 in `GYM_TIMEZONE` (Africa/Lagos, 02:00 UTC).
+- A daily account purge is also approved by FR-5. Build `src/server/auth/purge-accounts.ts` and protected `POST /api/cron/purge-accounts` at `src/app/api/cron/purge-accounts/route.ts` first. Schedule it only after hosting is decided (Q-3); no provider, purge time or host-specific configuration is approved now.
+- This replaces the former one-job-only restriction. No other scheduled work is approved. The daily check in code remains on demand (FR-31), and membership status is computed at read time (FR-77).
+- Email dispatched with Next.js `after()` is request-triggered background work, not a scheduled job or a durable queue. See `email.md`.
 
-- Version one has exactly one scheduled job (PRD 8.1). Add no other job. Why: the daily check in code is created on demand (FR-31) and status is computed at read time (FR-77), so nothing else needs a schedule. Each extra job is another failure point.
-- The route is `src/app/api/cron/nightly/route.ts`.
-- The route checks the `CRON_SECRET` header first. A missing or wrong header returns 401 (meaning the caller is not allowed) and does nothing. ASSUMPTION: the PRD names no status code. Why: the route is a public URL, and anyone could trigger it.
-- Read `CRON_SECRET` from the request header only. Never accept it in a query string and never log it. ASSUMPTION: the PRD names a header and says nothing about query strings. Why: URLs end up in logs and browser history.
-- The job runs at 03:00 in the gym's time zone (`GYM_TIMEZONE`, Africa/Lagos). That is 02:00 UTC. ASSUMPTION: Vercel Cron schedules in UTC, and Hobby timing can drift within the hour. Hosting is not decided (PRD Q-3), so add no host specific config without asking. Why: a schedule in the wrong zone runs at the wrong hour.
+## Route protection
 
-## The four duties
+- Both maintenance and purge routes check the `CRON_SECRET` header before work. Missing/wrong credentials do nothing and return 401 (existing maintenance status-code assumption).
+- Never accept a cron secret in a query string or log it. URLs and logs must not expose credentials.
 
-1. Verify stale payments. Take every `PaymentAttempt` that has been PENDING for over 24 hours and settle it as set out in `.agent/rules/payments.md` (FR-47). Why: a missed webhook must not leave a paid member unpaid.
-2. Clear old question text. Clear `questionText` and `answerText` on `QuestionLog` rows older than 180 days. Keep the metadata (FR-83). Retention rules are in `.agent/rules/privacy.md`. Why: it limits how long personal text is held.
-3. Flag cards past their review interval. They appear on the owner's lists: "needs reconfirming" after one interval and "overdue and hidden" after two (FR-19, FR-67). Why: stale cards must not be served as current.
-4. Compute the review page counts for the weekly review (FR-73). Why: the owner reads them once a week.
+## Nightly maintenance duties
 
-## Rules for the job
+1. Verify stale payments. Settle attempts PENDING for over twenty-four hours through the existing payment confirmation transaction (FR-47); see `payments.md`. Q-11 remains open.
+2. Clear `QuestionLog.questionText` and `answerText` after 180 days, retaining metadata (FR-83).
+3. Flag cards past their review interval for the owner's lists (FR-19, FR-67).
+4. Compute review-page counts (FR-73).
 
-- Each duty must be safe to run twice. A second run changes nothing. ASSUMPTION: the PRD does not state this. Why: a retry after a timeout must not double anything.
-- One duty failing must not stop the others. Log each outcome by name. Why: a stuck payment check should not block the data clearing.
-- If a duty may run longer than the host allows, tell the developer instead of splitting it into a new job. The limit is unknown until Q-3 is settled. Why: a second job breaks the one job rule.
-- Never write to the ledger from the job except through the payment success transaction in `.agent/rules/payments.md`. Why: that transaction keeps the ledger consistent.
-- Log counts and outcomes only. Never log member data. Why: logs are widely readable.
+## Daily account purge
+
+- Follow `account-deletion.md`. Soft deletion already revoked sessions and blocked `getCurrentUser()`; the purge is not the access control.
+- Only hard delete accounts whose recorded grace period has ended, using `ACCOUNT_DELETION_GRACE_DAYS` (approved thirty days).
+- Delete only login accounts, sessions, verification/reset tokens and Google links. Keep the gym's member record, attendance/access records, ledger, payments, attempts and receipts under existing retention rules. Never cascade from the account into gym records.
+
+## Execution rules
+
+- Duties must be safe to retry. One maintenance duty failing must not block the others; log counts and outcomes only, never member data, codes, tokens or email bodies.
+- Never write a ledger change except through the payment success transaction. Account purge must never write to or delete ledger/payment rows.
+- If host limits prevent completion, tell the developer before adding/splitting schedules. Hosting remains undecided.
+- The agent must not run a job or connect to a database. Implementation tests that need a database are run by the developer under `database-safety.md`.

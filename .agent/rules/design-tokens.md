@@ -18,7 +18,7 @@ Load this file before you write or change any screen, component or style.
 ## Colors
 
 - Use color role variables only: `--color-*`. Never use a `--primitive-*` variable in a component or a style. Why: roles carry meaning. Primitives are raw values and break the theme when one changes.
-- Never write a hex, rgb or hsl color outside `tokens.css`, except in the favicon at `src/app/icon.svg`. That file is the one allowed place for hard-coded colors because an icon file cannot read the page's CSS variables. Keep its colors aligned with the corresponding roles in `tokens.css`. Why: other raw colors skip the design system.
+- Never write a hex, rgb or hsl color outside `tokens.css`, except in the favicon at `src/app/icon.svg` and the approved small email theme at `src/server/email/theme.ts`. Icons and email cannot read the page's CSS variables. Keep copied values aligned with their role tokens; every email theme value must be checked against `tokens.css` by a test. This exception does not permit hard-coded colors in app screens. See `email.md`.
 - `--color-brand-*` tokens are fixed brand colors. They do not change in dark mode. Use them where a section must look the same in both modes, such as the closing section. Why: brand sections need consistent colors while semantic roles adapt to the device setting.
 - The marketing page primary buttons use the `--color-brand-button-*` tokens, which are the same in light and dark; this is a marketing page decision only.
 - Write no light or dark theme overrides in a component. The semantic role variables change on `:root` inside `@media (prefers-color-scheme: dark)` in `tokens.css`. Build no theme switch unless asked. Why: dark mode follows the device setting automatically.
