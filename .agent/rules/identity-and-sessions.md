@@ -12,8 +12,10 @@ Approved authentication decisions replace the former PIN and desk activation des
 - The server matches the submitted six-digit member number and phone number against the same existing gym member record. No match means refusal and no account. Do not create a gym member from sign-up input or disclose which field failed.
 - One person has one account linked to one member record. Enforce unique member linkage and normalized email in the database, including concurrent sign-ups. Do not silently relink an existing account.
 - Accounts sign in with email and password. Passwords use argon2id, never scrypt or a four-digit PIN. Google sign-in is deferred. Apple waits for an Apple Developer account; a rendered social button is not a working provider.
-- Use shared Zod schemas on client and server. Trim surrounding spaces, collapse repeated spaces in text fields and lowercase emails. Preserve name capitalization. Do not trim, collapse or lowercase passwords, codes or opaque tokens as if they were names.
-- Phone canonicalization beyond these text rules, password-reset token lifetime, auth rate-limit thresholds and logout scope across devices still need decisions before implementation. Do not invent them.
+- One shared, action-aware Zod schema validates every form on the client and server; the server always validates again. Trim/collapse ordinary text spaces, lowercase emails and preserve name capitalization. Passwords use only leading/trailing trim, never internal changes; do not apply prose normalization to codes or opaque tokens.
+- The shared password rule is 8 to 128 characters after trimming, with at least one letter and one number, at sign-up and reset. Sign-in only trims and rejects an empty result. Use that same trim everywhere, including password hashing and comparison.
+- At sign-up/reset only, perform the server-side Pwned Passwords range check in `security-and-secrets.md`: first five SHA-1 characters only, `Add-Padding: true`, two-second timeout, reject a breach match, allow on service failure with a warning free of password information. Never send the password or run this check at sign-in.
+- Phone canonicalization beyond the text rules, password-reset token lifetime and logout scope across devices still need decisions. The approved limits below replace the earlier undecided auth rate-limit thresholds.
 - `/auth#sign-in` is the default view; sign-up, verify-email and reset-password are conditional views on the same route. `/activate` redirects to `/auth` with HTTP 308. Desk activation codes, PIN login and device re-linking are retired.
 
 ## Email verification (FR-2, FR-7)
@@ -21,7 +23,7 @@ Approved authentication decisions replace the former PIN and desk activation des
 - Generate a zero-padded six-digit code with Node `crypto.randomInt`. Never use `Math.random`.
 - Store only an HMAC-SHA256 hash with `OTP_PEPPER`, linked to the account, expiry and wrong-attempt count. Compare hashes in constant time. Never store or log the plain code, token or email body.
 - Codes expire after ten minutes. The server enforces a sixty-second resend wait and at most five wrong attempts; the client countdown is not enforcement. A used, expired or exhausted code cannot verify an email.
-- Resend/replacement invalidates the previous challenge; acceptance and attempt changes must be atomic. Additional endpoint rate limits need approval.
+- Resend/replacement invalidates the previous challenge; acceptance and attempt changes must be atomic. Apply the approved IP limit and common 429 response in addition to the challenge limits.
 - Send verification and welcome emails through nodemailer with Next.js `after()`. Every new account receives its welcome email immediately after creation, without waiting for verification. See `email.md`.
 
 ## Unverified dashboard and data access (FR-3)
@@ -39,7 +41,16 @@ Approved authentication decisions replace the former PIN and desk activation des
 - `src/proxy.ts` checks cookie presence only and redirects missing member cookies to `/auth#sign-in`. It does not query the database, verify a token or authorize access. It may inspect presence despite the server cookie-reading boundary.
 - `getCurrentUser()` in `src/server/auth/get-current-user.ts` uses `src/server/auth/session.ts` to hash and look up the cookie token, reject expired/revoked sessions, confirm the account still exists and reject locked, banned or scheduled-for-deletion accounts. Pages and API routes call it. The hash construction and use of `SESSION_SECRET` must be agreed before implementation.
 - `getCurrentUser()` establishes identity; a mandatory check in the member data access layer enforces `emailVerifiedAt` before returning any member data. Never trust proxy passage, a client member ID or a cached verification flag.
-- Keep Origin and JSON checks on auth mutations (FR-9). Rate limit sign-in, sign-up, verification, resend and reset endpoints; new numerical limits need approval rather than reusing retired PIN/activation limits.
+- Keep Origin and JSON checks on auth mutations (FR-9). All six form actions use server rate limiting: sign-up, sign-in, code verification, code resend, forgot password and reset password.
+
+## Form limits and lock notification (FR-8b)
+
+- Per IP: twenty failed attempts per fifteen minutes, held in memory behind one small server function. Put numerical limits in constants in one place and keep the store replaceable with Redis/shared storage when hosting is chosen. No Redis installation or scheduler is authorized here.
+- Per account: persist `User.failedLogins` and `User.lockedUntil`; five wrong passwords cause a one-hour block. Sign-up matching failures are counted by member number with the same five-attempt, one-hour rule. Updates and lock checks must be atomic and server-enforced.
+- Return HTTP 429 and `Retry-After` when a limit is hit. The same plain, copy-approved message is used for every kind of limit; responses must not reveal whether an account exists.
+- Only one helper reads the IP from the host-set header. Document its exact trusted header and proxy guarantees in a comment once hosting is decided; never trust arbitrary forwarded headers by default.
+- Send an account-lock email through nodemailer and Next.js `after()` to the member's stored account email. Never log passwords, codes, tokens or the full email body.
+- Unresolved: a sign-up number may not yet have a `User` row or trusted account email. The decisions approve its limit, but not where its counter/lock lives or how to notify an unclaimed member. Do not create an account on failed matching or invent those missing rules. Counter reset on success/after lock expiry also needs a decision.
 
 ## Staff and owner (FR-76)
 
@@ -55,5 +66,9 @@ Approved authentication decisions replace the former PIN and desk activation des
 - Multiple devices work; each sign-in issues a new token; expired/revoked tokens and locked, banned or deletion-scheduled users fail server checks.
 - Logout/reset/deletion revocation takes effect on the server. Secrets and email bodies never appear in logs.
 - `/activate` responds with 308 to `/auth`; a forged cookie passing the proxy cannot bypass `getCurrentUser()`.
+- Shared client/server validation trims password ends identically, preserves internal characters, applies full rules only at sign-up/reset, and always revalidates on the server.
+- Breach matching uses only a five-character prefix with padding; a hit refuses, while service failure/timeout permits a valid password and logs no password information.
+- Each form action is IP-limited; per-account/member-number limits, one-hour locks, generic 429/Retry-After and lock emails follow the approved policy without account enumeration.
 
 Copy for refusals, email, the verification banner and pop-up needs approval. Existing typed copy files are not changed by this decision record.
+New copy approval is also required for breached-password refusal, the shared limit message, revised password requirements and the account-lock email subject/body.

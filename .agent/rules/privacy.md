@@ -72,7 +72,16 @@ Account hard deletion removes only the login, sessions, verification/reset token
 
 ## Authentication email
 
-Welcome email goes to every account immediately after creation; verification and recovery email use nodemailer and Next.js `after()` only. Never log codes, tokens or email bodies. Email addresses and credential data never enter retrieval, model prompts or a shared cache. See `email.md` for SMTP variables and the email-only copied-color exception.
+Welcome email goes to every account immediately after creation; verification, recovery and account-lock email use nodemailer and Next.js `after()` only. Lock alerts go to the stored account email, not an untrusted refused sign-up address. Never log passwords, codes, tokens or full email bodies. Email addresses and credential data never enter retrieval, model prompts or a shared cache. See `email.md` for SMTP variables and the email-only copied-color exception.
+
+## Breached-password lookup and abuse counters
+
+- After the one shared Zod schema trims password ends, sign-up/reset checks use the Pwned Passwords range API with k-anonymity. Only the first five characters of a locally computed SHA-1 digest leave the server, with `Add-Padding: true`. Never send the password, full hash, suffix, email, phone, member number or account identifier; compare suffixes locally.
+- Do not persist or log the password, its range digest/prefix/suffix, range response or full email body. SHA-1 here is a transient lookup protocol, not the stored password hash; passwords remain argon2id hashes.
+- The lookup has a two-second timeout. On failure/timeout, permit an otherwise valid password and log only a generic warning with no password information. A breach match refuses the password; its message and any notice update need copy approval. No breach lookup occurs at sign-in.
+- Per-IP failed-attempt counters stay in memory behind one helper for the twenty-per-fifteen-minute policy; expire counters with their limiting window and do not turn them into permanent IP logs. In-memory state is per process, not a cross-instance global limit.
+- Account locks use `User.failedLogins` and `lockedUntil` in the database (five wrong passwords, one hour). They follow the existing account deletion lifecycle and are not new gym membership status fields. Sign-up match attempts are keyed by member number with the same limit; storage/notifications before a `User` exists remain unresolved, not an excuse to create an unmatched account.
+- Every form action is server-limited and all limit responses use HTTP 429, `Retry-After` and the same plain message. Neither the message nor a response payload may reveal whether an account exists. IP headers must come through one helper with a documented host trust boundary; no host/header is selected yet.
 
 ## Exit
 
