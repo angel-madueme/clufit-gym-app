@@ -1,0 +1,93 @@
+import "server-only";
+
+export interface ServerEnv {
+  SMTP_HOST: string;
+  SMTP_PORT: number;
+  SMTP_SECURE: boolean;
+  SMTP_USER: string;
+  SMTP_PASSWORD: string;
+  SMTP_FROM: string;
+  OTP_PEPPER: string;
+  SESSION_SECRET: string;
+  ACCOUNT_DELETION_GRACE_DAYS: number;
+}
+
+export class EnvConfigError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "EnvConfigError";
+  }
+}
+
+function readRequiredString(
+  source: Record<string, string | undefined>,
+  name: keyof ServerEnv,
+  options: { trim: boolean } = { trim: true },
+): string {
+  const raw = source[name];
+  if (raw === undefined || raw.trim().length === 0) {
+    throw new EnvConfigError(`Missing required environment variable: ${name}`);
+  }
+  return options.trim ? raw.trim() : raw;
+}
+
+function readStrictBoolean(
+  source: Record<string, string | undefined>,
+  name: keyof ServerEnv,
+): boolean {
+  const raw = readRequiredString(source, name).toLowerCase();
+  if (raw === "true") {
+    return true;
+  }
+  if (raw === "false") {
+    return false;
+  }
+  // Never echo the raw environment value in error messages.
+  throw new EnvConfigError(
+    `Invalid boolean environment variable: ${name} (expected "true" or "false")`,
+  );
+}
+
+function readPositiveInteger(
+  source: Record<string, string | undefined>,
+  name: keyof ServerEnv,
+  max?: number,
+): number {
+  const raw = readRequiredString(source, name);
+  if (!/^\d+$/.test(raw)) {
+    throw new EnvConfigError(`Invalid numeric environment variable: ${name}`);
+  }
+  const parsed = Number.parseInt(raw, 10);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0 || (max !== undefined && parsed > max)) {
+    throw new EnvConfigError(`Out-of-range numeric environment variable: ${name}`);
+  }
+  return parsed;
+}
+
+/**
+ * Validates and parses all server-only secrets and SMTP/lifecycle settings.
+ * Error messages intentionally omit environment values to prevent secret leakage.
+ */
+export function parseServerEnv(
+  source: Record<string, string | undefined>,
+): ServerEnv {
+  return {
+    SMTP_HOST: readRequiredString(source, "SMTP_HOST"),
+    SMTP_PORT: readPositiveInteger(source, "SMTP_PORT", 65_535),
+    SMTP_SECURE: readStrictBoolean(source, "SMTP_SECURE"),
+    SMTP_USER: readRequiredString(source, "SMTP_USER"),
+    SMTP_PASSWORD: readRequiredString(source, "SMTP_PASSWORD", { trim: false }),
+    SMTP_FROM: readRequiredString(source, "SMTP_FROM"),
+    OTP_PEPPER: readRequiredString(source, "OTP_PEPPER", { trim: false }),
+    SESSION_SECRET: readRequiredString(source, "SESSION_SECRET", { trim: false }),
+    ACCOUNT_DELETION_GRACE_DAYS: readPositiveInteger(
+      source,
+      "ACCOUNT_DELETION_GRACE_DAYS",
+    ),
+  };
+}
+
+/** Reads and validates required server environment variables from process.env. */
+export function getServerEnv(): ServerEnv {
+  return parseServerEnv(process.env);
+}
