@@ -47,7 +47,7 @@ Until the PRD's minimum count of approved cards is reached, the app refuses all 
 ## Not in scope for the MVP
  
 - Class booking and capacity.
-- Push notifications, reminders and nudges. Authentication email is the exception: verification, password recovery and a welcome email immediately after account creation. No marketing messages or autonomous agents.
+- Push notifications, reminders and nudges. Authentication email is the exception: verification, password recovery, account-lock alerts and a welcome email immediately after account creation. No marketing messages or autonomous agents.
 - Trainer chat or member to staff messaging in the app.
 - Progress tracking, weight logs and body metrics.
 - Referrals, streaks and leaderboards.
@@ -92,7 +92,7 @@ Paths from PRD section 8.8. Use these paths. If one blocks the work, stop and as
 - `src/server/db/client.ts`. The database client.
 - `src/server/auth/session.ts`. Reads and hashes the session token for server validation; the proxy may check cookie presence only.
 - `src/server/auth/get-current-user.ts`. `getCurrentUser()` validates sessions and account state. Member data access also requires a verified email.
-- `src/validation/auth.ts`. Shared client and server Zod schemas and normalization.
+- `src/validation/auth.ts`. The one shared, action-aware Zod schema and normalization for every form on client and server; the server always validates again.
 - `src/server/email/`. The nodemailer boundary, email templates and a small copied-color theme checked against `tokens.css` by a test.
 - `src/server/auth/purge-accounts.ts`. Account-only deletion after the configured grace period.
 - `src/app/api/cron/purge-accounts/route.ts`. Protected daily purge entry point; scheduling waits for the hosting decision.
