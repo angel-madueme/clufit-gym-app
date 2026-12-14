@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { renderEmailLayout } from "@/server/email/layout";
 import { buildTestEmail } from "@/server/email/templates/test-email";
-import { EMAIL_THEME_COLORS, EMAIL_THEME_FONTS } from "@/server/email/theme";
+import { EMAIL_THEME_COLORS, EMAIL_THEME_FONTS, emailTheme } from "@/server/email/theme";
 
 const { sendMailMock, createTransportMock, afterMock } = vi.hoisted(() => ({
   sendMailMock: vi.fn(),
@@ -65,6 +65,30 @@ function resolveCssColor(name: string, declarations: Map<string, string>): strin
     value = declarations.get(ref[1]) ?? value;
   }
   return value.toUpperCase();
+}
+
+function relativeLuminance(hex: string): number {
+  const channels = hex
+    .slice(1)
+    .match(/.{2}/g)
+    ?.map((pair) => {
+      const value = Number.parseInt(pair, 16) / 255;
+      return value <= 0.03928 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+    });
+  if (!channels || channels.length !== 3) {
+    throw new Error(`Invalid hex color: ${hex}`);
+  }
+  return (
+    0.2126 * (channels[0] ?? 0) +
+    0.7152 * (channels[1] ?? 0) +
+    0.0722 * (channels[2] ?? 0)
+  );
+}
+
+function contrastRatio(hexA: string, hexB: string): number {
+  const lumA = relativeLuminance(hexA);
+  const lumB = relativeLuminance(hexB);
+  return (Math.max(lumA, lumB) + 0.05) / (Math.min(lumA, lumB) + 0.05);
 }
 
 describe("Nodemailer transport, background sender, layout, and email theme", () => {
@@ -190,6 +214,38 @@ describe("Nodemailer transport, background sender, layout, and email theme", () 
     expect(testEmail.subject).toContain("Clufit");
     expect(testEmail.text).toContain("test email from Clufit");
     expect(testEmail.html).toContain("test email from Clufit");
+  });
+
+  it("Uses brand white inline text on the blue header and meets 4.5:1 contrast", () => {
+    const rendered = renderEmailLayout({
+      heading: "Contrast check",
+      paragraphs: ["Body text"],
+      footerNote: "Footer text",
+    });
+
+    expect(emailTheme.colors.brandWhite.toUpperCase()).toBe("#FFFFFF");
+    expect(
+      contrastRatio(emailTheme.colors.brandWhite, emailTheme.colors.brandPrimary),
+    ).toBeGreaterThanOrEqual(4.5);
+
+    const parsed = new DOMParser().parseFromString(rendered.html, "text/html");
+    const cells = parsed.querySelectorAll("td");
+    const headerCell = cells[0];
+    const bodyCell = cells[1];
+    const wordmark = headerCell?.querySelector("span");
+    const heading = parsed.querySelector("h1");
+    const paragraphs = parsed.querySelectorAll("p");
+
+    expect(wordmark?.textContent).toBe("Clufit");
+    expect(headerCell?.style.backgroundColor).toBe("rgb(49, 91, 234)");
+    expect(headerCell?.style.color).toBe("rgb(255, 255, 255)");
+    expect(wordmark?.style.color).toBe("rgb(255, 255, 255)");
+    expect(wordmark?.style.backgroundColor).toBe("rgb(49, 91, 234)");
+    expect(bodyCell?.style.backgroundColor).toBe("rgb(255, 255, 255)");
+    expect(bodyCell?.style.color).toBe("rgb(25, 35, 63)");
+    expect(heading?.style.color).toBe("rgb(25, 35, 63)");
+    expect(paragraphs[0]?.style.color).toBe("rgb(25, 35, 63)");
+    expect(paragraphs[1]?.style.color).toBe("rgb(64, 71, 82)");
   });
 
   it("Matches every copied color and font in email theme against src/styles/tokens.css", () => {
