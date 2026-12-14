@@ -16,7 +16,7 @@ The member is the only user of the app. Staff and the owner supply records throu
  
 A general chatbot can tell a member what most gyms do on a Saturday. Clufit tells her what this gym does, and how many days she personally trained in July. The second answer exists nowhere on the internet.
  
-Data note. Every answer comes from the gym's records. One piece of text does leave the system: the question she types is sent to Google's Gemini service to classify it and to phrase an answer from approved cards. No member ID, name, phone number, attendance row, payment or balance is ever sent. The privacy notice says this (FR-81, FR-85).
+Data note. Every answer comes from the gym's records. For AI processing, only the question she types is sent to Google's Gemini service to classify it and phrase an answer from approved cards. No member ID, name, phone number, attendance row, payment or balance is sent to Gemini. Authentication emails also leave through the configured SMTP service for delivery to the account's email address (FR-7). Updated notice wording needs copy approval (FR-81, FR-85).
  
 ---
  
@@ -58,7 +58,7 @@ Answers given after the desk closes are reported for information on the weekly r
  
 ### Non goals
  
-Clufit will not manage class bookings or capacity. It will not replace the gym's accounting. It will not do door access control. It will not give training, medical, diet or injury advice. It will not message a member first about anything in version one. It will not serve more than one gym in version one, and nothing in this document, including the business model, assumes a second gym.
+Clufit will not manage class bookings or capacity. It will not replace the gym's accounting. It will not do door access control. It will not give training, medical, diet or injury advice. Version one sends authentication emails (welcome, verification and password recovery), but no reminders, nudges or marketing messages. It will not serve more than one gym in version one, and nothing in this document, including the business model, assumes a second gym.
  
 ---
  
@@ -74,7 +74,7 @@ HYPOTHESIS, not fact: the days trained counter on the home screen gives her a re
  
 ### The member who lost her session
  
-Android clears site data on phones with low storage. Chioma is logged out with no warning, standing in the gym, wanting to check in. The desk is a few steps away. She asks at the desk, the officer checks her gym card or photo ID, and the officer issues a fresh activation code on the staff screen (FR-5). She is back in under two minutes. There is no remote re link in version one, because a code sent over WhatsApp lets anyone who controls her phone number take over her account.
+Android can clear site data on phones with low storage. A member who loses her session signs in with email and password on `/auth#sign-in`; password recovery uses email. Desk activation, PIN re-entry and device re-linking are retired (FR-1 to FR-9).
  
 ### The owner, a record supplier
  
@@ -82,7 +82,7 @@ He approves every shared card before a member can see it. He maintains the membe
  
 ### The staff, record suppliers and the named fallback
  
-Two front desk officers. They draft cards for approval, show the daily check in code, issue activation codes in person, record manual check ins for dead phones, enter cash and transfer payments, and confirm the end of shift closeout. They never open the member app. They appear inside it only as a name and a WhatsApp link when Clufit cannot answer.
+Two front desk officers. They draft cards for approval, show the daily check in code, record manual check ins for dead phones, enter cash and transfer payments, and confirm the end of shift closeout. They never open the member app. They appear inside it only as a name and a WhatsApp link when Clufit cannot answer.
  
 ---
  
@@ -100,21 +100,21 @@ Two front desk officers. They draft cards for approval, show the daily check in 
  
 Five features. The "this is wrong" control belongs to the answer screen in F-1 and F-2. It is not a sixth feature.
  
-Owner and staff screens are input, not features.
+Owner and staff screens are input, not features. Account sign-up, email verification, sessions and account deletion also ship under 6.1; they are not additional member features. Google sign-in is deferred and Apple waits for an Apple Developer account.
  
 ### 5.2 Out of scope
  
 | Cut | Why |
 |-----|-----|
 | Class booking and capacity | A different product: queue management |
-| Push notifications, reminders, nudges | Version one sends nothing, and each message costs the member data |
+| Push notifications, reminders, nudges | Authentication email is the only approved outgoing email; no reminders or campaigns |
 | Trainer chat or member to staff messaging in the app | Puts staff back inside the app |
 | Progress tracking, weight logs, body metrics | Health data, and it drags the app onto the never answer list |
 | Referrals, streaks, leaderboards | Nothing works until check in works |
 | Door access control | The reader decides entry, not the app |
 | Multi gym support | One gym in version one. The schema keeps a gym ID so this stays possible |
 | Native Android app | Storage and update data cost the member money |
-| Remote device re link over WhatsApp | A takeover risk. Re linking happens at the desk |
+| Account recovery over WhatsApp | Credentials/recovery use email auth; no WhatsApp credential delivery |
 | Partial payments in the app | The app accepts the renewal price or the full outstanding balance only |
 | Tier upgrades in the app | The owner changes tier and posts any price difference as a charge |
  
@@ -130,7 +130,7 @@ Owner and staff screens are input, not features.
  
 ### 5.4 Pre launch gates and rollout
  
-No member is activated until all four gates pass.
+No member rollout starts until all four gates pass. Account sign-up replaces desk activation; the gates remain open.
  
 **Gate one. Fourteen day desk tally.** Staff record every member question asked at the desk for fourteen days, as question text and a count. This is the M-3 baseline and the source of the eight suggested questions (FR-12).
  
@@ -140,9 +140,9 @@ No member is activated until all four gates pass.
  
 **Gate four. One week of desk routine in test.** The desk runs the same day payment entry and end of shift closeout for seven days against test data.
  
-**Pilot.** Twenty members for thirty days, activated in person. Check M-1 to M-3 on the pilot before inviting the rest.
+**Pilot.** Twenty members for thirty days, signing up against existing gym records. Check M-1 to M-3 on the pilot before inviting the rest.
  
-**Wave rollout.** After the pilot, activate about fifty members a week. ASSUMPTION: fifty a week. Reason: each activation takes the officer about one minute, in person, with an ID check.
+**Wave rollout.** After the pilot, invite about fifty members a week to sign up. ASSUMPTION: fifty a week; confirm pilot support capacity. Desk-issued activation is retired.
  
 **Balance launch condition.** Balance answers and arrears payments go live only after fourteen consecutive business days with an end of shift closeout on every day and a weekly owner reconciliation signed for the last two weeks (FR-71). Until then F-2 answers attendance and membership only, the pay button shows renewal only, and the home screen shows no balance. Everything else ships on the normal timeline.
  
@@ -153,40 +153,42 @@ No member is activated until all four gates pass.
 All dates and times use Africa/Lagos. The business day starts at 04:00.
  
 ### 6.1 Identity and access
- 
-**FR-1.** The desk issues an activation code only in person, after checking the member's gym card or photo ID. The staff screen requires a tick that says "identity checked in person." There is no remote issue in version one.
- 
-**FR-2.** A code has eight characters from the alphabet `ABCDEFGHJKMNPQRTUVWXYZ23456789` (it leaves out 0, O, 1, I, L and S so a code read aloud is not misread). The system generates it and shows it once. It is stored only as an HMAC-SHA256 hash (a keyed one way fingerprint) using a secret from the environment. It expires 72 hours after issue or on first use. ASSUMPTION: 72 hours. Reason: a code issued Friday evening should still work on Sunday.
- 
-**FR-3.** On a valid code the member reads the privacy notice (FR-81) and ticks to accept. She then sets a four digit PIN. The server stores `privacyAcceptedAt`. The PIN is stored as a scrypt hash (a deliberately slow password hash built into Node) mixed with a secret pepper (a server side secret kept outside the database). A four digit PIN has only ten thousand possible values, so the pepper is what stops a stolen database from revealing every PIN. The plain PIN is never stored or logged.
- 
-**FR-4.** On activation the server issues a session cookie tied to a browser device ID. One member has one active session. Activating on a second device revokes the first. ASSUMPTION: the browser device ID is a soft binding. Reason: a web app has no free hardware identifier, and a member can clear storage. The real protection is that a new binding needs a code from the desk.
- 
-**FR-5.** Re linking needs a fresh code from the desk, issued in person under FR-1. There is no self service reset, no SMS, no email and no remote code.
- 
-**FR-6.** A session lasts 90 days from last use. The member re enters her PIN after seven days idle and always before a payment.
- 
-**FR-7.** Five wrong PINs in a row lock the account for 15 minutes. Ten wrong PINs in 24 hours revoke the session and need a fresh code.
- 
-**FR-8.** The activation endpoint allows 10 failed attempts per hour per IP address and 100 failed attempts per day across the gym. After the limit it refuses without checking the code. ASSUMPTION: these limits. Reason: a mobile network shares one IP across many phones, so the limit must be loose enough for real use and tight enough to stop code guessing.
- 
-**FR-9.** Member cookies are HttpOnly, Secure and SameSite=Lax. Every POST route checks that the Origin header matches the app URL and that the content type is JSON.
- 
-**Empty state.** A visitor with no session sees only the activation screen and "Ask at the front desk for a code."
- 
-**Error state.** "That code is not valid. Ask the front desk for a new one." It never says which part failed.
- 
+
+These approved authentication decisions replace the former desk activation, four-digit PIN and one-device design. Existing requirement IDs are retained for traceability. The daily gym check in code is not retired.
+
+**FR-1. Account creation and membership match.** Sign-up requires a six-digit member number and a phone number matching the same existing gym member record. The server enforces the match; no match means a refusal and no account. It does not create or change the gym's member record from sign-up input. One person can have only one login account, tied to one member record; enforce unique member linkage and normalized email, including concurrent requests. Sign-in uses email and password. Passwords use argon2id. Google sign-in is deferred; Apple is added only when an Apple Developer account is available. Privacy consent is recorded on the account at sign-up (FR-81).
+
+**FR-2. Email verification codes.** Generate a zero-padded six-digit code with `crypto.randomInt`. Store only an HMAC-SHA256 hash with `OTP_PEPPER`, never the code itself. A code expires after ten minutes, permits at most five wrong attempts and may be resent after sixty seconds. The server enforces expiry, attempt count and resend eligibility atomically. A code is consumed once; replacement invalidates the preceding challenge. Never log a code, token or email body.
+
+**FR-3. Unverified dashboard.** A newly created account may open the `/home` dashboard shell before email verification. Until verification succeeds, the server returns no gym member data. Enforce this in the server data access layer, including direct API calls and private reads, not only in the screen. Return only the minimal account/verification state needed to use auth. The dashboard shows a banner opening a pop-up with six code boxes, a one-minute countdown, a resend control and a close control. Closing the pop-up does not enable member access. No cached member data may be exposed to an unverified account.
+
+**FR-4. Sessions.** Every sign-in issues a fresh cryptographically random opaque token. Store only its hash in the database. The cookie is HttpOnly, Secure and SameSite=Lax. A member session expires after thirty days. Multiple signed-in devices are allowed; remove the one-device and browser-device-binding rules. Logout, password reset and account deletion revoke sessions on the server; clearing a cookie alone is not revocation. Logout scope (current session or all sessions), the token hash construction and the use of `SESSION_SECRET` need an implementation decision. Reset and deletion invalidate the account's sessions.
+
+**FR-5. Account deletion.** Soft delete by marking the account scheduled for deletion and revoking its sessions immediately. After a grace period of thirty days, configured by `ACCOUNT_DELETION_GRACE_DAYS`, hard delete only the login account, sessions, verification/reset tokens and Google links. Keep the gym's `Member` record, payments, receipts and other gym records under FR-83. Record the request and due times; this grace period is separate from membership grace in FR-79. A daily purge is approved; build its function and protected route first and schedule it only after hosting is decided. The request UI/endpoint, restoration during grace and re-registration policy still need decisions.
+
+**FR-6. Server authentication boundary.** `src/proxy.ts` only checks that the member session cookie exists and redirects a missing cookie to `/auth#sign-in`. Cookie presence is not authorization. Pages and API routes use `getCurrentUser()` in `src/server/auth/get-current-user.ts`: it looks up the hashed session, rejects expired/revoked tokens, confirms the account exists and rejects locked, banned or deletion-scheduled accounts. The member data access layer additionally requires verified email before returning member data. Member IDs come only from the resulting server account/session, never the client. Staff and owner sessions remain separate under FR-76.
+
+**FR-7. Authentication email.** Always use nodemailer through `src/server/email/`; never add another email library. Send mail in the background with Next.js `after()`, using SMTP environment settings. Every new account receives a welcome email immediately after creation, including before verification; refused sign-ups send no welcome email. Verification and password recovery mail use the same boundary. Never log a code, token or email body. A small email theme may copy role color values because email cannot read CSS variables; a test must compare every copied value to `tokens.css`. This exception does not apply to app screens. Delivery failure/retry policy remains undecided; `after()` is not a durable queue.
+
+**FR-8. Validation and client state.** Use Zod schemas shared by client and server, with server validation mandatory. Trim surrounding text spaces, collapse repeated spaces and lowercase emails. Preserve name capitalization. Passwords, codes and opaque tokens are not prose to trim or recase. Auth screens use TanStack Query for server state, never as an authorization guard or credential store. Rate limit sign-in, sign-up, verification, resend and reset endpoints. New rate-limit thresholds, phone canonicalization beyond these text rules and password-reset token lifetime need approval; retired activation/PIN limits are not substitutes.
+
+**FR-9. Routes and request protection.** `/auth` is the one auth page. Sign-in (also the default for missing/unknown hashes), sign-up, verify-email and reset-password are conditional hash views. Read the hash after mount and synchronize Back/Forward. `/activate` returns HTTP 308 to `/auth`; no activation screen or desk-issued credential remains. Auth state changes keep the Origin and JSON content-type checks, and cookies keep HttpOnly, Secure and SameSite=Lax. Auth endpoint names beyond this page/redirect and the purge route are to be agreed before implementation.
+
+**Empty and error states.** A visitor uses the auth sign-in view. Membership-match failure refuses without identifying the mismatched field or creating an account. Exact refusal, email, banner and verification pop-up strings need copy approval. This document records behavior only; fixed legal/member/auth copy files are not rewritten here.
+
 **Acceptance criteria.**
-- A code cannot be used twice.
-- A member cannot hold two active sessions.
-- The PIN never appears in any log or error response.
-- After ten wrong PINs the session is gone.
-- The eleventh failed activation from one IP in an hour is refused without checking the code.
-- A code never contains the characters 0, O, 1, I, L or S.
- 
+- A mismatched number/phone pair, or a duplicate member linkage, creates no account; concurrent requests cannot bypass uniqueness.
+- An unverified account opens only the dashboard shell and receives no member data through HTML, API responses, private reads or cached state.
+- Verification expiry, sixty-second resend wait, five wrong attempts, single consumption and replacement are enforced server-side.
+- Multiple devices work and each sign-in issues a fresh token. Expired/revoked sessions and locked, banned or deletion-scheduled accounts fail server checks.
+- Logout/reset/deletion revoke sessions on the server. Purging an account after grace preserves its gym member record and financial history.
+- A forged cookie passing the proxy cannot bypass `getCurrentUser()` or the verified-email data guard.
+- Every newly created account triggers a welcome email through nodemailer and `after()`; no credential or email body appears in logs.
+- `/activate` responds with 308 to `/auth`. No PIN, activation-code or one-device flow remains.
+
 ### 6.2 Home screen
  
-**FR-10.** The home screen renders cached status first and revalidates in the background. Status is effective tier, expiry date, days trained this month and balance. On network failure it shows cached values with "Last updated" and the time.
+**FR-10.** For the same previously authorized, verified account, the home screen renders cached status first and revalidates in the background. Unverified accounts receive only the shell under FR-3; no previous account cache may appear. Clear private caches on logout, password reset or account deletion. Status is effective tier, expiry date, days trained this month and balance. On network failure it shows cached values with "Last updated" and the time.
  
 **FR-11.** The balance on the home screen reads "Recorded up to DATE," where DATE is the latest end of shift closeout (FR-64). If the cached balance is more than 24 hours old, the figure is hidden and the screen shows "Open to refresh." Before the balance launch condition in section 5.4 is met, no balance shows at all. Tapping the balance opens the ledger.
  
@@ -269,7 +271,7 @@ All dates and times use Africa/Lagos. The business day starts at 04:00.
 2. The server reads tier and expiry for the session member and computes status (FR-77).
 3. A code template renders: "Your tier is TIER. Your membership runs to DATE." In grace it adds: "It ended on DATE. Premium cards stay on until GRACE_END." When expired it says: "It ended on DATE."
  
-**FR-23.** Every private query filters by the member ID from the server session. A member ID from the client is ignored. All private reads live in `src/server/private/`.
+**FR-23.** Before any member data read, the server data access layer requires a validated account/session from `getCurrentUser()` and verified email (FR-3, FR-6). Every private query filters by the member ID from that server session. A member ID from the client is ignored. All private reads live in `src/server/private/`.
  
 **FR-24.** Private records are never embedded, never written to the vector index and never searched by meaning. No code path returns one member's private row to another.
  
@@ -351,14 +353,14 @@ All dates and times use Africa/Lagos. The business day starts at 04:00.
 **FR-39.** Two payment purposes exist in the app. RENEWAL: the amount is the current `MembershipPlan` price for her tier. It never comes from card text. ARREARS: the amount is her full outstanding balance, and the button shows only when the balance is above zero and the balance launch condition is met.
  
 **FR-40.** Flow:
-1. She confirms the amount and re enters her PIN.
+1. She confirms the amount. The server validates her account/session and email verification. PIN re-entry is retired; no replacement step-up challenge is approved.
 2. The client posts to `POST /api/payments/initiate` with a client generated idempotency key and the purpose.
 3. The server creates a `PaymentAttempt` with status PENDING, a unique reference, the amount, and `expiryAtInitiation` set to her current expiry date.
 4. The server initialises the Flutterwave payment. Flutterwave takes the amount in naira, so the server converts from kobo at this boundary and nowhere else.
 5. She pays on the Flutterwave page.
 6. Her screen polls the attempt for up to 90 seconds, then shows "The gym is confirming your payment."
  
-**FR-41.** Flutterwave takes a customer email and members have none. The server sends a generated address in the form `MEMBERNUMBER@PAYER_EMAIL_DOMAIN`, on a domain the gym owns. ASSUMPTION: Flutterwave requires an email at initialise and accepts this form. Reason: as far as I know the field is required. Verify in test mode. Receipts show in the app, not by email.
+**FR-41.** Flutterwave takes a customer email. Continue sending the generated payer address `MEMBERNUMBER@PAYER_EMAIL_DOMAIN`, on a domain the gym owns; the auth decision adds account email but does not approve changing gateway payer data. ASSUMPTION: Flutterwave requires an email at initialise and accepts this form; verify under Q-11. Receipts remain in the app, not by email.
  
 **FR-42.** The webhook is the only thing that starts payment confirmation. The browser return from Flutterwave is a hint, never proof. The server reads the raw request body and checks the signature header against the webhook secret set in the Flutterwave dashboard. It then calls Flutterwave's verify endpoint with the transaction ID from the payload. It writes nothing unless the verify response shows status successful, a reference that matches a known `PaymentAttempt`, an amount equal to the attempt amount (converted from kobo to naira) and the currency NGN. Any mismatch or bad signature is logged and discarded, and a mismatch is shown on the owner review page. ASSUMPTION: the signature scheme and the verify call work as the current Flutterwave v3 documentation describes. Reason: the scheme differs between API versions. See Q-11.
  
@@ -455,7 +457,7 @@ Separate route, login and session cookie. Never reachable from the member app.
  
 **FR-60. Show the daily code.** Shows today's code and one regenerate per business day (FR-34).
  
-**FR-61. Issue an activation code.** Pick a member, tick "identity checked in person," generate. The code shows once.
+**FR-61. Retired.** Desk activation-code issuance is removed. Staff do not issue member login credentials; account sign-up follows FR-1.
  
 **FR-62. Record a manual check in.** Search by name or member number and record one check in for today with source MANUAL and the staff ID.
  
@@ -487,7 +489,7 @@ Separate route, login and session cookie. Never reachable from the member app.
  
 **FR-75.** Every staff and owner action that writes data creates an `AuditLog` row: actor, action, entity, and before and after values.
  
-**FR-76. Staff and owner login.** Email and password, hashed with scrypt, a 12 hour session, a 15 minute lock after five failures. The owner account should add a free authenticator app code (TOTP). ASSUMPTION: TOTP is recommended for the owner and optional for staff. Reason: the owner login controls approval and payment backdating, and TOTP costs nothing. Staff and owner routes use their own cookie and the same Origin check as FR-9.
+**FR-76. Staff and owner login.** Email and password, hashed with argon2id, a 12 hour session, a 15 minute lock after five failures. The owner account should add a free authenticator app code (TOTP). ASSUMPTION: TOTP is recommended for the owner and optional for staff. Reason: the owner login controls approval and payment backdating, and TOTP costs nothing. Staff and owner routes use their own cookie and the same Origin check as FR-9.
  
 ### 6.11 Tier and status rules
  
@@ -515,11 +517,23 @@ Separate route, login and session cookie. Never reachable from the member app.
  
 ### 6.12 Data protection and testing
  
-**FR-81.** A privacy notice is shown at activation and must be accepted before the PIN is set. It fits on one screen in plain English. It says what is stored, who sees it, how long it is kept, that her typed questions are processed by Google's AI service, and how to ask for a copy or deletion.
+**FR-81.** Present the privacy notice at account sign-up, require acceptance before creation and record `User.privacyAcceptedAt` with the account. It explains what is stored, who sees it, retention, Gemini question processing, authentication email and how to ask for a copy/deletion. This replaces the PIN/activation consent sequence. Updated consent/legal wording needs copy approval; this change does not rewrite fixed legal or auth strings.
  
 **FR-82.** The gym is the data controller. The developer is a data processor acting on the gym's instructions. This is stated in the privacy notice and the contract. ASSUMPTION: this split under the Nigeria Data Protection Act. Reason: the gym decides why the data is held. Confirm with a lawyer before launch (Q-6).
  
 **FR-83. Retention.** The nightly job clears `questionText` and `answerText` on `QuestionLog` rows older than 180 days and keeps the metadata. Attendance and access logs are kept 24 months. Payment records and receipts are kept 7 years. Member identity records are kept while active and for 24 months after cancellation. ASSUMPTION: all of these periods. Reason: they balance the data needed for version two against holding less personal data. The accountant confirms the financial period (Q-6).
+
+Auth retention is separate from the existing gym-record periods:
+
+| Auth data | Retention |
+|-----------|-----------|
+| `User` login account | While retained as an account; hard delete after scheduling plus `ACCOUNT_DELETION_GRACE_DAYS`, approved thirty days |
+| `MemberSession` token hashes | Thirty-day validity maximum; revoke on logout/reset/deletion and remove at revocation/expiry or account purge |
+| `EmailVerificationCode` hashes | At most ten minutes of validity, or until use/replacement/five wrong attempts; remove challenges when no longer needed and at account purge |
+| `PasswordResetToken` hashes | Until use/expiry or account purge; token lifetime needs approval before implementation |
+| `GoogleAccount` links (future) | Until unlink/account purge; Google sign-in remains deferred |
+
+Account hard deletion removes only login/credential rows. It must preserve the gym's member record, attendance/access records, ledger, payments, attempts and receipts under their own retention rules. It is not membership cancellation. The thirty-day account deletion period is an approved decision; the earlier gym-record periods remain subject to Q-6.
  
 **FR-84. Exit.** If the gym ends the contract, the owner receives a CSV export of all data within 14 days, and the developer deletes all data within 30 days of the owner confirming the export. This is written into the contract before launch.
  
@@ -533,11 +547,11 @@ Separate route, login and session cookie. Never reachable from the member app.
  
 ### 6.13 Marketing page
  
-**FR-87. Marketing page.** A public page at `/`, the root of the site, for gym members. It explains what Clufit does and offers one action, a "Get Started" button shown in the header and in the hero. Both open the activation screen at `/activate`. ASSUMPTION: the activation screen sends a member who already has a valid session to `/home`. A valid session is one that is active and not revoked. The home screen asks for the PIN when FR-6 requires it. Reason: the page has one action, so returning members use it too. The page needs no login, reads no member data and makes no network call. It has no sign up form and no password reset, because members are activated with a code the desk issues in person (FR-1, FR-5). The page shows no price, because the prices in section 11 are assumptions. It makes no claim about anything that does not ship in version one. Every product preview is labelled "Sample" and uses invented data. Scroll and card animations use CSS and a small amount of client script to track the active stage. No animation package is added. The 50 KB open budget in FR-13 applies to the member home screen at `/home`, not to this page. ASSUMPTION: the page is written for members, not owners. Reason: the gym gives Clufit to its members, and the desk sends each member to the page with an activation code.
+**FR-87. Marketing page.** A public page at `/`, the root of the site, for gym members. It explains what Clufit does and offers one action, a "Get Started" button shown in the header and in the hero. All marketing Get Started links open `/auth#sign-up` as ordinary links. Authentication and account state follow FR-1 to FR-9; the legacy `/activate` address redirects to `/auth` with 308. The page needs no login, reads no member data and makes no network call. It has no sign-up form, password field or password reset on the marketing page; authentication lives on `/auth`. The page shows no price, because the prices in section 11 are assumptions. It makes no claim about anything that does not ship in version one. Every product preview is labelled "Sample" and uses invented data. Scroll and card animations use CSS and a small amount of client script to track the active stage. No animation package is added. The 50 KB open budget in FR-13 applies to the member home screen at `/home`, not to this page. ASSUMPTION: the page is written for members, not owners. Reason: the gym gives Clufit to its members, and the gym directs members to the page to create their account against their gym record.
  
 **Acceptance criteria.**
 - The page opens with no session.
-- "Get Started" in the header and in the hero links to `/activate`. It is the only call to action on the page.
+- Every marketing "Get Started" link, including header, mobile menu, hero and closing CTA, targets `/auth#sign-up`. It is the only call to action on the page.
 - No sign up form, password field or reset link appears.
 - No price appears.
 - Every product preview carries the word "Sample".
@@ -763,13 +777,13 @@ ASSUMPTION: two questions per member per month, so 800 a month, with 70 percent 
 | Framework | Next.js App Router, TypeScript | Free | Never |
 | ORM (maps database rows to typed objects) | Prisma, pooled connection for the app and a direct connection for migrations | Free | Never |
 | Database | PostgreSQL on Neon with `pgvector` | About 0.5 GB, compute sleeps when idle | Storage lasts years. The sleep adds a cold start on the first request after idle |
-| Hosting | Vercel Hobby for build and test only | Hobby forbids commercial use | The day the gym pays. See 11.4 |
-| Scheduled job | Vercel Cron, one nightly route | One run a day on Hobby, timing within the hour | Version one needs exactly one |
+| Hosting | Undecided (Q-3); cost assumptions remain in 11.4 | Provider limits unknown | No host-specific auth/purge scheduling config yet |
+| Scheduled work | Nightly maintenance plus a daily account purge; scheduler undecided (Q-3) | Provider limits unknown | Build the purge function/protected route first and schedule later |
 | Payments | Flutterwave | Integration and test mode free (ASSUMPTION, verify) | Live transactions only |
 | Models | Gemini API, paid tier | Billed per use. Under 1 dollar a month at this volume | Not close |
 | Icons | `lucide-react`, the icon set named in the design system | Free | Never |
  
-**The one nightly job** runs at 03:00 and does four things: it verifies stale pending payments with Flutterwave and abandons the rest (FR-47); it clears old question text (FR-83); it flags cards past their review interval; and it computes the review page counts. The daily check in code is created on demand (FR-31), and member status is computed at read time (FR-77), so no other job exists. The route checks a `CRON_SECRET` header.
+**Nightly maintenance** retains its four duties: stale payment verification (FR-47), clearing old question text (FR-83), flagging cards past their review interval and computing review counts. The intended maintenance time remains 03:00 in `GYM_TIMEZONE`. A daily account purge is also approved under FR-5. Build `src/server/auth/purge-accounts.ts` and protected `POST /api/cron/purge-accounts` first, using the `CRON_SECRET` header, and schedule it only when hosting is decided. No provider or purge execution time is chosen here. The daily check in code remains on demand and membership status remains computed at read time; email via `after()` is not scheduled work.
  
 **Database connections.** `DATABASE_URL` uses the Neon pooled endpoint with `pgbouncer=true&connection_limit=1`. `DIRECT_URL` uses the unpooled endpoint and is used only by Prisma Migrate.
  
@@ -782,9 +796,9 @@ Browser (saved web app, service worker cache)
   |
   |  one request on open, cached status renders first
   v
-Next.js route handler on Vercel
+Next.js route handler (hosting undecided)
   |
-  |-- Origin check, session cookie -> memberId, effectiveTier  [never from body]
+  |-- Origin check, getCurrentUser() -> verified email -> memberId, effectiveTier [never from body]
   |-- daily cap and rate limit check
   |
   |-- rules layer (deterministic, no network)
@@ -812,7 +826,7 @@ Response: answer + source card + lastConfirmedAt + report control
  
 | Rule | Enforced where |
 |------|----------------|
-| Member ID comes from the session only | `src/server/auth/session.ts`, the only place the cookie is read |
+| Member ID comes from the validated server account/session | `getCurrentUser()` uses `src/server/auth/session.ts`; proxy may check cookie presence only |
 | Private reads filter by member ID | `src/server/private/*.ts`, every export takes `memberId` first |
 | Private rows are checked after the query | The wrapper in the same module runs FR-30 |
 | Only server code touches the database client | ESLint `no-restricted-imports` bans the Prisma client module outside `src/server/`. This covers route handlers, server components and server actions. The build fails on a breach |
@@ -821,15 +835,17 @@ Response: answer + source card + lastConfirmedAt + report control
 | No cross member leak | The two member leak test in FR-86, run on every build |
 | Never answer list | `src/server/router/rules.ts`, before any network call |
 | Tier gating on shared cards | Inside the SQL WHERE in `src/server/retrieval/search.ts`, using `effectiveTier` only |
-| Staff and owner routes | Separate middleware, separate cookie, separate session table |
+| Staff and owner routes | Separate cookie and session table; server role/session checks, not proxy presence alone |
 | Webhook authenticity | Raw body signature check, then reference, amount and currency match, before any write |
 | CSRF | Origin check and SameSite=Lax on every POST |
+| Unverified member access | Server data access layer requires verified email before any member data response, even when the dashboard shell is open |
+| Account lifecycle | Hashed sessions, account state checks and account-only purge after configured grace; no cascade into gym records |
  
 ASSUMPTION: application layer enforcement, not PostgreSQL row level security. Reason: Prisma does not carry a per request database role cleanly. One narrow module with lint rules, a leak test and a runtime check is easier for one developer to keep honest. Revisit if a second gym joins.
  
 ### 8.4 Caching and offline
  
-A service worker (a background script the browser runs to serve cached files) caches the app shell, the suggested questions and the last status payload. Status is stale while revalidate, subject to FR-11. Check in and pay need a network and say so plainly. Answers are never cached, because a stale answer about a price is the failure this product exists to prevent.
+A service worker (a background script the browser runs to serve cached files) caches the app shell, the suggested questions and the last status payload. Status is stale while revalidate, subject to FR-11. Check in and pay need a network and say so plainly. Answers are never cached, because a stale answer about a price is the failure this product exists to prevent. Auth query state uses TanStack Query and never stores credentials. No cache is rendered for an unverified or different account; clear auth/member queries and private device caches on logout, reset or account deletion. Offline status is only for the same previously authorized, verified account.
  
 ### 8.5 Environment file
  
@@ -837,39 +853,56 @@ A service worker (a background script the browser runs to serve cached files) ca
  
 ```
 # App
-# Where the app lives and which gym it serves.
-APP_URL=
-GYM_TIMEZONE=Africa/Lagos
- 
+# Set the app address and the gym's local time zone.
+APP_URL=YOUR_APP_URL
+GYM_TIMEZONE=YOUR_GYM_TIMEZONE
+
 # Database
-# Pooled URL for the running app, direct URL for migrations only.
-DATABASE_URL=
-DIRECT_URL=
- 
-# Secrets
-# Long random values. Never reuse across projects.
-SESSION_SECRET=
-PIN_PEPPER=
-ACTIVATION_PEPPER=
-CRON_SECRET=
- 
+# Set the app connection and the direct connection reserved for migrations.
+DATABASE_URL=YOUR_DATABASE_URL
+DIRECT_URL=YOUR_DIRECT_DATABASE_URL
+
+# Authentication
+# Supply independent server-only secrets for sessions and verification codes.
+SESSION_SECRET=YOUR_SESSION_SECRET
+OTP_PEPPER=YOUR_OTP_PEPPER
+
+# SMTP email
+# Supply the SMTP server, authentication and sender used by nodemailer.
+SMTP_HOST=YOUR_SMTP_HOST
+SMTP_PORT=YOUR_SMTP_PORT
+SMTP_SECURE=YOUR_SMTP_SECURE_FLAG
+SMTP_USER=YOUR_SMTP_USER
+SMTP_PASSWORD=YOUR_SMTP_PASSWORD
+SMTP_FROM=YOUR_SMTP_FROM_ADDRESS
+
+# Account deletion
+# Set the approved thirty-day grace period before account-only purging.
+ACCOUNT_DELETION_GRACE_DAYS=YOUR_ACCOUNT_DELETION_GRACE_DAYS
+
+# Maintenance
+# Protect maintenance and account purge routes with a server-only secret.
+CRON_SECRET=YOUR_CRON_SECRET
+
 # AI
-# Gemini key (paid tier) and model names. Change models here, not in code.
-GEMINI_API_KEY=
-GEMINI_ROUTER_MODEL=gemini-2.5-flash
-GEMINI_ANSWER_MODEL=gemini-2.5-flash
-GEMINI_EMBED_MODEL=gemini-embedding-001
-EMBED_DIM=768
- 
+# Supply the paid Gemini key, model names and embedding dimension.
+GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+GEMINI_ROUTER_MODEL=YOUR_ROUTER_MODEL
+GEMINI_ANSWER_MODEL=YOUR_ANSWER_MODEL
+GEMINI_EMBED_MODEL=YOUR_EMBEDDING_MODEL
+EMBED_DIM=YOUR_EMBEDDING_DIMENSION
+
 # Payments
-# Flutterwave keys, the webhook secret and the domain used for generated payer emails.
-FLUTTERWAVE_PUBLIC_KEY=
-FLUTTERWAVE_SECRET_KEY=
-FLUTTERWAVE_WEBHOOK_SECRET=
-PAYER_EMAIL_DOMAIN=
+# Supply Flutterwave keys and the domain used for generated payer addresses.
+FLUTTERWAVE_PUBLIC_KEY=YOUR_FLUTTERWAVE_PUBLIC_KEY
+FLUTTERWAVE_SECRET_KEY=YOUR_FLUTTERWAVE_SECRET_KEY
+FLUTTERWAVE_WEBHOOK_SECRET=YOUR_FLUTTERWAVE_WEBHOOK_SECRET
+PAYER_EMAIL_DOMAIN=YOUR_PAYER_EMAIL_DOMAIN
 ```
  
 ### 8.6 The Prisma schema
+
+The schema below documents the approved account separation; it is not an executed migration. Existing gym member and financial data must survive account purging. Auth lookups may use normalized email, token hash or a matched number/phone pair only inside `src/server/auth/`; ordinary member data reads retain the verified-email and ownership guards. Google links are shown for future lifecycle planning, not approval to ship Google sign-in. Password-reset token lifetime and the session digest construction remain undecided. Apple has no current link model.
  
 ```prisma
 generator client {
@@ -1041,7 +1074,6 @@ model Staff {
   deskShifts          DeskShift[]
   authoredVersions    CardVersion[]      @relation("VersionAuthor")
   approvedVersions    CardVersion[]      @relation("VersionApprover")
-  issuedCodes         ActivationCode[]
   recordedCheckIns    CheckIn[]
   recordedPayments    Payment[]
   recordedLedger      LedgerEntry[]
@@ -1100,39 +1132,32 @@ model AuditLog {
 }
  
 model RateLimit {
-  key         String   @id // for example "ask:MEMBERID:2026-10-31" or "activate:IP:HOUR"
+  key         String   @id // for example "ask:MEMBERID:2026-10-31" or "sign-up:IP:WINDOW"
   windowStart DateTime
   count       Int      @default(0)
  
   @@index([windowStart])
 }
  
-// ---------- member: PRIVATE ROOT ----------
-// PRIVATE. This model and everything hanging off it is fetched by exact
-// member ID taken from the server session. Never searched across
-// members. Never embedded. Never placed in the vector index. Every read
-// goes through the wrapper that writes PrivateAccessLog and checks
-// ownership. Status is NOT stored. It is derived by effectiveStatus().
- 
+// ---------- member records and login accounts: PRIVATE ----------
+// Member remains the gym record and is not deleted with an account.
+// Ordinary member reads require verified server identity, exact memberId
+// and the ownership wrapper. Credential/matching lookups are auth-only.
 model Member {
   id                String    @id @default(cuid())
   gymId             String
   gym               Gym       @relation(fields: [gymId], references: [id])
-  memberNumber      String
+  memberNumber      String    // exactly six digits, retaining leading zeros
   firstName         String
   lastName          String
   phone             String
   tier              Tier      @default(BASIC)
   expiryDate        DateTime  @db.Date
   cancelledAt       DateTime? @db.Date
-  pinHash           String?
-  activatedAt       DateTime?
-  privacyAcceptedAt DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
- 
-  sessions           MemberSession[]
-  activationCodes    ActivationCode[]
+
+  account            User?
   checkIns           CheckIn[]
   ledgerEntries      LedgerEntry[]
   payments           Payment[]
@@ -1142,41 +1167,84 @@ model Member {
   membershipChanges  MembershipChange[]
   handoffs           Handoff[]
   accessLogs         PrivateAccessLog[]
- 
+
   @@unique([gymId, memberNumber])
   @@index([gymId, expiryDate])
 }
- 
-// PRIVATE. Fetched by exact member ID only.
+
+// PRIVATE login account. Created only after the server's member match.
+// Unique memberId enforces one account per gym member, including races.
+model User {
+  id                  String    @id @default(cuid())
+  memberId            String    @unique
+  member              Member    @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  email               String    @unique // normalized lowercase
+  name                String    // normalized spaces, original capitalization
+  passwordHash        String    // argon2id
+  emailVerifiedAt     DateTime?
+  privacyAcceptedAt   DateTime
+  lockedUntil         DateTime?
+  bannedAt            DateTime?
+  deletionScheduledAt DateTime?  // set when soft deletion is requested; access stops now
+  deleteAfter         DateTime?  // request time + configured thirty-day grace
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  sessions            MemberSession[]
+  verificationCode    EmailVerificationCode?
+  resetTokens         PasswordResetToken[]
+  googleLinks         GoogleAccount[]
+
+  @@index([deleteAfter])
+}
+
+// PRIVATE. Multiple devices allowed; raw token exists only in the cookie.
 model MemberSession {
   id         String    @id @default(cuid())
-  memberId   String
-  member     Member    @relation(fields: [memberId], references: [id])
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   tokenHash  String    @unique
-  deviceId   String
   createdAt  DateTime  @default(now())
-  lastSeenAt DateTime  @default(now())
+  expiresAt  DateTime  // thirty days after issuance
   revokedAt  DateTime?
- 
-  @@index([memberId, revokedAt])
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
 }
- 
-// PRIVATE. Fetched by exact member ID only.
-model ActivationCode {
-  id               String    @id @default(cuid())
-  memberId         String
-  member           Member    @relation(fields: [memberId], references: [id])
-  codeHash         String    @unique
-  issuedByStaffId  String
-  issuedBy         Staff     @relation(fields: [issuedByStaffId], references: [id])
-  identityChecked  Boolean   @default(true)
-  expiresAt        DateTime
-  usedAt           DateTime?
-  createdAt        DateTime  @default(now())
- 
-  @@index([memberId, createdAt])
+
+// PRIVATE. A single current challenge per account; no plain code.
+model EmailVerificationCode {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash      String    // HMAC-SHA256 with OTP_PEPPER, scoped to this account
+  wrongAttempts Int       @default(0) // reject at five, updated atomically
+  expiresAt     DateTime  // ten minutes after issuance
+  resendAfter   DateTime  // sixty seconds after issuance
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
 }
- 
+
+// PRIVATE. Lifetime and issuance policy need approval before implementation.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+}
+
+// PRIVATE, future Google sign-in only. Do not enable the provider now.
+model GoogleAccount {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  subject   String   @unique
+  createdAt DateTime @default(now())
+}
+
 // ---------- shared records ----------
 // SHARED. Only chunks of the current APPROVED version are searchable.
  
@@ -1494,7 +1562,11 @@ model Handoff {
  
 | Model | Kind | Rows per month at 400 members | Fetched how |
 |-------|------|-------------------------------|-------------|
-| Member | Private root | 400 total | By session member ID |
+| Member | Private gym root | 400 total | By verified server session member ID |
+| User | Private login account | At most one per linked member | Auth lookup or validated session; no member data before verification |
+| MemberSession | Private auth | Multiple per account, thirty-day validity | By token hash, then account checks |
+| EmailVerificationCode, PasswordResetToken | Private auth credentials | Bounded by use/expiry and account purge | Auth-only account/token lookup |
+| GoogleAccount (future) | Private provider link | Deferred | Provider subject/account lookup only |
 | CheckIn | Private | About 6,400 | By member ID and date range |
 | LedgerEntry | Private | About 1,600 | By member ID |
 | Payment | Private | About 400 | By member ID |
@@ -1520,17 +1592,22 @@ The earlier version named only paths under `src/server/`. This section fixes the
 | `prisma/migrations/` | Migration files, including the extra migration in 10.1 |
 | `src/app/` | Next.js App Router pages and route handlers |
 | `src/app/(marketing)/` | Marketing page at `/` for gym members (6.13). The folder name in brackets does not appear in the URL |
-| `src/app/home/` and `src/app/activate/` | Member home screen at `/home` and activation screen at `/activate` |
-| `src/app/staff/` | Staff screens. Guarded by middleware (8.3) |
-| `src/app/owner/` | Owner screens. Guarded by middleware (8.3) |
+| `src/app/home/`, `src/app/auth/` and `src/app/activate/` | Dashboard at `/home`, conditional auth views at `/auth`, and a 308 redirect from `/activate` to `/auth` |
+| `src/app/staff/` | Staff screens with separate server role/session checks (8.3) |
+| `src/app/owner/` | Owner screens with separate server role/session checks (8.3) |
 | `src/app/api/ask/route.ts` | `POST /api/ask` |
 | `src/app/api/checkin/route.ts` | `POST /api/checkin` |
 | `src/app/api/payments/initiate/route.ts` | `POST /api/payments/initiate` |
 | `src/app/api/payments/webhook/route.ts` | Flutterwave webhook. Raw body read before any parsing |
-| `src/app/api/cron/nightly/route.ts` | The one nightly job (8.1) |
-| `src/middleware.ts` | Separate guards for `/staff` and `/owner` |
+| src/app/api/cron/nightly/route.ts | Existing nightly maintenance duties (8.1) |
+| src/app/api/cron/purge-accounts/route.ts | Protected POST /api/cron/purge-accounts; schedule after Q-3 |
+| `src/proxy.ts` | Cookie-presence routing only, never authorization; missing member cookie goes to `/auth#sign-in` |
 | `src/server/db/client.ts` | The database client. Importable only under `src/server/` (8.3) |
-| `src/server/auth/session.ts` | The only place the session cookie is read |
+| src/server/auth/session.ts | Server cookie/token hashing and lookup boundary; proxy checks presence only |
+| src/server/auth/get-current-user.ts | Real session/account validation for pages and API routes |
+| src/server/auth/purge-accounts.ts | Account-only hard deletion after configured grace |
+| src/server/email/ and src/server/email/theme.ts | nodemailer, templates and copied email color values checked against tokens.css |
+| src/validation/auth.ts | Shared client/server Zod validation and normalization |
 | `src/server/private/` | Private record reads and the ownership wrapper (FR-30) |
 | `src/server/retrieval/search.ts` | Shared card search (10.5) |
 | `src/server/retrieval/index-card.ts` | Chunk writes (10.4) |
@@ -1541,7 +1618,7 @@ The earlier version named only paths under `src/server/`. This section fixes the
 | `src/styles/tokens.css` | The design system as CSS variables. The source of truth for colors, spacing, sizes, type and shadows. Converted once from `design-tokens.tokens.json` |
 | `design-tokens.tokens.json` | Starting reference for the design system, repository root. Not read after the conversion |
 | `scripts/convert-design-tokens.mjs` | The one time conversion script. The developer deletes it once the output is approved |
-| `.agent/rules/` | Rules files for the coding agent. Nineteen files, named in `AGENTS.md` |
+| `.agent/rules/` | Rules files for the coding agent, including `email.md` and `account-deletion.md`, named in `AGENTS.md` |
 | `.agent/skills/` | Skills for the coding agent. One skill, named in `AGENTS.md` |
  
  
@@ -1565,7 +1642,7 @@ Nothing private. No attendance, payment, ledger entry, balance, expiry date, mem
  
 Meaning search over a private corpus is a system where one member's row can surface for another member's question. No filter is careful enough, because the failure is one forgotten WHERE clause away and the blast radius is four hundred people in one city. So private data never enters the index. Safety comes from the shape of the system, not from the care of whoever writes the query. If a future feature asks for semantic search over private records, the answer is no.
  
-That paragraph is a position. Here is the enforcement. An ESLint rule fails the build if any private model name appears in any file under `src/server/retrieval/`. The list is `Member`, `CheckIn`, `LedgerEntry`, `Payment`, `PaymentAttempt`, `MembershipChange`, `MemberSession`, `ActivationCode`, `QuestionLog`, `PrivateAccessLog`, `WrongAnswerReport` and `Handoff`. Adding a private model to the schema means adding it to that list. The schema review checklist says so.
+That paragraph is a position. Here is the enforcement. An ESLint rule fails the build if any private model name appears in any file under `src/server/retrieval/`. The list is `Member`, `CheckIn`, `LedgerEntry`, `Payment`, `PaymentAttempt`, `MembershipChange`, `User`, `MemberSession`, `EmailVerificationCode`, `PasswordResetToken`, `GoogleAccount` (future), `QuestionLog`, `PrivateAccessLog`, `WrongAnswerReport` and `Handoff`. Adding a private model to the schema means adding it to that list. The schema review checklist says so.
  
 ### 9.4 Chunking
  
@@ -1730,7 +1807,7 @@ Recommended: **50,000 naira per month, flat, for up to 500 members.**
  
 ASSUMPTION: this price. Reason: running cost is about 33,000 naira a month on Vercel Pro and about 11,000 on a Nigerian VPS (11.4), so a lower price loses money before any support time. At 15,000 naira per member the gym turns over about six million naira a month, so 50,000 is under one percent of turnover.
  
-Optional one time setup fee of 100,000 naira. ASSUMPTION: this fee. Reason: it pays for the baseline tally, card writing, the pilot and in person activation, which is real work.
+Optional one time setup fee of 100,000 naira. ASSUMPTION: this fee. Reason: it pays for the baseline tally, card writing, the pilot and member onboarding support; desk activation is retired.
  
 ASSUMPTION: a 15,000 naira monthly membership fee. Reason: the figure comes from the failure scene. Confirm it at gate three, because every naira figure below moves with it.
  
@@ -1807,7 +1884,7 @@ Ordered by severity, not likelihood. Every mitigation cites a requirement in thi
  
 | # | Risk | What happens | Why it is severe | Early warning | Mitigation |
 |---|------|--------------|------------------|---------------|------------|
-| R-1 | One member sees another member's records | A missing WHERE clause, a member ID read from the body, or a shared phone that never signed out exposes a balance or attendance history | Four hundred people in one city. A leaked balance becomes a story by the end of the week | Any `PrivateAccessLog` row with `violation = true`. Any failing lint or leak test | FR-23, FR-24, FR-30 ownership check, FR-86 leak test, FR-4 one device, FR-5 desk only re link, section 8.3, section 9.3 |
+| R-1 | One member sees another member's records | A missing WHERE clause, a member ID read from the body, or a shared phone that never signed out exposes a balance or attendance history | Four hundred people in one city. A leaked balance becomes a story by the end of the week | Any `PrivateAccessLog` row with `violation = true`. Any failing lint or leak test | FR-23, FR-24, FR-30 ownership check, FR-86 leak test, FR-3 verified-email data guard, FR-4 hashed/revocable sessions, FR-5 account lifecycle, FR-6 server account checks, section 8.3, section 9.3 |
 | R-2 | The app states a wrong balance because a cash payment was not entered | The desk takes cash on Tuesday and types it in on Friday, or never | Money answers are the reason the product exists. One wrong answer poisons every other answer | A missing closeout. Wrong reports clustering on balance questions. Weekly reconciliation not signed | FR-26, FR-28, FR-63, FR-64, FR-71, FR-74, FR-75, the balance launch condition in section 5.4 |
 | R-3 | A payment is confirmed wrongly in either direction | A missed webhook leaves a paid member unpaid. A spoofed or mismatched webhook marks an unpaid member paid and renews her. Repeat Pay taps farm free Premium | Both put the gym in a dispute it cannot win. A wrong confirmation now grants access as well as clearing money | Any attempt PENDING past 12 hours. Any signature or amount mismatch | FR-42 to FR-48, FR-45 one hold per expiry date |
 | R-4 | Nobody activates or checks in | Attendance stays empty and the counter never moves, so the habit never forms and the app opens twice a month | The quiet failure. Nothing breaks and the product becomes pointless | M-1 or M-2 under target in the pilot | Pilot and rollout in section 5.4, FR-12, FR-38b, the stop signals in section 12 |
@@ -1872,8 +1949,8 @@ FR-35 needs real numbers, and the defaults in the `Gym` model are placeholders. 
 **Q-6. Do the Gemini API terms for paid services still say submitted content is not used to improve Google's products, what retention period applies to financial records, and does the gym need to register under the Nigeria Data Protection Act?**
 Blocks launch, not the build. Assumed: the paid terms say so (they did when read on 20 November 2026), payment records are kept 7 years, and the gym's lawyer and accountant confirm before launch.
  
-**Q-7. Is one device per member acceptable to the owner?**
-It is the strongest defence in R-1 and it will annoy members with two phones. Blocks nothing. Assumed: one device, re link at the desk.
+**Q-7. Resolved by the approved authentication design.**
+Multiple devices are allowed. PINs, desk activation and one-device binding are retired. Server session/account validation and the verified-email data guard replace that assumption (FR-3 to FR-6).
  
 **Q-8. Which languages do members write in?**
 If many write Pidgin, Yoruba, Igbo or Hausa, router accuracy and card wording need testing. Blocks nothing, but it can hurt M-3. Assumed: English and light Pidgin. Add a pilot test of twenty Pidgin questions.
@@ -1892,10 +1969,10 @@ Blocks payment code and the fee in 11.3. Assumed: API v3, a signature header che
 ## Appendix A: All assumptions in this document
  
 1. **The persona is illustrative.** Replace with a real member interview. (Section 4)
-2. **Activation rolls out at about fifty members a week after the pilot.** Each activation takes about a minute in person. (5.4)
-3. **Activation codes expire after 72 hours.** A Friday code should work Sunday. (FR-2)
-4. **The browser device ID is a soft binding.** A web app has no free hardware identifier. (FR-4)
-5. **Activation limits of 10 failures per hour per IP and 100 per day.** Loose enough for shared mobile IPs, tight enough to stop guessing. (FR-8)
+2. **Invitations roll out at about fifty members a week after the pilot.** Confirm support capacity; desk activation is retired. (5.4)
+3. **Retired assumption.** Desk activation codes are replaced by the approved ten-minute email verification code. (FR-2)
+4. **Retired assumption.** Multiple devices are approved; no auth device binding. (FR-4)
+5. **Retired activation limits.** Verification has five wrong attempts and a sixty-second resend wait; other auth endpoint thresholds need approval. (FR-2, FR-8)
 6. **A warm app open transfers under 50 KB.** Keeps sixteen opens a month near one naira. (FR-13)
 7. **Review intervals are 7, 30 and 90 days by card type.** They follow the weekly and monthly rhythm in the idea. (FR-19)
 8. **A cap of 30 typed questions per member per day, and 10 per minute.** Normal use is about two a month. (FR-21)
@@ -1925,12 +2002,14 @@ Blocks payment code and the fee in 11.3. Assumed: API v3, a signature header che
 32. **The Flutterwave fee is 1.4 percent with no fixed fee, and test mode is free.** One third party source only. Confirm with Flutterwave. (11.3, Q-11)
 33. **The Flutterwave signature scheme, verify call and lookup by reference work as the v3 documentation describes.** The scheme differs between API versions. (FR-42, FR-47, Q-11)
 34. **The repository layout in 8.8.** The earlier PRD left these paths open. They follow the paths the PRD already named. (8.8)
-35. **The marketing page is written for gym members, not owners.** The gym gives Clufit to its members, and the desk sends each member to the page with an activation code. (FR-87)
-36. **The activation screen sends a member with a valid session to `/home`.** A valid session is active and not revoked. The home screen asks for the PIN when FR-6 requires it. The marketing page has one "Get Started" action, so returning members use it too. (FR-87)
+35. **The marketing page is written for gym members, not owners.** The gym gives Clufit to its members, and the gym directs members to the page to create their account against their gym record. (FR-87)
+36. **Retired activation-routing assumption.** `/activate` now redirects to `/auth` with HTTP 308; marketing Get Started links use `/auth#sign-up`. Server identity and email verification follow FR-3 and FR-6. (FR-87)
  
 ---
  
 ## Appendix B: What changed from version 2
+
+Historical change log, not current authentication requirements. PIN, activation, device-binding and one-job-only entries below are superseded by the approved decisions in 6.1 and 8.1.
  
 | # | Change | Where |
 |---|--------|-------|
@@ -1970,6 +2049,8 @@ Blocks payment code and the fee in 11.3. Assumed: API v3, a signature header che
 ---
  
 ## Appendix C: What changed from version 3.0
+
+Historical change log. Its former Get Started destination /activate is superseded by FR-87 and the 308 redirect in FR-9.
  
 | # | Change | Where |
 |---|--------|-------|
