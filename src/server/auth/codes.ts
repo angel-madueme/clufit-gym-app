@@ -40,6 +40,21 @@ export function hashResetToken(
 }
 
 /**
+ * Verifies a candidate six-digit code against a stored HMAC-SHA256 hash
+ * using the exact same hashVerificationCode helper and constant-time comparison.
+ */
+export function verifyVerificationCodeHash(
+  code: string,
+  storedHash: string,
+  pepper: string = getServerEnv().OTP_PEPPER,
+): boolean {
+  return compareHashesConstantTime(
+    hashVerificationCode(code, pepper),
+    storedHash,
+  );
+}
+
+/**
  * Compares two encoded hash digests in constant time to avoid timing leaks.
  */
 export function compareHashesConstantTime(hashA: string, hashB: string): boolean {
