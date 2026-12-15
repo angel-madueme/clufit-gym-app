@@ -1,6 +1,7 @@
 import { authCopy } from "@/content/auth-copy";
 import {
   emailSchema,
+  evaluatePasswordRules,
   fullNameSchema,
   memberNumberSchema,
   nigerianPhoneSchema,
@@ -14,16 +15,19 @@ import {
   validateFieldWithSchema,
   verificationCodeSchema,
   type AuthFieldName,
+  type PasswordChecklistState,
   type SignUpInput,
 } from "@/validation/auth";
 
 export {
+  evaluatePasswordRules,
   normalizeEmail,
   normalizeNigerianPhoneToE164,
   normalizePasswordEnds,
   normalizeSpaces,
   signUpInputSchema,
   type AuthFieldName,
+  type PasswordChecklistState,
   type SignUpInput,
 };
 

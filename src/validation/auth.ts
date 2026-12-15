@@ -91,14 +91,49 @@ export const memberNumberSchema = z.string().transform((value, ctx) => {
   return trimmed;
 });
 
+export interface PasswordChecklistState {
+  minLength: boolean;
+  uppercase: boolean;
+  lowercase: boolean;
+  number: boolean;
+  symbol: boolean;
+  withinMaxLength: boolean;
+  allValid: boolean;
+}
+
+/**
+ * Evaluates the FR-8a password rules on outer-trimmed password text.
+ * A symbol is any character that is not a letter, a digit, or whitespace.
+ */
+export function evaluatePasswordRules(password: string): PasswordChecklistState {
+  const trimmed = normalizePasswordEnds(password);
+  const minLength = trimmed.length >= 8;
+  const withinMaxLength = trimmed.length <= 128;
+  const uppercase = /\p{Lu}/u.test(trimmed);
+  const lowercase = /\p{Ll}/u.test(trimmed);
+  const number = /[0-9]/.test(trimmed);
+  const symbol = /[^\p{L}0-9\s]/u.test(trimmed);
+
+  return {
+    minLength,
+    uppercase,
+    lowercase,
+    number,
+    symbol,
+    withinMaxLength,
+    allValid:
+      minLength &&
+      withinMaxLength &&
+      uppercase &&
+      lowercase &&
+      number &&
+      symbol,
+  };
+}
+
 export const signUpPasswordSchema = z.string().transform((value, ctx) => {
   const trimmed = normalizePasswordEnds(value);
-  if (
-    trimmed.length < 8 ||
-    trimmed.length > 128 ||
-    !/[A-Za-z]/.test(trimmed) ||
-    !/\d/.test(trimmed)
-  ) {
+  if (!evaluatePasswordRules(trimmed).allValid) {
     ctx.addIssue({ code: "custom", message: authCopy.errors.passwordRequired });
     return z.NEVER;
   }
