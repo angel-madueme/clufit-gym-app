@@ -185,23 +185,41 @@
   gap: var(--space-16);
 }
 
-.requestNewLink {
-  align-self: flex-start;
-  color: var(--color-primary);
+.secondaryButton {
+  width: 100%;
+  min-height: var(--sizing-target-minimum-preferred);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-08);
+  padding: var(--button-secondary-padding-block) var(--space-20);
+  border: var(--border-width-thin) solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-on-surface);
   text-decoration: none;
+  cursor: pointer;
   font-family: var(--type-label-large-emphasized-font-family);
   font-size: var(--type-label-large-emphasized-font-size);
   font-weight: var(--type-label-large-emphasized-font-weight);
   line-height: var(--type-label-large-emphasized-line-height);
   letter-spacing: var(--type-label-large-emphasized-letter-spacing);
+  transition:
+    transform var(--motion-duration-fast) var(--motion-ease-standard),
+    opacity var(--motion-duration-fast) var(--motion-ease-standard);
 }
 
-.requestNewLink:hover,
-.requestNewLink:focus-visible {
-  color: var(--color-primary);
+.secondaryButton:hover,
+.secondaryButton:focus-visible {
+  transform: translateY(calc(var(--motion-distance-sm) * -0.25));
+  background-color: var(--color-surface-container-low);
 }
 
-.requestNewLink:focus-visible {
+.secondaryButton:active {
+  transform: translateY(var(--space-00));
+}
+
+.secondaryButton:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
 }
@@ -225,19 +243,26 @@
   .viewEnter {
     animation: none;
   }
+  .secondaryButton,
+  .secondaryButton:hover,
+  .secondaryButton:focus-visible,
+  .secondaryButton:active {
+    transition: none;
+    transform: none;
+  }
 }
 
 @media (forced-colors: active) {
   .divider, .consent, .swapLine { color: CanvasText; }
-  .submitButton, .submitButton:disabled, .socialButton {
+  .submitButton, .submitButton:disabled, .socialButton, .secondaryButton {
     border: var(--border-width-thin) solid ButtonText;
     background-color: ButtonFace;
     color: ButtonText;
     box-shadow: none;
   }
   .submitButton:disabled { color: GrayText; }
-  .swapLine a, .requestNewLink { color: LinkText; }
-  .swapLine a:focus-visible, .requestNewLink:focus-visible { outline-color: Highlight; }
+  .swapLine a { color: LinkText; }
+  .swapLine a:focus-visible, .secondaryButton:focus-visible { outline-color: Highlight; }
   .divider::before, .divider::after { background-color: CanvasText; }
 }
 
@@ -250,7 +275,7 @@
     flex: var(--layout-flex-equal);
     width: auto;
   }
-  .submitButton, .socialButton { min-height: var(--sizing-button-primary-height); }
+  .submitButton, .socialButton, .secondaryButton { min-height: var(--sizing-button-primary-height); }
   .swapLine {
     margin-block-start: var(--space-16);
     font-family: var(--type-body-medium-font-family);
