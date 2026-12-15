@@ -1,73 +1,86 @@
 import { authCopy } from "@/content/auth-copy";
+import {
+  emailSchema,
+  fullNameSchema,
+  memberNumberSchema,
+  nigerianPhoneSchema,
+  normalizeEmail,
+  normalizeNigerianPhoneToE164,
+  normalizePasswordEnds,
+  normalizeSpaces,
+  signInPasswordSchema,
+  signUpInputSchema,
+  signUpPasswordSchema,
+  validateFieldWithSchema,
+  verificationCodeSchema,
+  type AuthFieldName,
+  type SignUpInput,
+} from "@/validation/auth";
+
+export {
+  normalizeEmail,
+  normalizeNigerianPhoneToE164,
+  normalizePasswordEnds,
+  normalizeSpaces,
+  signUpInputSchema,
+  type AuthFieldName,
+  type SignUpInput,
+};
 
 export type AuthView = "sign-in" | "sign-up" | "verify-email" | "reset-password";
 
 export function viewFromHash(hash: string): AuthView | undefined {
   const value = hash.slice(1);
-  return value === "sign-in" || value === "sign-up" || value === "verify-email" || value === "reset-password"
+  return value === "sign-in" ||
+    value === "sign-up" ||
+    value === "verify-email" ||
+    value === "reset-password"
     ? value
     : undefined;
 }
-
-export type AuthFieldName =
-  | "fullName"
-  | "email"
-  | "phone"
-  | "memberNumber"
-  | "password"
-  | "verificationCode";
 
 export function sanitizeDigits(value: string, maximum: number): string {
   return value.replace(/\D/g, "").slice(0, maximum);
 }
 
 export function emailError(value: string): string | undefined {
-  if (!value) return authCopy.errors.emailRequired;
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
-    ? undefined
-    : authCopy.errors.emailInvalid;
+  return validateFieldWithSchema(emailSchema, value);
 }
 
 export function fieldError(
   field: AuthFieldName,
   value: string,
-  required = true
+  required = true,
+  options: { signUpPassword?: boolean } = {},
 ): string | undefined {
-  if (!value && required) {
-    if (field === "email") return authCopy.errors.emailRequired;
-    if (field === "phone") return authCopy.errors.phoneRequired;
-    if (field === "memberNumber") return authCopy.errors.memberNumber;
-    if (field === "password") return authCopy.errors.passwordRequired;
-    if (field === "verificationCode") return authCopy.errors.verificationCode;
-    if (field === "fullName") return authCopy.errors.fullName;
+  if (!value && !required) {
+    return undefined;
   }
 
   switch (field) {
     case "fullName":
-      return value.trim().length >= 2 && value.trim().split(/\s+/).length >= 2
-        ? undefined
-        : authCopy.errors.fullName;
+      return validateFieldWithSchema(fullNameSchema, value);
     case "email":
-      return emailError(value);
-    case "phone": {
-      const digits = value.startsWith("+") ? value.slice(1) : value;
-      return /^\d{10,15}$/.test(digits)
-        ? undefined
-        : authCopy.errors.phoneInvalid;
-    }
+      return validateFieldWithSchema(emailSchema, value);
+    case "phone":
+      return validateFieldWithSchema(nigerianPhoneSchema, value);
     case "memberNumber":
-      return /^\d{6}$/.test(value) ? undefined : authCopy.errors.memberNumber;
+      return validateFieldWithSchema(memberNumberSchema, value);
     case "password":
-      return value.length >= 8 && /[A-Za-z]/.test(value) && /\d/.test(value)
-        ? undefined
-        : authCopy.errors.passwordRequired;
+      // Default to sign-up password rules when called without signIn mode, preserving existing caller expectations.
+      return validateFieldWithSchema(
+        options.signUpPassword === false
+          ? signInPasswordSchema
+          : signUpPasswordSchema,
+        value,
+      );
     case "verificationCode":
-      return /^\d{6}$/.test(value)
-        ? undefined
-        : authCopy.errors.verificationCode;
+      return validateFieldWithSchema(verificationCodeSchema, value);
   }
 }
 
 export function isValidPhoneInput(value: string): boolean {
-  return /^\+?\d*$/.test(value);
+  return /^\+?[\d\s-]*$/.test(value);
 }
+
+export { authCopy };

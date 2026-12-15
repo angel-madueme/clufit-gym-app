@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { EnvConfigError, getServerEnv, parseServerEnv } from "@/server/env";
 
 const VALID_TEST_ENV = {
+  APP_URL: "http://localhost:3000",
   SMTP_HOST: "smtp.example.test",
   SMTP_PORT: "587",
   SMTP_SECURE: "false",
@@ -19,12 +20,15 @@ describe("Server environment config validation", () => {
     for (const key of Object.keys(VALID_TEST_ENV)) {
       delete process.env[key];
     }
+    delete process.env.TRUSTED_IP_HEADER;
   });
 
-  it("Parses valid SMTP, auth secret, and grace-day values with exact types", () => {
+  it("Parses valid SMTP, auth secret, app URL, optional IP header, and grace-day values with exact types", () => {
     const parsed = parseServerEnv({ ...VALID_TEST_ENV });
 
     expect(parsed).toEqual({
+      APP_URL: "http://localhost:3000",
+      TRUSTED_IP_HEADER: undefined,
       SMTP_HOST: "smtp.example.test",
       SMTP_PORT: 587,
       SMTP_SECURE: false,
@@ -36,13 +40,37 @@ describe("Server environment config validation", () => {
       ACCOUNT_DELETION_GRACE_DAYS: 30,
     });
 
-    const secureTrue = parseServerEnv({
+    const withHeader = parseServerEnv({
       ...VALID_TEST_ENV,
+      APP_URL: "https://clufit.example.test/",
+      TRUSTED_IP_HEADER: "X-Forwarded-For",
       SMTP_PORT: "465",
       SMTP_SECURE: "true",
     });
-    expect(secureTrue.SMTP_SECURE).toBe(true);
-    expect(secureTrue.SMTP_PORT).toBe(465);
+    expect(withHeader.APP_URL).toBe("https://clufit.example.test");
+    expect(withHeader.TRUSTED_IP_HEADER).toBe("x-forwarded-for");
+    expect(withHeader.SMTP_SECURE).toBe(true);
+    expect(withHeader.SMTP_PORT).toBe(465);
+  });
+
+  it("Rejects invalid APP_URL and TRUSTED_IP_HEADER without printing values", () => {
+    let badUrlMessage = "";
+    try {
+      parseServerEnv({ ...VALID_TEST_ENV, APP_URL: "ftp://secret-host.test" });
+    } catch (error: unknown) {
+      badUrlMessage = (error as Error).message;
+    }
+    expect(badUrlMessage).toContain("APP_URL");
+    expect(badUrlMessage).not.toContain("secret-host.test");
+
+    let badHeaderMessage = "";
+    try {
+      parseServerEnv({ ...VALID_TEST_ENV, TRUSTED_IP_HEADER: "bad header!" });
+    } catch (error: unknown) {
+      badHeaderMessage = (error as Error).message;
+    }
+    expect(badHeaderMessage).toContain("TRUSTED_IP_HEADER");
+    expect(badHeaderMessage).not.toContain("bad header!");
   });
 
   it.each(Object.keys(VALID_TEST_ENV))(

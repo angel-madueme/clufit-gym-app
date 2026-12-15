@@ -1,5 +1,6 @@
 import "server-only";
 import argon2 from "argon2";
+import { normalizePasswordEnds } from "@/validation/auth";
 
 // OWASP Password Storage Cheat Sheet minimum configuration for Argon2id (m=19 MiB, t=2, p=1).
 export const ARGON2ID_MEMORY_COST_KIB = 19_456;
@@ -13,13 +14,7 @@ export const ARGON2ID_HASH_OPTIONS = {
   parallelism: ARGON2ID_PARALLELISM,
 } as const;
 
-/**
- * Trims only leading and trailing spaces per FR-8a while leaving all
- * internal characters, spacing, and case untouched.
- */
-export function normalizePasswordInput(password: string): string {
-  return password.trim();
-}
+export const normalizePasswordInput = normalizePasswordEnds;
 
 /** Hashes a password with Argon2id using OWASP recommended parameters. */
 export async function hashPassword(password: string): Promise<string> {

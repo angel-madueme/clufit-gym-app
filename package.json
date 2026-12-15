@@ -16,6 +16,7 @@
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@tanstack/react-query": "^5.108.7",
     "argon2": "^0.45.3",
     "lucide-react": "^1.87.0",
     "next": "latest",
@@ -23,7 +24,8 @@
     "pg": "^8.23.1",
     "react": "latest",
     "react-dom": "latest",
-    "server-only": "^0.0.1"
+    "server-only": "^0.0.1",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@fontsource-variable/dm-sans": "^5.3.1",

@@ -1,6 +1,8 @@
 import "server-only";
 
 export interface ServerEnv {
+  APP_URL: string;
+  TRUSTED_IP_HEADER: string | undefined;
   SMTP_HOST: string;
   SMTP_PORT: number;
   SMTP_SECURE: boolean;
@@ -31,6 +33,39 @@ function readRequiredString(
   return options.trim ? raw.trim() : raw;
 }
 
+function readOptionalHeaderName(
+  source: Record<string, string | undefined>,
+  name: keyof ServerEnv,
+): string | undefined {
+  const raw = source[name];
+  if (raw === undefined || raw.trim().length === 0) {
+    return undefined;
+  }
+  const normalized = raw.trim().toLowerCase();
+  if (!/^[a-z0-9-]+$/.test(normalized)) {
+    throw new EnvConfigError(`Invalid header name environment variable: ${name}`);
+  }
+  return normalized;
+}
+
+function readRequiredHttpUrl(
+  source: Record<string, string | undefined>,
+  name: keyof ServerEnv,
+): string {
+  const raw = readRequiredString(source, name);
+  let parsed: URL;
+  try {
+    parsed = new URL(raw);
+  } catch (error: unknown) {
+    void error;
+    throw new EnvConfigError(`Invalid URL environment variable: ${name}`);
+  }
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+    throw new EnvConfigError(`Invalid URL protocol environment variable: ${name}`);
+  }
+  return raw.replace(/\/+$/, "");
+}
+
 function readStrictBoolean(
   source: Record<string, string | undefined>,
   name: keyof ServerEnv,
@@ -58,20 +93,26 @@ function readPositiveInteger(
     throw new EnvConfigError(`Invalid numeric environment variable: ${name}`);
   }
   const parsed = Number.parseInt(raw, 10);
-  if (!Number.isSafeInteger(parsed) || parsed <= 0 || (max !== undefined && parsed > max)) {
+  if (
+    !Number.isSafeInteger(parsed) ||
+    parsed <= 0 ||
+    (max !== undefined && parsed > max)
+  ) {
     throw new EnvConfigError(`Out-of-range numeric environment variable: ${name}`);
   }
   return parsed;
 }
 
 /**
- * Validates and parses all server-only secrets and SMTP/lifecycle settings.
+ * Validates and parses all server-only secrets, app URL, proxy header, and SMTP/lifecycle settings.
  * Error messages intentionally omit environment values to prevent secret leakage.
  */
 export function parseServerEnv(
   source: Record<string, string | undefined>,
 ): ServerEnv {
   return {
+    APP_URL: readRequiredHttpUrl(source, "APP_URL"),
+    TRUSTED_IP_HEADER: readOptionalHeaderName(source, "TRUSTED_IP_HEADER"),
     SMTP_HOST: readRequiredString(source, "SMTP_HOST"),
     SMTP_PORT: readPositiveInteger(source, "SMTP_PORT", 65_535),
     SMTP_SECURE: readStrictBoolean(source, "SMTP_SECURE"),
