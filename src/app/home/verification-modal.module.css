@@ -1,0 +1,254 @@
+.overlay {
+  position: fixed;
+  inset: var(--space-00);
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--layout-page-inline-padding-compact);
+  overflow-y: auto;
+  background-color: var(--shadow-modal-scrim);
+  opacity: var(--opacity-legal-view-hidden);
+  transition: opacity var(--motion-duration-base) var(--motion-ease-out);
+}
+
+.overlayOpen {
+  opacity: var(--opacity-legal-view-visible);
+}
+
+.overlayClosing {
+  opacity: var(--opacity-legal-view-hidden);
+}
+
+.dialog {
+  width: 100%;
+  max-width: var(--layout-headline-max-width);
+  margin: auto;
+  transform: translateY(var(--motion-distance-sm));
+  opacity: var(--opacity-legal-view-hidden);
+  transition:
+    transform var(--motion-duration-base) var(--motion-ease-out),
+    opacity var(--motion-duration-base) var(--motion-ease-out);
+}
+
+.dialogOpen {
+  transform: translateY(var(--space-00));
+  opacity: var(--opacity-legal-view-visible);
+}
+
+.dialogClosing {
+  transform: translateY(var(--motion-distance-sm));
+  opacity: var(--opacity-legal-view-hidden);
+}
+
+.modalCard {
+  position: relative;
+  text-align: left;
+}
+
+.closeButton {
+  position: absolute;
+  top: var(--space-08);
+  right: var(--space-08);
+  min-width: var(--sizing-icon-button-target);
+  min-height: var(--sizing-icon-button-target);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--color-on-surface-variant);
+  cursor: pointer;
+}
+
+.closeButton:hover {
+  color: var(--color-on-surface);
+}
+
+.closeButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.closeIcon {
+  width: var(--sizing-icon-small);
+  height: var(--sizing-icon-small);
+  stroke-width: var(--sizing-icon-stroke);
+}
+
+.modalTitle {
+  text-align: left;
+  padding-inline-end: var(--sizing-icon-button-target);
+}
+
+.modalSupporting {
+  text-align: left;
+}
+
+.modalForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-20);
+}
+
+.otpRow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-08);
+}
+
+.otpRowShake {
+  animation: otpShake var(--motion-duration-base) var(--motion-ease-standard);
+}
+
+.otpBox {
+  flex: var(--layout-flex-equal);
+  min-width: var(--space-00);
+  height: var(--sizing-target-minimum-preferred);
+  border: var(--border-width-thin) solid transparent;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-background);
+  color: var(--color-on-surface);
+  text-align: center;
+  font-family: var(--type-title-large-emphasized-font-family);
+  font-size: var(--type-title-large-emphasized-font-size);
+  font-weight: var(--type-title-large-emphasized-font-weight);
+  line-height: var(--type-title-large-emphasized-line-height);
+  letter-spacing: var(--type-title-large-emphasized-letter-spacing);
+  font-variant-numeric: tabular-nums;
+}
+
+.otpBox:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.otpBoxInvalid {
+  outline: var(--border-width-thin) solid var(--color-error);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.otpBoxInvalid:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+}
+
+.resendBar {
+  display: grid;
+  align-items: center;
+  justify-items: center;
+}
+
+.resendState {
+  grid-area: 1 / 1;
+  transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.resendHidden {
+  opacity: var(--opacity-legal-view-hidden);
+  pointer-events: none;
+}
+
+.resendVisible {
+  opacity: var(--opacity-legal-view-visible);
+}
+
+.countdownTime {
+  color: var(--color-brand-auth-link);
+  font-weight: var(--type-weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
+.resendButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--sizing-target-minimum-preferred);
+  padding-inline: var(--space-08);
+  border-radius: var(--radius-xs);
+  color: var(--color-brand-auth-link);
+  font-family: inherit;
+  font-size: inherit;
+  font-weight: var(--type-weight-semibold);
+  line-height: inherit;
+  letter-spacing: inherit;
+  cursor: pointer;
+}
+
+.resendButton:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+.resendButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-brand-button-hover-label);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@keyframes otpShake {
+  0%,
+  100% {
+    transform: translateX(var(--space-00));
+  }
+  20%,
+  60% {
+    transform: translateX(calc(var(--motion-distance-sm) * -1));
+  }
+  40%,
+  80% {
+    transform: translateX(var(--motion-distance-sm));
+  }
+}
+
+@media (min-width: 768px) {
+  .overlay {
+    padding: var(--layout-page-inline-padding-standard);
+  }
+
+  .otpRow {
+    gap: var(--space-12);
+  }
+
+  .otpBox {
+    height: var(--sizing-input-default-height);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .dialog,
+  .resendState {
+    transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
+  }
+
+  .dialog,
+  .dialogOpen,
+  .dialogClosing {
+    transform: none;
+  }
+
+  .otpRowShake {
+    animation: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .otpBox {
+    border-color: CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+  }
+
+  .otpBox:focus-visible,
+  .closeButton:focus-visible,
+  .resendButton:focus-visible {
+    outline-color: Highlight;
+  }
+
+  .countdownTime,
+  .resendButton {
+    color: LinkText;
+  }
+
+  .resendButton:disabled {
+    color: GrayText;
+  }
+}
