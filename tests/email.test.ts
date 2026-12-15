@@ -7,6 +7,7 @@ import { renderEmailLayout } from "@/server/email/layout";
 import { buildTestEmail } from "@/server/email/templates/test-email";
 import { buildVerificationEmail } from "@/server/email/templates/verification-email";
 import { buildWelcomeEmail } from "@/server/email/templates/welcome-email";
+import { buildAccountLockEmail } from "@/server/email/templates/account-lock-email";
 import {
   EMAIL_THEME_COLORS,
   EMAIL_THEME_FONTS,
@@ -332,6 +333,27 @@ describe("Nodemailer transport, background sender, layout, and email theme", () 
     expect(buttonLink).not.toBeNull();
     expect(buttonLink?.getAttribute("href")).toBe(TEST_ENV.APP_URL);
     expect(buttonLink?.textContent).toBe(authCopy.welcomeEmail.button);
+    expect(buttonLink?.style.backgroundColor).toBe("rgb(49, 91, 234)");
+    expect(buttonLink?.style.color).toBe("rgb(255, 255, 255)");
+    expect(buttonLink?.querySelector("span")?.style.color).toBe("rgb(255, 255, 255)");
+  });
+
+  it("Builds the account lock email linking to APP_URL/auth#reset-password with exact copy", () => {
+    Object.assign(process.env, TEST_ENV);
+    const email = buildAccountLockEmail();
+    const expectedHref = `${TEST_ENV.APP_URL}/auth#reset-password`;
+
+    expect(email.subject).toBe(authCopy.lockEmail.subject);
+    expect(email.text).toContain(authCopy.lockEmail.heading);
+    expect(email.text).toContain(authCopy.lockEmail.text);
+    expect(email.text).toContain(`${authCopy.lockEmail.button}: ${expectedHref}`);
+    expect(email.text).toContain(authCopy.lockEmail.footer);
+
+    const parsed = new DOMParser().parseFromString(email.html, "text/html");
+    const buttonLink = parsed.querySelector("a");
+    expect(buttonLink).not.toBeNull();
+    expect(buttonLink?.getAttribute("href")).toBe(expectedHref);
+    expect(buttonLink?.textContent).toBe(authCopy.lockEmail.button);
     expect(buttonLink?.style.backgroundColor).toBe("rgb(49, 91, 234)");
     expect(buttonLink?.style.color).toBe("rgb(255, 255, 255)");
     expect(buttonLink?.querySelector("span")?.style.color).toBe("rgb(255, 255, 255)");
