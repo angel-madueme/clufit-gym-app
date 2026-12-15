@@ -8,6 +8,8 @@ import { buildTestEmail } from "@/server/email/templates/test-email";
 import { buildVerificationEmail } from "@/server/email/templates/verification-email";
 import { buildWelcomeEmail } from "@/server/email/templates/welcome-email";
 import { buildAccountLockEmail } from "@/server/email/templates/account-lock-email";
+import { buildResetEmail } from "@/server/email/templates/reset-email";
+import { buildPasswordChangedEmail } from "@/server/email/templates/password-changed-email";
 import {
   EMAIL_THEME_COLORS,
   EMAIL_THEME_FONTS,
@@ -357,5 +359,47 @@ describe("Nodemailer transport, background sender, layout, and email theme", () 
     expect(buttonLink?.style.backgroundColor).toBe("rgb(49, 91, 234)");
     expect(buttonLink?.style.color).toBe("rgb(255, 255, 255)");
     expect(buttonLink?.querySelector("span")?.style.color).toBe("rgb(255, 255, 255)");
+  });
+
+  it("Builds the password reset email linking to APP_URL/auth?token=...#set-password with exact copy", () => {
+    Object.assign(process.env, TEST_ENV);
+    const email = buildResetEmail("reset-tok-123");
+    const expectedHref = `${TEST_ENV.APP_URL}/auth?token=reset-tok-123#set-password`;
+
+    expect(email.subject).toBe(authCopy.resetEmail.subject);
+    expect(email.text).toContain(authCopy.resetEmail.heading);
+    expect(email.text).toContain(authCopy.resetEmail.text);
+    expect(email.text).toContain(`${authCopy.resetEmail.button}: ${expectedHref}`);
+    expect(email.text).toContain(authCopy.resetEmail.footer);
+
+    const parsed = new DOMParser().parseFromString(email.html, "text/html");
+    const buttonLink = parsed.querySelector("a");
+    expect(buttonLink).not.toBeNull();
+    expect(buttonLink?.getAttribute("href")).toBe(expectedHref);
+    expect(buttonLink?.textContent).toBe(authCopy.resetEmail.button);
+    expect(buttonLink?.style.backgroundColor).toBe("rgb(49, 91, 234)");
+    expect(buttonLink?.style.color).toBe("rgb(255, 255, 255)");
+  });
+
+  it("Builds the password changed email linking to APP_URL/auth#reset-password with exact copy", () => {
+    Object.assign(process.env, TEST_ENV);
+    const email = buildPasswordChangedEmail();
+    const expectedHref = `${TEST_ENV.APP_URL}/auth#reset-password`;
+
+    expect(email.subject).toBe(authCopy.passwordChangedEmail.subject);
+    expect(email.text).toContain(authCopy.passwordChangedEmail.heading);
+    expect(email.text).toContain(authCopy.passwordChangedEmail.text);
+    expect(email.text).toContain(
+      `${authCopy.passwordChangedEmail.button}: ${expectedHref}`,
+    );
+    expect(email.text).toContain(authCopy.passwordChangedEmail.footer);
+
+    const parsed = new DOMParser().parseFromString(email.html, "text/html");
+    const buttonLink = parsed.querySelector("a");
+    expect(buttonLink).not.toBeNull();
+    expect(buttonLink?.getAttribute("href")).toBe(expectedHref);
+    expect(buttonLink?.textContent).toBe(authCopy.passwordChangedEmail.button);
+    expect(buttonLink?.style.backgroundColor).toBe("rgb(49, 91, 234)");
+    expect(buttonLink?.style.color).toBe("rgb(255, 255, 255)");
   });
 });

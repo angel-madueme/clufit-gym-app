@@ -60,6 +60,7 @@ export const authCopy = {
   snackbar: {
     resendSuccess: "New code sent.",
     verifySuccess: "Your email has been verified.",
+    passwordResetSuccess: "Your password has been updated. Sign in to continue.",
     closeLabel: "Close",
   },
   resetPassword: {
@@ -68,8 +69,16 @@ export const authCopy = {
     emailLabel: "Email",
     emailPlaceholder: "Enter your email address",
     submit: "Send reset link",
-    confirmation: "Check your email",
+    confirmation: "Check your inbox. If an account exists for that email, we sent a reset link.",
     back: "Back to sign in",
+  },
+  setPassword: {
+    title: "Set a new password",
+    supporting: "You will be signed out on every device, so you can sign in fresh.",
+    passwordLabel: "New password",
+    passwordPlaceholder: "Create a password",
+    submit: "Save password",
+    requestNewLink: "Request a new link",
   },
   passwordChecklist: {
     heading: "Your password must contain:",
@@ -106,7 +115,8 @@ export const authCopy = {
     invalidCode: "That code is not right. Check it and try again.",
     expiredCode: "That code has expired. Request a new one.",
     tooManyWrongCodes: "Too many wrong codes. Request a new one.",
-    invalidCredentials: "That email or password is not right. Check them and try again.",
+    invalidCredentials: "Incorrect email or password. Check them and try again.",
+    invalidResetToken: "This reset link has expired or was already used. Request a new one.",
   },
   verificationEmail: {
     subject: "Your Clufit verification code",
@@ -126,6 +136,20 @@ export const authCopy = {
     subject: "Someone tried to sign in to your Clufit account",
     heading: "Your Clufit sign-in is paused",
     text: "Too many wrong passwords were entered on your account, so Clufit paused sign-in to keep it safe. If it was you, try again later. If not, reset your password now.",
+    button: "Reset password",
+    footer: "Need help? Ask at the front desk.",
+  },
+  resetEmail: {
+    subject: "Reset your Clufit password",
+    heading: "Reset your password",
+    text: "Choose a new password using the button below. This link works once and expires in 1 hour.",
+    button: "Reset password",
+    footer: "Did not ask for this? Ignore this email and your password stays the same.",
+  },
+  passwordChangedEmail: {
+    subject: "Your Clufit password was changed",
+    heading: "Password changed",
+    text: "Your Clufit password was just changed, and you were signed out on every device. If it was not you, reset it again now.",
     button: "Reset password",
     footer: "Need help? Ask at the front desk.",
   },
