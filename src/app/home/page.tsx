@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/auth/get-current-user";
-import { getVerificationResendAfter } from "@/server/auth/verify-email";
 import { HomeShell } from "./home-shell";
 import { HomeProviders } from "./providers";
 
@@ -21,17 +20,9 @@ export default async function HomePage() {
     redirect("/auth#sign-in");
   }
 
-  const initialResendAfterIso = user.emailVerified
-    ? null
-    : await getVerificationResendAfter(user.userId);
-
   return (
     <HomeProviders>
-      <HomeShell
-        email={user.email}
-        emailVerified={user.emailVerified}
-        initialResendAfterIso={initialResendAfterIso}
-      />
+      <HomeShell email={user.email} emailVerified={user.emailVerified} />
     </HomeProviders>
   );
 }

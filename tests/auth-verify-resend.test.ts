@@ -198,6 +198,7 @@ vi.mock("next/server", async (importOriginal) => {
 
 import { POST as verifyPost } from "@/app/api/auth/verify-email/route";
 import { POST as resendPost } from "@/app/api/auth/resend-code/route";
+import { POST as requestCodePost } from "@/app/api/auth/request-code/route";
 
 const TEST_ENV = {
   APP_URL: "http://localhost:3000",
@@ -255,6 +256,88 @@ describe("POST /api/auth/verify-email and POST /api/auth/resend-code", () => {
 
     const resendRes = await resendPost(makePost("/api/auth/resend-code"));
     expect(resendRes.status).toBe(401);
+
+    const requestRes = await requestCodePost(makePost("/api/auth/request-code"));
+    expect(requestRes.status).toBe(401);
+  });
+
+  it("Returns EXPIRED_CODE when verifying with no active code row on the account", async () => {
+    const res = await verifyPost(
+      makePost("/api/auth/verify-email", { code: "123456" }),
+    );
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({
+      code: "EXPIRED_CODE",
+      error: authCopy.errors.expiredCode,
+    });
+  });
+
+  it("Idempotently requests verification codes: sends once when missing/expired/used and reuses active challenge without emailing", async () => {
+    const start = new Date("2026-12-15T12:00:00.000Z");
+
+    // 1. No code row yet -> creates row, emails code, returns 60s resendAfter.
+    const first = await requestCodePost(makePost("/api/auth/request-code"));
+    expect(first.status).toBe(200);
+    const firstJson = (await first.json()) as {
+      ok: boolean;
+      resendAfter: string;
+    };
+    expect(firstJson.ok).toBe(true);
+    expect(firstJson.resendAfter).toBe(
+      new Date(start.getTime() + 60 * 1000).toISOString(),
+    );
+    expect(state.challenges).toHaveLength(1);
+    expect(state.afterCallbacks).toHaveLength(1);
+    const initialHash = state.challenges[0]!.codeHash;
+
+    // 2. Reopening pop-up 5 minutes later (< 10 min) sends nothing and returns stored resendAfter.
+    vi.setSystemTime(new Date(start.getTime() + 5 * 60 * 1000));
+    const reopen = await requestCodePost(makePost("/api/auth/request-code"));
+    expect(reopen.status).toBe(200);
+    expect(await reopen.json()).toEqual({
+      ok: true,
+      resendAfter: firstJson.resendAfter,
+    });
+    expect(state.challenges[0]!.codeHash).toBe(initialHash);
+    expect(state.afterCallbacks).toHaveLength(1);
+
+    // 3. After 10-minute expiry -> replaces single row with new hash and sends email.
+    const afterExpiry = new Date(start.getTime() + 11 * 60 * 1000);
+    vi.setSystemTime(afterExpiry);
+    const expiredReopen = await requestCodePost(
+      makePost("/api/auth/request-code"),
+    );
+    expect(expiredReopen.status).toBe(200);
+    expect(state.challenges).toHaveLength(1);
+    expect(state.challenges[0]!.codeHash).not.toBe(initialHash);
+    expect(state.challenges[0]!.wrongAttempts).toBe(0);
+    expect(state.challenges[0]!.resendAfter).toEqual(
+      new Date(afterExpiry.getTime() + 60 * 1000),
+    );
+    expect(state.afterCallbacks).toHaveLength(2);
+
+    // 4. Rejects bad Origin with 403 and verified user returns alreadyVerified.
+    const badOrigin = await requestCodePost(
+      new Request("http://localhost:3000/api/auth/request-code", {
+        method: "POST",
+        headers: {
+          Origin: "https://evil.example",
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
+      }),
+    );
+    expect(badOrigin.status).toBe(403);
+
+    state.currentUser = { ...state.currentUser!, emailVerified: true };
+    const verifiedRes = await requestCodePost(
+      makePost("/api/auth/request-code"),
+    );
+    expect(verifiedRes.status).toBe(200);
+    expect(await verifiedRes.json()).toEqual({
+      ok: true,
+      alreadyVerified: true,
+    });
   });
 
   it("Verifies a matching 6-digit code in one transaction and returns success when already verified", async () => {

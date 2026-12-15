@@ -18,18 +18,13 @@ const VerificationModal = dynamic(
 interface HomeShellProps {
   email: string;
   emailVerified: boolean;
-  initialResendAfterIso: string | null;
 }
 
 /**
  * Minimal /home placeholder shell for signed-in members.
  * Shows no member data; surfaces an unverified banner and dynamically loads the verification dialog on tap.
  */
-export function HomeShell({
-  email,
-  emailVerified,
-  initialResendAfterIso,
-}: HomeShellProps) {
+export function HomeShell({ email, emailVerified }: HomeShellProps) {
   const router = useRouter();
   const { showSnackbar } = useSnackbar();
   const bannerButtonRef = useRef<HTMLButtonElement>(null);
@@ -95,7 +90,6 @@ export function HomeShell({
         <VerificationModal
           isOpen={modalOpen}
           email={email}
-          initialResendAfterIso={initialResendAfterIso}
           onClose={handleCloseModal}
           onClosed={handleModalClosed}
           onVerified={handleVerified}

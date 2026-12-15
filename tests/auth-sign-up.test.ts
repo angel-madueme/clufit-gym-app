@@ -2,7 +2,6 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { authCopy } from "@/content/auth-copy";
-import { hashVerificationCode } from "@/server/auth/codes";
 import {
   MEMBER_SESSION_COOKIE_NAME,
   MEMBER_SESSION_MAX_AGE_SECONDS,
@@ -10,8 +9,6 @@ import {
 import {
   MEMBER_SIGNUP_LOCK_MS,
   MEMBER_SIGNUP_MAX_ATTEMPTS,
-  VERIFICATION_CODE_TTL_MS,
-  VERIFICATION_RESEND_COOLDOWN_MS,
 } from "@/server/auth/sign-up";
 import { hashSessionToken } from "@/server/auth/tokens";
 import {
@@ -37,14 +34,6 @@ interface FakeUserRecord {
   emailVerifiedAt: Date | null;
 }
 
-interface FakeCodeRecord {
-  userId: string;
-  codeHash: string;
-  wrongAttempts: number;
-  expiresAt: Date;
-  resendAfter: Date;
-}
-
 interface FakeAttemptRecord {
   gymId: string;
   memberNumber: string;
@@ -64,7 +53,6 @@ const state = vi.hoisted(() => ({
   gyms: [{ id: "seed-gym-clufit", createdAt: new Date("2026-01-01T00:00:00.000Z") }],
   members: [] as FakeMemberRecord[],
   users: [] as FakeUserRecord[],
-  codes: [] as FakeCodeRecord[],
   attempts: [] as FakeAttemptRecord[],
   sessions: [] as FakeSessionRecord[],
   simulateUniqueViolation: false,
@@ -89,7 +77,6 @@ function resetFakeDatabase() {
     },
   ];
   state.users = [];
-  state.codes = [];
   state.attempts = [];
   state.sessions = [];
   state.simulateUniqueViolation = false;
@@ -114,12 +101,6 @@ vi.mock("@/server/db/client", () => {
         };
         state.users.push(record);
         return { id: record.id };
-      }),
-    },
-    emailVerificationCode: {
-      create: vi.fn(async ({ data }: { data: FakeCodeRecord }) => {
-        state.codes.push(data);
-        return data;
       }),
     },
     memberSignupAttempt: {
@@ -233,13 +214,11 @@ vi.mock("@/server/db/client", () => {
       $transaction: vi.fn(
         async (callback: (client: typeof tx) => Promise<{ id: string }>) => {
           const usersSnapshot = [...state.users];
-          const codesSnapshot = [...state.codes];
           const attemptsSnapshot = [...state.attempts];
           try {
             return await callback(tx);
           } catch (error) {
             state.users = usersSnapshot;
-            state.codes = codesSnapshot;
             state.attempts = attemptsSnapshot;
             throw error;
           }
@@ -325,7 +304,7 @@ describe("POST /api/auth/sign-up", () => {
     delete process.env.TRUSTED_IP_HEADER;
   });
 
-  it("Matches Nigerian phone formats, stores hashed secrets/code/session, and sends verification then welcome email in after()", async () => {
+  it("Matches Nigerian phone formats, stores hashed password/session, creates no code, and sends only welcome email in after()", async () => {
     const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
     const plainPassword = "  Strong  Pass1!  ";
 
@@ -351,13 +330,7 @@ describe("POST /api/auth/sign-up", () => {
     expect(createdUser.passwordHash).toContain("$argon2id$");
     expect(createdUser.passwordHash).not.toContain("Strong");
 
-    // Verification code is stored only as HMAC-SHA256 hash.
-    expect(state.codes).toHaveLength(1);
-    const storedCode = state.codes[0];
-    expect(storedCode.wrongAttempts).toBe(0);
-    expect(storedCode.expiresAt.getTime() - storedCode.resendAfter.getTime()).toBe(
-      VERIFICATION_CODE_TTL_MS - VERIFICATION_RESEND_COOLDOWN_MS,
-    );
+    // Verification code is NOT created during sign-up (sent on verification pop-up open instead).
 
     // Session cookie is HttpOnly, Secure, SameSite=Lax, and DB stores only the hash.
     const setCookieHeader = response.headers.get("set-cookie") ?? "";
@@ -376,42 +349,28 @@ describe("POST /api/auth/sign-up", () => {
     expect(state.sessions[0].tokenHash).toBe(hashSessionToken(rawCookieToken));
     expect(state.sessions[0].tokenHash).not.toBe(rawCookieToken);
 
-    // Background emails queued via after(), not run synchronously.
-    expect(state.afterCallbacks).toHaveLength(2);
+    // Only welcome email is queued via after(), not run synchronously.
+    expect(state.afterCallbacks).toHaveLength(1);
     expect(state.sendMailMock).not.toHaveBeenCalled();
 
     for (const cb of state.afterCallbacks) {
       await cb();
     }
 
-    expect(state.sendMailMock).toHaveBeenCalledTimes(2);
-    const firstMail = state.sendMailMock.mock.calls[0]?.[0] as {
-      to: string;
-      subject: string;
-      text: string;
-      html: string;
-    };
-    const secondMail = state.sendMailMock.mock.calls[1]?.[0] as {
+    expect(state.sendMailMock).toHaveBeenCalledTimes(1);
+    const welcomeMail = state.sendMailMock.mock.calls[0]?.[0] as {
       to: string;
       subject: string;
       text: string;
       html: string;
     };
 
-    expect(firstMail.to).toBe("ada.mcdonald@example.com");
-    expect(firstMail.subject).toBe(authCopy.verificationEmail.subject);
-    const codeMatch = firstMail.text.match(/\b(\d{6})\b/);
-    expect(codeMatch?.[1]).toBeDefined();
-    expect(hashVerificationCode(codeMatch![1])).toBe(storedCode.codeHash);
-    expect(storedCode.codeHash).not.toBe(codeMatch![1]);
+    expect(welcomeMail.to).toBe("ada.mcdonald@example.com");
+    expect(welcomeMail.subject).toBe(authCopy.welcomeEmail.subject);
+    expect(welcomeMail.html).toContain(TEST_ENV.APP_URL);
 
-    expect(secondMail.to).toBe("ada.mcdonald@example.com");
-    expect(secondMail.subject).toBe(authCopy.welcomeEmail.subject);
-    expect(secondMail.html).toContain(TEST_ENV.APP_URL);
-
-    // Logs must never reveal code, password, raw token, pepper, or email address/body.
+    // Logs must never reveal password, raw token, pepper, or email address/body.
     const logs = infoSpy.mock.calls.flat().join(" ");
-    expect(logs).not.toContain(codeMatch![1]);
     expect(logs).not.toContain("ada.mcdonald@example.com");
     expect(logs).not.toContain(rawCookieToken);
     expect(logs).not.toContain("Strong");

@@ -1,10 +1,6 @@
 import "server-only";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { isPasswordBreached } from "@/server/auth/breached-passwords";
-import {
-  generateVerificationCode,
-  hashVerificationCode,
-} from "@/server/auth/codes";
 import { hashPassword } from "@/server/auth/passwords";
 import {
   createMemberSession,
@@ -12,11 +8,9 @@ import {
 } from "@/server/auth/session";
 import { prisma } from "@/server/db/client";
 import { sendEmailInBackground } from "@/server/email/mailer";
-import { buildVerificationEmail } from "@/server/email/templates/verification-email";
 import { buildWelcomeEmail } from "@/server/email/templates/welcome-email";
 import {
   checkIpRateLimit,
-  recordAccountCodeIssued,
   recordIpFailedAttempt,
 } from "@/server/security/rate-limit";
 import { signUpInputSchema, type SignUpInput } from "@/validation/auth";
@@ -271,14 +265,8 @@ export async function executeMemberSignUp(
     return runRefusalPath(db, clientIp, gym.id, input.memberNumber, now);
   }
 
-  // Hash password and generate verification secrets before opening the transaction.
+  // Hash password before opening the transaction. Verification code is requested when opening /home pop-up.
   const passwordHash = await hashPassword(input.password);
-  const plainVerificationCode = generateVerificationCode();
-  const codeHash = hashVerificationCode(plainVerificationCode);
-  const codeExpiresAt = new Date(now.getTime() + VERIFICATION_CODE_TTL_MS);
-  const codeResendAfter = new Date(
-    now.getTime() + VERIFICATION_RESEND_COOLDOWN_MS,
-  );
 
   let createdUserId: string;
   try {
@@ -294,16 +282,6 @@ export async function executeMemberSignUp(
             emailVerifiedAt: null,
           },
           select: { id: true },
-        });
-
-        await tx.emailVerificationCode.create({
-          data: {
-            userId: user.id,
-            codeHash,
-            wrongAttempts: 0,
-            expiresAt: codeExpiresAt,
-            resendAfter: codeResendAfter,
-          },
         });
 
         await tx.memberSignupAttempt.deleteMany({
@@ -325,17 +303,8 @@ export async function executeMemberSignUp(
   }
 
   const session = await createMemberSession(createdUserId, { db, now });
-  recordAccountCodeIssued(createdUserId, { nowMs: now.getTime() });
 
-  // Schedule verification email first, then welcome email (FR-7) via after().
-  const verificationEmail = buildVerificationEmail(plainVerificationCode);
-  sendBackground({
-    to: input.email,
-    subject: verificationEmail.subject,
-    text: verificationEmail.text,
-    html: verificationEmail.html,
-  });
-
+  // Send only the welcome email on account creation (FR-7); verification code sends on pop-up request.
   const welcomeEmail = buildWelcomeEmail();
   sendBackground({
     to: input.email,

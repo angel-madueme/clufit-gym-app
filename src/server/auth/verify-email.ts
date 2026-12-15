@@ -279,6 +279,140 @@ export async function executeVerifyEmail(
   return { kind: "success", status: 200 };
 }
 
+async function issueVerificationCode({
+  db,
+  now,
+  userId,
+  email,
+  sendBackground,
+}: {
+  db: VerifyEmailDbClient;
+  now: Date;
+  userId: string;
+  email: string;
+  sendBackground: typeof sendEmailInBackground;
+}): Promise<ResendCodeOutcome> {
+  const hourlyLimit = checkAccountCodeIssuanceLimit(userId, {
+    nowMs: now.getTime(),
+  });
+  if (!hourlyLimit.allowed) {
+    return {
+      kind: "rate-limited",
+      code: "RATE_LIMITED",
+      status: 429,
+      message: authCopy.errors.rateLimited,
+      retryAfterSeconds: hourlyLimit.retryAfterSeconds,
+    };
+  }
+
+  const plainCode = generateVerificationCode();
+  const codeHash = hashVerificationCode(plainCode);
+  const expiresAt = new Date(now.getTime() + VERIFICATION_CODE_TTL_MS);
+  const resendAfter = new Date(now.getTime() + VERIFICATION_RESEND_COOLDOWN_MS);
+
+  await db.emailVerificationCode.upsert({
+    where: { userId },
+    create: {
+      userId,
+      codeHash,
+      wrongAttempts: 0,
+      expiresAt,
+      resendAfter,
+      usedAt: null,
+      createdAt: now,
+    },
+    update: {
+      codeHash,
+      wrongAttempts: 0,
+      expiresAt,
+      resendAfter,
+      usedAt: null,
+      createdAt: now,
+    },
+  });
+
+  recordAccountCodeIssued(userId, { nowMs: now.getTime() });
+
+  const verificationEmail = buildVerificationEmail(plainCode);
+  sendBackground({
+    to: email,
+    subject: verificationEmail.subject,
+    text: verificationEmail.text,
+    html: verificationEmail.html,
+  });
+
+  return {
+    kind: "success",
+    status: 200,
+    resendAfter: resendAfter.toISOString(),
+  };
+}
+
+/**
+ * Ensures an unverified member has an active code when opening the verification pop-up.
+ * Idempotent: returns the stored resend time without sending mail when an unexpired,
+ * unused code already exists.
+ */
+export async function executeRequestVerificationCode(
+  clientIp: string,
+  deps: VerifyEmailDeps = {},
+): Promise<ResendCodeOutcome> {
+  const db = deps.db ?? prisma;
+  const now = deps.now ?? new Date();
+  const sendBackground = deps.sendBackgroundEmail ?? sendEmailInBackground;
+
+  const ipDecision = checkIpRateLimit(clientIp, { nowMs: now.getTime() });
+  if (!ipDecision.allowed) {
+    return {
+      kind: "rate-limited",
+      code: "RATE_LIMITED",
+      status: 429,
+      message: authCopy.errors.rateLimited,
+      retryAfterSeconds: ipDecision.retryAfterSeconds,
+    };
+  }
+
+  const user =
+    deps.currentUser !== undefined ? deps.currentUser : await getCurrentUser({ now });
+  if (!user) {
+    return {
+      kind: "unauthenticated",
+      code: "UNAUTHENTICATED",
+      status: 401,
+      message: authCopy.errors.generic,
+    };
+  }
+
+  if (user.emailVerified) {
+    return { kind: "already-verified", status: 200 };
+  }
+
+  const existing = await db.emailVerificationCode.findUnique({
+    where: { userId: user.userId },
+    select: {
+      expiresAt: true,
+      usedAt: true,
+      resendAfter: true,
+    },
+  });
+
+  if (existing && existing.usedAt === null && existing.expiresAt > now) {
+    return {
+      kind: "success",
+      status: 200,
+      resendAfter: existing.resendAfter.toISOString(),
+    };
+  }
+
+  return issueVerificationCode({
+    db,
+    now,
+    userId: user.userId,
+    email: user.email,
+    sendBackground,
+  });
+}
+
 /**
  * Replaces the account's active EmailVerificationCode row with a new 6-digit code,
  * respecting the 60s stored resend cooldown and 5-codes-per-hour account cap.
@@ -336,73 +470,11 @@ export async function executeResendVerificationCode(
     };
   }
 
-  const hourlyLimit = checkAccountCodeIssuanceLimit(user.userId, {
-    nowMs: now.getTime(),
+  return issueVerificationCode({
+    db,
+    now,
+    userId: user.userId,
+    email: user.email,
+    sendBackground,
   });
-  if (!hourlyLimit.allowed) {
-    return {
-      kind: "rate-limited",
-      code: "RATE_LIMITED",
-      status: 429,
-      message: authCopy.errors.rateLimited,
-      retryAfterSeconds: hourlyLimit.retryAfterSeconds,
-    };
-  }
-
-  const plainCode = generateVerificationCode();
-  const codeHash = hashVerificationCode(plainCode);
-  const expiresAt = new Date(now.getTime() + VERIFICATION_CODE_TTL_MS);
-  const resendAfter = new Date(now.getTime() + VERIFICATION_RESEND_COOLDOWN_MS);
-
-  await db.emailVerificationCode.upsert({
-    where: { userId: user.userId },
-    create: {
-      userId: user.userId,
-      codeHash,
-      wrongAttempts: 0,
-      expiresAt,
-      resendAfter,
-      usedAt: null,
-      createdAt: now,
-    },
-    update: {
-      codeHash,
-      wrongAttempts: 0,
-      expiresAt,
-      resendAfter,
-      usedAt: null,
-      createdAt: now,
-    },
-  });
-
-  recordAccountCodeIssued(user.userId, { nowMs: now.getTime() });
-
-  const verificationEmail = buildVerificationEmail(plainCode);
-  sendBackground({
-    to: user.email,
-    subject: verificationEmail.subject,
-    text: verificationEmail.text,
-    html: verificationEmail.html,
-  });
-
-  return {
-    kind: "success",
-    status: 200,
-    resendAfter: resendAfter.toISOString(),
-  };
-}
-
-/**
- * Returns the ISO resend-eligibility timestamp for an unverified user, or null.
- * Keeps Prisma access inside src/server/ for Server Components such as /home.
- */
-export async function getVerificationResendAfter(
-  userId: string,
-  db: Pick<PrismaClient, "emailVerificationCode"> = prisma,
-): Promise<string | null> {
-  const row = await db.emailVerificationCode.findUnique({
-    where: { userId },
-    select: { resendAfter: true },
-  });
-  return row ? row.resendAfter.toISOString() : null;
 }
