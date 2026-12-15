@@ -1,9 +1,10 @@
 // no database
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import axe from "axe-core";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { AuthProviders } from "@/app/auth/providers";
 import { AuthScreen } from "@/app/auth/screen";
 import { metadata } from "@/app/auth/page";
 import { authCopy } from "@/content/auth-copy";
@@ -24,9 +25,18 @@ beforeEach(() => {
   document.title = `${metadata.title} | Clufit`;
 });
 
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
+
 async function openView(hash: string, title: string) {
   window.history.replaceState(null, "", `/auth#${hash}`);
-  render(<AuthScreen />);
+  render(
+    <AuthProviders>
+      <AuthScreen />
+    </AuthProviders>,
+  );
   const heading = await screen.findByRole("heading", { name: title, level: 1 });
   await waitFor(() => expect(heading).toHaveFocus());
   return heading;
@@ -125,5 +135,57 @@ describe("Auth accessibility readiness", () => {
       });
       expect(violations.map(({ id, impact, nodes }) => ({ id, impact, targets: nodes.map(({ target }) => target) }))).toEqual([]);
     });
+  });
+
+  it("passes axe checks and polite live-region announcements when sign-up shows server errors", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({ error: authCopy.errors.signUpRefusal }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+
+    await openView("sign-up", "Create your account");
+    fireEvent.change(screen.getByLabelText("Full name"), {
+      target: { value: "Amy Ma" },
+    });
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "amy@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Phone number"), {
+      target: { value: "+2348012345678" },
+    });
+    fireEvent.change(screen.getByLabelText("Member number"), {
+      target: { value: "123456" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "strongpass8" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+    const formError = document.getElementById("sign-up-form-error");
+    await waitFor(() =>
+      expect(formError).toHaveTextContent(authCopy.errors.signUpRefusal),
+    );
+    expect(formError).toHaveAttribute("role", "status");
+    expect(formError).toHaveAttribute("aria-live", "polite");
+    expect(formError).toHaveAttribute("aria-atomic", "true");
+    for (const icon of document.querySelectorAll("section svg, section img")) {
+      expect(icon.closest('[aria-hidden="true"]')).not.toBeNull();
+    }
+
+    const { violations } = await axe.run(document, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(
+      violations.map(({ id, impact, nodes }) => ({
+        id,
+        impact,
+        targets: nodes.map(({ target }) => target),
+      })),
+    ).toEqual([]);
   });
 });

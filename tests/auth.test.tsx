@@ -2,6 +2,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AuthPage, { metadata } from "@/app/auth/page";
+import { AuthProviders } from "@/app/auth/providers";
 import { AuthScreen } from "@/app/auth/screen";
 import { authCopy } from "@/content/auth-copy";
 import { renderToString } from "react-dom/server";
@@ -35,12 +36,31 @@ function expectErrorWithIcon(message: string) {
   expect(row?.lastElementChild).toHaveTextContent(message);
 }
 
+function renderAuth() {
+  return render(
+    <AuthProviders>
+      <AuthScreen />
+    </AuthProviders>,
+  );
+}
+
 beforeEach(() => {
   setPath("/auth");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>().mockResolvedValue(
+      new Response(JSON.stringify({ ok: true }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ),
+  );
 });
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("Authentication views", () => {
@@ -51,7 +71,7 @@ describe("Authentication views", () => {
     ["verify-email", "Check your email", "", "", ""],
   ])("wraps #%s in the fixed blue frame with its appropriate swap line", async (hash, title, swap, link, href) => {
     setHash(hash);
-    const { container } = render(<AuthScreen />);
+    const { container } = renderAuth();
     const heading = await screen.findByRole("heading", { name: title });
     const card = heading.closest(`.${layoutStyles.card}`);
     const frame = container.querySelector(`.${layoutStyles.frame}`);
@@ -73,7 +93,7 @@ describe("Authentication views", () => {
 
   it("shows the approved sign-up supporting line", async () => {
     setHash("sign-up");
-    render(<AuthScreen />);
+    renderAuth();
     await screen.findByRole("heading", { name: "Create your account" });
     expect(screen.getByText("Link your gym card to access your membership and get answers anytime.")).toBeVisible();
   });
@@ -85,7 +105,11 @@ describe("Authentication views", () => {
     vi.useFakeTimers();
     setHash(hash);
     const container = document.createElement("div");
-    container.innerHTML = renderToString(<AuthScreen />);
+    container.innerHTML = renderToString(
+      <AuthProviders>
+        <AuthScreen />
+      </AuthProviders>,
+    );
     document.body.append(container);
     // Load the actual pending rule because jsdom does not apply imported CSS modules.
     const style = document.createElement("style");
@@ -98,7 +122,13 @@ describe("Authentication views", () => {
     try {
       expect(initialHeading).not.toBeVisible();
       expect(container.querySelector("section")).toHaveAttribute("inert");
-      root = hydrateRoot(container, <AuthScreen />, { onRecoverableError: recoverableError });
+      root = hydrateRoot(
+        container,
+        <AuthProviders>
+          <AuthScreen />
+        </AuthProviders>,
+        { onRecoverableError: recoverableError },
+      );
       await act(async () => {});
       expect(initialHeading).not.toBeVisible();
       await act(async () => vi.runOnlyPendingTimers());
@@ -114,7 +144,7 @@ describe("Authentication views", () => {
   });
 
   it("defaults to sign-in and resolves every supported hash", async () => {
-    const { unmount } = render(<AuthScreen />);
+    const { unmount } = renderAuth();
     expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeTruthy();
     await waitFor(() => expect(window.location.hash).toBe("#sign-in"));
     unmount();
@@ -126,19 +156,19 @@ describe("Authentication views", () => {
       ["reset-password", "Reset your password"],
     ]) {
       setHash(hash);
-      const view = render(<AuthScreen />);
+      const view = renderAuth();
       expect(await screen.findByRole("heading", { name: title })).toBeTruthy();
       view.unmount();
     }
 
     setHash("unknown-view");
-    render(<AuthScreen />);
+    renderAuth();
     expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeTruthy();
     await waitFor(() => expect(window.location.hash).toBe("#sign-in"));
   });
 
   it("updates the view when the browser hash changes", async () => {
-    render(<AuthScreen />);
+    renderAuth();
     await screen.findByRole("heading", { name: "Welcome back" });
     setHash("sign-up");
     fireEvent(window, new HashChangeEvent("hashchange"));
@@ -147,7 +177,7 @@ describe("Authentication views", () => {
   });
 
   it("reuses the Clufit wordmark as the link back to the marketing page", async () => {
-    render(<AuthScreen />);
+    renderAuth();
     const wordmark = await screen.findByRole("link", { name: "Clufit" });
     expect(wordmark).toHaveAttribute("href", "/");
   });
@@ -159,7 +189,7 @@ describe("Authentication views", () => {
   });
 
   it("shows visible labels and placeholders for every field", async () => {
-    render(<AuthScreen />);
+    renderAuth();
     await screen.findByRole("heading", { name: "Welcome back" });
     expect(await screen.findByLabelText("Email")).toHaveAttribute("placeholder", "Enter your email address");
     expect(screen.getByLabelText("Password")).toHaveAttribute("placeholder", "Enter your password");
@@ -190,7 +220,7 @@ describe("Authentication views", () => {
   });
 
   it("validates email as the member types and requires both sign-in fields", async () => {
-    render(<AuthScreen />);
+    renderAuth();
     const submit = await screen.findByRole("button", { name: "Sign in" });
     const email = screen.getByLabelText("Email");
     const password = screen.getByLabelText("Password");
@@ -218,7 +248,7 @@ describe("Authentication views", () => {
     ["Password", "password", authCopy.errors.passwordRequired, "strongpass8"],
   ])("keeps the %s error live region mounted before, during and after validation", async (label, name, message, validValue) => {
     setHash("sign-up");
-    render(<AuthScreen />);
+    renderAuth();
     await screen.findByRole("heading", { name: "Create your account" });
     const input = screen.getByLabelText(label);
     const errorId = `${name}-error`;
@@ -246,7 +276,7 @@ describe("Authentication views", () => {
 
   it("validates sign-up fields and leaves submit disabled until every value is valid", async () => {
     setHash("sign-up");
-    render(<AuthScreen />);
+    renderAuth();
     const submit = await screen.findByRole("button", { name: "Create account" });
     const name = screen.getByLabelText("Full name");
     const email = screen.getByLabelText("Email");
@@ -300,7 +330,7 @@ describe("Authentication views", () => {
 
   it("shows consent links that open the legal views in a new tab", async () => {
     setHash("sign-up");
-    render(<AuthScreen />);
+    renderAuth();
     await screen.findByRole("button", { name: "Create account" });
     const privacy = screen.getByRole("link", { name: "Privacy Policy" });
     const terms = screen.getByRole("link", { name: "Terms of Service" });
@@ -314,20 +344,90 @@ describe("Authentication views", () => {
 
   it("sends a valid create account submission to the verify-email view", async () => {
     setHash("sign-up");
-    render(<AuthScreen />);
+    renderAuth();
+    await screen.findByRole("heading", { name: "Create your account" });
+    change(screen.getByLabelText("Full name"), "Amy Ma");
+    change(screen.getByLabelText("Email"), "amy@example.com");
+    change(screen.getByLabelText("Phone number"), "08012345678");
+    change(screen.getByLabelText("Member number"), "123456");
+    change(screen.getByLabelText("Password"), "strongpass8");
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeTruthy();
+    await waitFor(() => expect(window.location.hash).toBe("#verify-email"));
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      "/api/auth/sign-up",
+      expect.objectContaining({
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+  });
+
+  it("disables Create account while loading and displays server error messages in the form error row", async () => {
+    let resolvePending!: (value: Response) => void;
+    const pendingPromise = new Promise<Response>((resolve) => {
+      resolvePending = resolve;
+    });
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockReturnValueOnce(pendingPromise)
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: authCopy.errors.breachedPassword }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: authCopy.errors.rateLimited }), {
+          status: 429,
+          headers: { "Content-Type": "application/json", "Retry-After": "60" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    setHash("sign-up");
+    renderAuth();
     await screen.findByRole("heading", { name: "Create your account" });
     change(screen.getByLabelText("Full name"), "Amy Ma");
     change(screen.getByLabelText("Email"), "amy@example.com");
     change(screen.getByLabelText("Phone number"), "+2348012345678");
     change(screen.getByLabelText("Member number"), "123456");
     change(screen.getByLabelText("Password"), "strongpass8");
-    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
-    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeTruthy();
-    await waitFor(() => expect(window.location.hash).toBe("#verify-email"));
+
+    const submit = screen.getByRole("button", { name: "Create account" });
+    fireEvent.click(submit);
+
+    await waitFor(() => expect(submit).toBeDisabled());
+    expect(submit).toHaveAttribute("aria-busy", "true");
+
+    resolvePending(
+      new Response(JSON.stringify({ error: authCopy.errors.signUpRefusal }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+
+    const errorRow = document.getElementById("sign-up-form-error");
+    await waitFor(() =>
+      expect(errorRow).toHaveTextContent(authCopy.errors.signUpRefusal),
+    );
+    expect(submit).toBeEnabled();
+
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(errorRow).toHaveTextContent(authCopy.errors.breachedPassword),
+    );
+
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(errorRow).toHaveTextContent(authCopy.errors.rateLimited),
+    );
+    expect(errorRow?.querySelector("svg")).not.toBeNull();
   });
 
   it("shows visible Google and Apple labels with their existing accessible names", async () => {
-    render(<AuthScreen />);
+    renderAuth();
     expect(await screen.findByRole("button", { name: "Continue with Google" })).toHaveTextContent("Google");
     expect(screen.getByRole("button", { name: "Continue with Apple" })).toHaveTextContent("Apple");
     expect(screen.queryByRole("button", { name: /facebook/i })).toBeNull();
@@ -336,7 +436,7 @@ describe("Authentication views", () => {
 
   it("verifies only six digits and shows the confirmation", async () => {
     setHash("verify-email");
-    render(<AuthScreen />);
+    renderAuth();
     const code = await screen.findByLabelText("Verification code");
     const verify = screen.getByRole("button", { name: "Verify" });
     expect(code).toHaveAttribute("autocomplete", "one-time-code");
@@ -352,7 +452,7 @@ describe("Authentication views", () => {
 
   it("keeps resend unavailable for its thirty second cooldown", async () => {
     setHash("verify-email");
-    render(<AuthScreen />);
+    renderAuth();
     const resend = await screen.findByRole("link", { name: "Resend code" });
     vi.useFakeTimers();
     fireEvent.click(resend);
@@ -365,7 +465,7 @@ describe("Authentication views", () => {
 
   it("confirms a valid reset email and links back to sign-in", async () => {
     setHash("reset-password");
-    render(<AuthScreen />);
+    renderAuth();
     await screen.findByRole("heading", { name: "Reset your password" });
     const email = await screen.findByLabelText("Email");
     const submit = screen.getByRole("button", { name: "Send reset link" });
@@ -378,7 +478,7 @@ describe("Authentication views", () => {
   });
 
   it("provides password visibility controls with pressed state", async () => {
-    render(<AuthScreen />);
+    renderAuth();
     const show = await screen.findByRole("button", { name: "Show password" });
     expect(show).toHaveAttribute("aria-pressed", "false");
     fireEvent.click(show);

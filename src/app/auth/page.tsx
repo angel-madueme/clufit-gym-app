@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AuthProviders } from "./providers";
 import { AuthScreen } from "./screen";
 
 export const metadata: Metadata = {
@@ -10,5 +11,9 @@ export const metadata: Metadata = {
 };
 
 export default function AuthPage() {
-  return <AuthScreen />;
+  return (
+    <AuthProviders>
+      <AuthScreen />
+    </AuthProviders>
+  );
 }

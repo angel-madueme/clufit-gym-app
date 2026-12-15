@@ -1,6 +1,8 @@
 "use client";
 
+import { useMutation } from "@tanstack/react-query";
 import {
+  CircleAlert,
   Hash,
   Lock,
   Mail,
@@ -19,6 +21,7 @@ import {
 import { SiteWordmark } from "@/app/(marketing)/site-wordmark";
 import { authCopy } from "@/content/auth-copy";
 import { AuthField } from "./auth-field";
+import fieldStyles from "./auth-field.module.css";
 import { AuthConsent, AuthSocialButtons, AuthSwapLine } from "./auth-extras";
 import layoutStyles from "./auth-layout.module.css";
 import {
@@ -41,6 +44,14 @@ const INITIAL_VALUES: FieldValues = {
   verificationCode: "",
 };
 
+interface SignUpPayload {
+  fullName: string;
+  email: string;
+  phone: string;
+  memberNumber: string;
+  password: string;
+}
+
 export function AuthScreen() {
   const [view, setView] = useState<AuthView>("sign-in");
   const [hashResolved, setHashResolved] = useState(false);
@@ -50,7 +61,43 @@ export function AuthScreen() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [complete, setComplete] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
+  const [signUpError, setSignUpError] = useState<string | undefined>(undefined);
   const headingRef = useRef<HTMLHeadingElement>(null);
+
+  const navigateTo = useCallback((nextView: AuthView) => {
+    window.location.hash = nextView;
+  }, []);
+
+  const signUpMutation = useMutation({
+    mutationFn: async (payload: SignUpPayload) => {
+      const response = await fetch("/api/auth/sign-up", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      const body = (await response.json().catch(() => null)) as
+        | { ok?: boolean; error?: string }
+        | null;
+
+      if (!response.ok) {
+        throw new Error(body?.error ?? authCopy.errors.signUpRefusal);
+      }
+
+      return body;
+    },
+    onSuccess: () => {
+      setSignUpError(undefined);
+      navigateTo("verify-email");
+    },
+    onError: (error) => {
+      setSignUpError(
+        error instanceof Error ? error.message : authCopy.errors.signUpRefusal,
+      );
+    },
+  });
+
+  const { reset: resetSignUpMutation } = signUpMutation;
 
   const resolveLocation = useCallback(() => {
     const nextView = viewFromHash(window.location.hash);
@@ -61,13 +108,15 @@ export function AuthScreen() {
     setPasswordVisible(false);
     setComplete(false);
     setResendCooldown(0);
+    setSignUpError(undefined);
+    resetSignUpMutation();
     if (!nextView) {
       window.history.replaceState(null, "", `${window.location.pathname}#sign-in`);
       setView("sign-in");
       return;
     }
     setView(nextView);
-  }, []);
+  }, [resetSignUpMutation]);
 
   useEffect(() => {
     const initialRead = window.setTimeout(resolveLocation, 0);
@@ -90,10 +139,6 @@ export function AuthScreen() {
     return () => window.clearInterval(timer);
   }, [resendCooldown]);
 
-  const navigateTo = useCallback((nextView: AuthView) => {
-    window.location.hash = nextView;
-  }, []);
-
   const updateValue = (field: AuthFieldName, value: string) => {
     let cleanValue = value;
     if (field === "memberNumber" || field === "verificationCode") {
@@ -101,6 +146,9 @@ export function AuthScreen() {
     }
     setValues((current) => ({ ...current, [field]: cleanValue }));
     if (field === "email") setEmailStarted(true);
+    if (signUpError) {
+      setSignUpError(undefined);
+    }
   };
 
   const onBlur = (field: AuthFieldName) => () => {
@@ -108,10 +156,7 @@ export function AuthScreen() {
   };
 
   const validate = (field: AuthFieldName, signUpPassword = false) => {
-    if (field === "password" && !signUpPassword) {
-      return values.password ? undefined : authCopy.errors.passwordRequired;
-    }
-    return fieldError(field, values[field]);
+    return fieldError(field, values[field], true, { signUpPassword });
   };
 
   const errorFor = (field: AuthFieldName, signUpPassword = false) => {
@@ -128,7 +173,7 @@ export function AuthScreen() {
   const signInValid = isValid(["email", "password"]);
   const signUpValid = isValid(
     ["fullName", "email", "phone", "memberNumber", "password"],
-    true
+    true,
   );
   const codeValid = isValid(["verificationCode"]);
   const resetValid = isValid(["email"]);
@@ -140,7 +185,15 @@ export function AuthScreen() {
 
   const submitSignUp = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (signUpValid) navigateTo("verify-email");
+    if (!signUpValid || signUpMutation.isPending) return;
+    setSignUpError(undefined);
+    signUpMutation.mutate({
+      fullName: values.fullName,
+      email: values.email,
+      phone: values.phone,
+      memberNumber: values.memberNumber,
+      password: values.password,
+    });
   };
 
   const submitVerify = (event: FormEvent<HTMLFormElement>) => {
@@ -157,7 +210,14 @@ export function AuthScreen() {
     name: AuthFieldName,
     label: string,
     placeholder: string,
-    autoComplete: "name" | "email" | "tel" | "new-password" | "current-password" | "one-time-code" | "off",
+    autoComplete:
+      | "name"
+      | "email"
+      | "tel"
+      | "new-password"
+      | "current-password"
+      | "one-time-code"
+      | "off",
     Icon: typeof Mail,
     options: {
       type?: string;
@@ -166,7 +226,7 @@ export function AuthScreen() {
       signUpPassword?: boolean;
       hint?: string;
       labelAction?: ReactNode;
-    } = {}
+    } = {},
   ) => (
     <AuthField
       key={name}
@@ -194,13 +254,14 @@ export function AuthScreen() {
     />
   );
 
-  const currentTitle = view === "sign-in"
-    ? authCopy.signIn.title
-    : view === "sign-up"
-      ? authCopy.signUp.title
-      : view === "verify-email"
-        ? authCopy.verifyEmail.title
-        : authCopy.resetPassword.title;
+  const currentTitle =
+    view === "sign-in"
+      ? authCopy.signIn.title
+      : view === "sign-up"
+        ? authCopy.signUp.title
+        : view === "verify-email"
+          ? authCopy.verifyEmail.title
+          : authCopy.resetPassword.title;
 
   const resend = (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
@@ -247,7 +308,30 @@ export function AuthScreen() {
                   {field("phone", authCopy.signUp.phoneLabel, authCopy.signUp.phonePlaceholder, "tel", Phone, { type: "tel", inputMode: "tel" })}
                   {field("memberNumber", authCopy.signUp.memberNumberLabel, authCopy.signUp.memberNumberPlaceholder, "off", Hash, { inputMode: "numeric", maxLength: 6, hint: authCopy.signUp.memberNumberHint })}
                   {field("password", authCopy.signUp.passwordLabel, authCopy.signUp.passwordPlaceholder, "new-password", Lock, { type: "password", signUpPassword: true, hint: values.password ? authCopy.signUp.passwordHint : undefined })}
-                  <button className={styles.submitButton} type="submit" disabled={!signUpValid}>{authCopy.signUp.submit}</button>
+                  <p
+                    id="sign-up-form-error"
+                    className={styles.formError}
+                    role="status"
+                    aria-live="polite"
+                    aria-atomic="true"
+                  >
+                    {signUpError ? (
+                      <>
+                        <span className={fieldStyles.errorIconSlot} aria-hidden="true">
+                          <CircleAlert className={fieldStyles.errorIcon} />
+                        </span>
+                        <span>{signUpError}</span>
+                      </>
+                    ) : null}
+                  </p>
+                  <button
+                    className={styles.submitButton}
+                    type="submit"
+                    disabled={!signUpValid || signUpMutation.isPending}
+                    aria-busy={signUpMutation.isPending || undefined}
+                  >
+                    {authCopy.signUp.submit}
+                  </button>
                 </form>
                 <AuthConsent />
                 <AuthSocialButtons />
