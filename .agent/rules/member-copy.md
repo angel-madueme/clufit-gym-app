@@ -22,6 +22,10 @@ The approved sign-up supporting line is "Link your gym card to access your membe
 | Sign-up refusal (no match, member already has an account, or email already used) | "No membership matches these details. The front desk can check your record and get you signed up." |
 | Breached password | "This password is not safe to use because it has leaked online. Choose a different one to keep your account safe." |
 | Rate limit | "Too many attempts. Wait a little while, then try again." |
+| Generic auth error | "Something went wrong on our side. Try again in a moment." |
+| Password checklist heading | "Your password must contain:" |
+| Password checklist items (in order) | "At least 8 characters", "An uppercase letter", "A lowercase letter", "A number", "A symbol" |
+| Password checklist screen-reader prefixes | "Met" / "Not met" |
 | Verification email subject | "Your Clufit verification code" |
 | Verification email heading | "Verify your email" |
 | Verification email body text | "Enter this code in Clufit to confirm your email and see your membership." |

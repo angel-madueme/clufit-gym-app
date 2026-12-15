@@ -41,7 +41,7 @@ Load this file for any change that touches keys, env files, auth, cookies, webho
 
 - Define the password transform and rules once in the shared Zod schema at `src/validation/auth.ts`. Do not maintain separate copies in views, routes, hashing helpers or reset handlers.
 - Trim only spaces at the start and end. Never change any character, spacing or case inside the password. Apply the same trim before validation, breached-password hashing, argon2id hashing and sign-in comparison.
-- At sign-up and password reset, the trimmed password must have 8 to 128 characters, including at least one letter and one number.
+- At sign-up and password reset, the trimmed password must have 8 to 128 characters, including at least one uppercase letter, one lowercase letter, one number and one symbol (any character that is not a letter, a digit or whitespace; internal spaces are allowed).
 - At sign-in, only trim and require a nonempty result. Do not apply the sign-up length/strength rules or the breached-password lookup at sign-in.
 - The earlier blanket rule to leave passwords completely unchanged is superseded. The rule against normalizing codes and opaque tokens remains.
 
