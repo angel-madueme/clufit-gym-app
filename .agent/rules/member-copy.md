@@ -20,7 +20,7 @@ The approved sign-up supporting line is "Link your gym card to access your membe
 | Where | Exact text |
 |-------|-----------|
 | Sign-up refusal (no match, member already has an account, or email already used) | "No membership matches these details. The front desk can check your record and get you signed up." |
-| Wrong email or password at sign-in | "That email or password is not right. Check them and try again." |
+| Wrong email or password at sign-in | "Incorrect email or password. Check them and try again." |
 | Sign-out button label | "Sign out" |
 | Breached password | "This password is not safe to use because it has leaked online. Choose a different one to keep your account safe." |
 | Rate limit (and locked account at sign-in) | "Too many attempts. Wait a little while, then try again." |
@@ -57,6 +57,24 @@ The approved sign-up supporting line is "Link your gym card to access your membe
 | Lock email body text | "Too many wrong passwords were entered on your account, so Clufit paused sign-in to keep it safe. If it was you, try again later. If not, reset your password now." |
 | Lock email button | "Reset password" |
 | Lock email footer | "Need help? Ask at the front desk." |
+| Forgot password confirmation | "Check your inbox. If an account exists for that email, we sent a reset link." |
+| Set new password title | "Set a new password" |
+| Set new password text | "You will be signed out on every device, so you can sign in fresh." |
+| New password field label | "New password" |
+| Save password button | "Save password" |
+| Expired/used reset link error | "This reset link has expired or was already used. Request a new one." |
+| Request new reset link | "Request a new link" |
+| Password updated snack bar | "Your password has been updated. Sign in to continue." |
+| Reset email subject | "Reset your Clufit password" |
+| Reset email heading | "Reset your password" |
+| Reset email body text | "Choose a new password using the button below. This link works once and expires in 1 hour." |
+| Reset email button | "Reset password" |
+| Reset email footer | "Did not ask for this? Ignore this email and your password stays the same." |
+| Password changed email subject | "Your Clufit password was changed" |
+| Password changed email heading | "Password changed" |
+| Password changed email body text | "Your Clufit password was just changed, and you were signed out on every device. If it was not you, reset it again now." |
+| Password changed email button | "Reset password" |
+| Password changed email footer | "Need help? Ask at the front desk." |
 
 - The strings below are fixed. Never reword them, shorten them or add to them. Why: wording on money and refusals has trust and legal weight, and the owner approved this wording.
 - Words in capitals are filled in by code: NAME, DATE, AMOUNT, PERIOD, TIER, GRACE_END. AMOUNT reads like "15,000 naira" (FR-26). PERIOD is a month name such as "July". DATE and time follow the format rule below. Why: a guessed format may confuse members.
