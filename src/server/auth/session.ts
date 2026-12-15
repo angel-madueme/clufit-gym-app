@@ -1,10 +1,70 @@
 import "server-only";
+import { cookies } from "next/headers";
 import type { PrismaClient } from "@/generated/prisma/client";
 import { generateRandomToken, hashSessionToken } from "@/server/auth/tokens";
 import { prisma } from "@/server/db/client";
 
 export const MEMBER_SESSION_COOKIE_NAME = "clufit_member_session";
 export const MEMBER_SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+
+export interface ClearedMemberSessionCookieOptions {
+  httpOnly: true;
+  secure: true;
+  sameSite: "lax";
+  path: "/";
+  maxAge: 0;
+  expires: Date;
+}
+
+export interface CookieReader {
+  get(name: string): { value: string } | undefined;
+}
+
+/**
+ * Builds cookie attributes that clear the member session cookie across browsers.
+ */
+export function buildClearedMemberSessionCookieOptions(): ClearedMemberSessionCookieOptions {
+  return {
+    httpOnly: true,
+    secure: true,
+    sameSite: "lax",
+    path: "/",
+    maxAge: 0,
+    expires: new Date(0),
+  };
+}
+
+/**
+ * Revokes only the current device's member session by setting revokedAt,
+ * leaving any other device sessions intact. Safe and idempotent to call twice.
+ */
+export async function revokeCurrentMemberSession(
+  options: {
+    cookieStore?: CookieReader;
+    db?: SessionStoreClient;
+    now?: Date;
+  } = {},
+): Promise<void> {
+  const cookieStore = options.cookieStore ?? (await cookies());
+  const rawToken = cookieStore.get(MEMBER_SESSION_COOKIE_NAME)?.value?.trim();
+  if (!rawToken) {
+    return;
+  }
+
+  const db = options.db ?? prisma;
+  const now = options.now ?? new Date();
+  const tokenHash = hashSessionToken(rawToken);
+
+  await db.session.updateMany({
+    where: {
+      tokenHash,
+      revokedAt: null,
+    },
+    data: {
+      revokedAt: now,
+    },
+  });
+}
 
 export interface MemberSessionCookie {
   name: string;
