@@ -22,9 +22,10 @@ Approved authentication decisions replace the former PIN and desk activation des
 
 - Generate a zero-padded six-digit code with Node `crypto.randomInt`. Never use `Math.random`.
 - Store only an HMAC-SHA256 hash with `OTP_PEPPER`, linked to the account, expiry and wrong-attempt count. Compare hashes in constant time. Never store or log the plain code, token or email body.
-- Codes expire after ten minutes. The server enforces a sixty-second resend wait and at most five wrong attempts; the client countdown is not enforcement. A used, expired or exhausted code cannot verify an email.
+- Codes are not generated or emailed at sign-up. Opening the verification pop-up calls an idempotent code-request endpoint (`POST /api/auth/request-code`) that creates and emails a new code only if none exists or the prior challenge is expired or used; while an unexpired, unused code exists, it sends no email and returns the stored resend wait.
+- Codes expire after ten minutes. The server enforces a sixty-second resend wait and at most five wrong attempts; the client countdown is not enforcement. A used, expired or exhausted code cannot verify an email, and verifying with no active code fails as expired.
 - Resend/replacement invalidates the previous challenge; acceptance and attempt changes must be atomic. Apply the approved IP limit and common 429 response in addition to the challenge limits.
-- Send verification and welcome emails through nodemailer with Next.js `after()`. Every new account receives its welcome email immediately after creation, without waiting for verification. See `email.md`.
+- Send verification and welcome emails through nodemailer with Next.js `after()`. Every new account receives its welcome email immediately after creation, without waiting for verification; verification email sends on pop-up request and resend. See `email.md`.
 
 ## Unverified dashboard and data access (FR-3)
 
