@@ -1,0 +1,67 @@
+import { NextResponse } from "next/server";
+import { authCopy } from "@/content/auth-copy";
+import { executeVerifyEmail } from "@/server/auth/verify-email";
+import { getClientIp } from "@/server/security/client-ip";
+import { recordIpFailedAttempt } from "@/server/security/rate-limit";
+import {
+  hasJsonContentType,
+  hasValidOrigin,
+} from "@/server/security/request-guards";
+
+/**
+ * Verifies the signed-in member's 6-digit email verification code (FR-2, FR-9).
+ */
+export async function POST(request: Request): Promise<NextResponse> {
+  if (!hasValidOrigin(request) || !hasJsonContentType(request)) {
+    return NextResponse.json(
+      { code: "FORBIDDEN", error: authCopy.errors.generic },
+      { status: 403 },
+    );
+  }
+
+  const clientIp = getClientIp(request.headers);
+
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch (error: unknown) {
+    void error;
+    recordIpFailedAttempt(clientIp);
+    return NextResponse.json(
+      { code: "INVALID_CODE", error: authCopy.errors.invalidCode },
+      { status: 400 },
+    );
+  }
+
+  try {
+    const outcome = await executeVerifyEmail(rawBody, clientIp);
+
+    if (outcome.kind === "rate-limited") {
+      return NextResponse.json(
+        { code: outcome.code, error: outcome.message },
+        {
+          status: outcome.status,
+          headers: {
+            "Retry-After": String(outcome.retryAfterSeconds),
+          },
+        },
+      );
+    }
+
+    if (outcome.kind !== "success") {
+      return NextResponse.json(
+        { code: outcome.code, error: outcome.message },
+        { status: outcome.status },
+      );
+    }
+
+    return NextResponse.json({ ok: true }, { status: 200 });
+  } catch (error: unknown) {
+    void error;
+    console.error("[auth] verify-email failed code=INTERNAL_ERROR");
+    return NextResponse.json(
+      { code: "INTERNAL_ERROR", error: authCopy.errors.generic },
+      { status: 500 },
+    );
+  }
+}

@@ -1,30 +1,15 @@
 import { NextResponse } from "next/server";
 import { authCopy } from "@/content/auth-copy";
 import { executeMemberSignUp } from "@/server/auth/sign-up";
-import { getServerEnv } from "@/server/env";
 import { getClientIp } from "@/server/security/client-ip";
 import {
   checkIpRateLimit,
   recordIpFailedAttempt,
 } from "@/server/security/rate-limit";
-
-function hasValidOrigin(request: Request): boolean {
-  const originHeader = request.headers.get("origin");
-  if (!originHeader) {
-    return false;
-  }
-  try {
-    return new URL(originHeader).origin === new URL(getServerEnv().APP_URL).origin;
-  } catch (error: unknown) {
-    void error;
-    return false;
-  }
-}
-
-function hasJsonContentType(request: Request): boolean {
-  const contentType = request.headers.get("content-type")?.toLowerCase() ?? "";
-  return contentType.includes("application/json");
-}
+import {
+  hasJsonContentType,
+  hasValidOrigin,
+} from "@/server/security/request-guards";
 
 /**
  * Member account sign-up mutation (FR-1, FR-2, FR-4, FR-7, FR-8a, FR-8b, FR-9).

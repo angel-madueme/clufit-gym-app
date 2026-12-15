@@ -3,6 +3,9 @@ import "server-only";
 export const IP_RATE_LIMIT_MAX_ATTEMPTS = 20;
 export const IP_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 
+export const CODE_ISSUANCE_MAX_PER_HOUR = 5;
+export const CODE_ISSUANCE_WINDOW_MS = 60 * 60 * 1000;
+
 export interface RateLimitEntry {
   count: number;
   resetAtMs: number;
@@ -46,7 +49,8 @@ class InMemoryRateLimitStore implements RateLimitStore {
 }
 
 // Note: in-memory counts are local to one server process and reset on restart.
-const defaultStore: RateLimitStore = new InMemoryRateLimitStore();
+const defaultIpStore: RateLimitStore = new InMemoryRateLimitStore();
+const defaultCodeIssuanceStore: RateLimitStore = new InMemoryRateLimitStore();
 
 function toRetryAfterSeconds(resetAtMs: number, nowMs: number): number {
   return Math.max(1, Math.ceil((resetAtMs - nowMs) / 1000));
@@ -68,7 +72,67 @@ function getActiveEntry(
   return entry;
 }
 
-/** Checks whether a client key is currently blocked without incrementing its failure count. */
+function checkWindowLimit(
+  key: string,
+  options: {
+    nowMs: number;
+    maxAttempts: number;
+    store: RateLimitStore;
+  },
+): RateLimitDecision {
+  const entry = getActiveEntry(options.store, key, options.nowMs);
+
+  if (!entry) {
+    return {
+      allowed: true,
+      retryAfterSeconds: 0,
+      remainingAttempts: options.maxAttempts,
+    };
+  }
+
+  if (entry.count >= options.maxAttempts) {
+    return {
+      allowed: false,
+      retryAfterSeconds: toRetryAfterSeconds(entry.resetAtMs, options.nowMs),
+      remainingAttempts: 0,
+    };
+  }
+
+  return {
+    allowed: true,
+    retryAfterSeconds: 0,
+    remainingAttempts: Math.max(0, options.maxAttempts - entry.count),
+  };
+}
+
+function recordWindowAttempt(
+  key: string,
+  options: {
+    nowMs: number;
+    maxAttempts: number;
+    windowMs: number;
+    store: RateLimitStore;
+  },
+): RateLimitDecision {
+  const existing = getActiveEntry(options.store, key, options.nowMs);
+
+  const nextEntry: RateLimitEntry = existing
+    ? { count: existing.count + 1, resetAtMs: existing.resetAtMs }
+    : { count: 1, resetAtMs: options.nowMs + options.windowMs };
+
+  options.store.set(key, nextEntry);
+
+  const allowed = nextEntry.count < options.maxAttempts;
+  return {
+    allowed,
+    retryAfterSeconds: allowed
+      ? 0
+      : toRetryAfterSeconds(nextEntry.resetAtMs, options.nowMs),
+    remainingAttempts: Math.max(0, options.maxAttempts - nextEntry.count),
+  };
+}
+
+/** Checks whether a client IP is currently blocked without incrementing its failure count. */
 export function checkIpRateLimit(
   clientIp: string,
   options: {
@@ -77,32 +141,11 @@ export function checkIpRateLimit(
     store?: RateLimitStore;
   } = {},
 ): RateLimitDecision {
-  const nowMs = options.nowMs ?? Date.now();
-  const maxAttempts = options.maxAttempts ?? IP_RATE_LIMIT_MAX_ATTEMPTS;
-  const store = options.store ?? defaultStore;
-  const entry = getActiveEntry(store, clientIp, nowMs);
-
-  if (!entry) {
-    return {
-      allowed: true,
-      retryAfterSeconds: 0,
-      remainingAttempts: maxAttempts,
-    };
-  }
-
-  if (entry.count >= maxAttempts) {
-    return {
-      allowed: false,
-      retryAfterSeconds: toRetryAfterSeconds(entry.resetAtMs, nowMs),
-      remainingAttempts: 0,
-    };
-  }
-
-  return {
-    allowed: true,
-    retryAfterSeconds: 0,
-    remainingAttempts: Math.max(0, maxAttempts - entry.count),
-  };
+  return checkWindowLimit(clientIp, {
+    nowMs: options.nowMs ?? Date.now(),
+    maxAttempts: options.maxAttempts ?? IP_RATE_LIMIT_MAX_ATTEMPTS,
+    store: options.store ?? defaultIpStore,
+  });
 }
 
 /** Records one failed attempt for the client IP window. */
@@ -115,29 +158,58 @@ export function recordIpFailedAttempt(
     store?: RateLimitStore;
   } = {},
 ): RateLimitDecision {
-  const nowMs = options.nowMs ?? Date.now();
-  const maxAttempts = options.maxAttempts ?? IP_RATE_LIMIT_MAX_ATTEMPTS;
-  const windowMs = options.windowMs ?? IP_RATE_LIMIT_WINDOW_MS;
-  const store = options.store ?? defaultStore;
-  const existing = getActiveEntry(store, clientIp, nowMs);
-
-  const nextEntry: RateLimitEntry = existing
-    ? { count: existing.count + 1, resetAtMs: existing.resetAtMs }
-    : { count: 1, resetAtMs: nowMs + windowMs };
-
-  store.set(clientIp, nextEntry);
-
-  const allowed = nextEntry.count < maxAttempts;
-  return {
-    allowed,
-    retryAfterSeconds: allowed ? 0 : toRetryAfterSeconds(nextEntry.resetAtMs, nowMs),
-    remainingAttempts: Math.max(0, maxAttempts - nextEntry.count),
-  };
+  return recordWindowAttempt(clientIp, {
+    nowMs: options.nowMs ?? Date.now(),
+    maxAttempts: options.maxAttempts ?? IP_RATE_LIMIT_MAX_ATTEMPTS,
+    windowMs: options.windowMs ?? IP_RATE_LIMIT_WINDOW_MS,
+    store: options.store ?? defaultIpStore,
+  });
 }
 
-/** Clears all rate-limit entries in the active store (for isolated tests). */
+/** Checks whether an account has reached the hourly cap of 5 verification codes. */
+export function checkAccountCodeIssuanceLimit(
+  userId: string,
+  options: {
+    nowMs?: number;
+    maxCodes?: number;
+    store?: RateLimitStore;
+  } = {},
+): RateLimitDecision {
+  return checkWindowLimit(`code-issuance:${userId}`, {
+    nowMs: options.nowMs ?? Date.now(),
+    maxAttempts: options.maxCodes ?? CODE_ISSUANCE_MAX_PER_HOUR,
+    store: options.store ?? defaultCodeIssuanceStore,
+  });
+}
+
+/** Records one verification code issued for the account in the rolling 1-hour window. */
+export function recordAccountCodeIssued(
+  userId: string,
+  options: {
+    nowMs?: number;
+    maxCodes?: number;
+    windowMs?: number;
+    store?: RateLimitStore;
+  } = {},
+): RateLimitDecision {
+  return recordWindowAttempt(`code-issuance:${userId}`, {
+    nowMs: options.nowMs ?? Date.now(),
+    maxAttempts: options.maxCodes ?? CODE_ISSUANCE_MAX_PER_HOUR,
+    windowMs: options.windowMs ?? CODE_ISSUANCE_WINDOW_MS,
+    store: options.store ?? defaultCodeIssuanceStore,
+  });
+}
+
+/** Clears IP rate-limit entries in the active store (for isolated tests). */
 export function resetIpRateLimitStore(
-  store: RateLimitStore = defaultStore,
+  store: RateLimitStore = defaultIpStore,
+): void {
+  store.clear();
+}
+
+/** Clears account code-issuance rate-limit entries in the active store (for isolated tests). */
+export function resetAccountCodeIssuanceStore(
+  store: RateLimitStore = defaultCodeIssuanceStore,
 ): void {
   store.clear();
 }

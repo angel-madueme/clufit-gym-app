@@ -16,6 +16,7 @@ import {
 import { hashSessionToken } from "@/server/auth/tokens";
 import {
   IP_RATE_LIMIT_MAX_ATTEMPTS,
+  resetAccountCodeIssuanceStore,
   resetIpRateLimitStore,
 } from "@/server/security/rate-limit";
 
@@ -306,6 +307,7 @@ describe("POST /api/auth/sign-up", () => {
     delete process.env.TRUSTED_IP_HEADER;
     resetFakeDatabase();
     resetIpRateLimitStore();
+    resetAccountCodeIssuanceStore();
     state.sendMailMock.mockReset();
     state.sendMailMock.mockResolvedValue({ messageId: "<msg-1@example.test>" });
     state.createTransportMock.mockReset();

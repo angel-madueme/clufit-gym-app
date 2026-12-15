@@ -16,6 +16,7 @@ import { buildVerificationEmail } from "@/server/email/templates/verification-em
 import { buildWelcomeEmail } from "@/server/email/templates/welcome-email";
 import {
   checkIpRateLimit,
+  recordAccountCodeIssued,
   recordIpFailedAttempt,
 } from "@/server/security/rate-limit";
 import { signUpInputSchema, type SignUpInput } from "@/validation/auth";
@@ -324,6 +325,7 @@ export async function executeMemberSignUp(
   }
 
   const session = await createMemberSession(createdUserId, { db, now });
+  recordAccountCodeIssued(createdUserId, { nowMs: now.getTime() });
 
   // Schedule verification email first, then welcome email (FR-7) via after().
   const verificationEmail = buildVerificationEmail(plainVerificationCode);
