@@ -34,7 +34,66 @@ const state = vi.hoisted(() => ({
   afterCallbacks: [] as Array<() => Promise<void> | void>,
   sendMailMock: vi.fn(),
   createTransportMock: vi.fn(),
+  failUserUpdateOnce: false,
 }));
+
+function cloneChallenge(row: FakeChallengeRow): FakeChallengeRow {
+  return {
+    ...row,
+    expiresAt: new Date(row.expiresAt.getTime()),
+    resendAfter: new Date(row.resendAfter.getTime()),
+    usedAt: row.usedAt ? new Date(row.usedAt.getTime()) : null,
+    createdAt: new Date(row.createdAt.getTime()),
+  };
+}
+
+function cloneUser(row: FakeUserRow): FakeUserRow {
+  return {
+    ...row,
+    emailVerifiedAt: row.emailVerifiedAt
+      ? new Date(row.emailVerifiedAt.getTime())
+      : null,
+  };
+}
+
+function matchesChallengeWhere(
+  row: FakeChallengeRow,
+  where: {
+    id?: string;
+    userId?: string;
+    usedAt?: Date | null;
+    wrongAttempts?: number | { lt?: number };
+    expiresAt?: { gt?: Date };
+  },
+): boolean {
+  if (where.id !== undefined && row.id !== where.id) return false;
+  if (where.userId !== undefined && row.userId !== where.userId) return false;
+  if ("usedAt" in where && row.usedAt !== where.usedAt) return false;
+  if (typeof where.wrongAttempts === "number" && row.wrongAttempts !== where.wrongAttempts) {
+    return false;
+  }
+  if (
+    typeof where.wrongAttempts === "object" &&
+    where.wrongAttempts?.lt !== undefined &&
+    !(row.wrongAttempts < where.wrongAttempts.lt)
+  ) {
+    return false;
+  }
+  if (
+    where.expiresAt?.gt !== undefined &&
+    !(row.expiresAt.getTime() > where.expiresAt.gt.getTime())
+  ) {
+    return false;
+  }
+  return true;
+}
+
+function makeNotFoundError(model: string): Error {
+  return Object.assign(
+    new Error(`An operation failed because it depends on one or more records (${model}).`),
+    { code: "P2025" },
+  );
+}
 
 function resetState() {
   state.currentUser = {
@@ -53,6 +112,7 @@ function resetState() {
   ];
   state.challenges = [];
   state.afterCallbacks = [];
+  state.failUserUpdateOnce = false;
 }
 
 vi.mock("@/server/auth/get-current-user", () => ({
@@ -60,120 +120,147 @@ vi.mock("@/server/auth/get-current-user", () => ({
 }));
 
 vi.mock("@/server/db/client", () => {
-  const tx = {
-    emailVerificationCode: {
-      findUnique: vi.fn(async ({ where }: { where: { id: string } }) => {
-        return state.challenges.find((c) => c.id === where.id) ?? null;
-      }),
-      updateMany: vi.fn(
-        async ({
-          where,
-          data,
-        }: {
-          where: {
-            id: string;
-            usedAt: null;
-            wrongAttempts: { lt: number };
-            expiresAt: { gt: Date };
+  const emailVerificationCodeDelegate = {
+    findUnique: vi.fn(
+      async ({ where }: { where: { userId?: string; id?: string } }) => {
+        const found = state.challenges.find((row) =>
+          matchesChallengeWhere(row, where),
+        );
+        return found ? cloneChallenge(found) : null;
+      },
+    ),
+    update: vi.fn(
+      async ({
+        where,
+        data,
+      }: {
+        where: { id?: string; userId?: string };
+        data: { wrongAttempts?: { increment?: number } };
+      }) => {
+        const index = state.challenges.findIndex((row) =>
+          matchesChallengeWhere(row, where),
+        );
+        if (index < 0) {
+          throw makeNotFoundError("EmailVerificationCode");
+        }
+        const target = state.challenges[index]!;
+        if (data.wrongAttempts?.increment !== undefined) {
+          target.wrongAttempts += data.wrongAttempts.increment;
+        }
+        return { wrongAttempts: target.wrongAttempts };
+      },
+    ),
+    updateMany: vi.fn(
+      async ({
+        where,
+        data,
+      }: {
+        where: {
+          id?: string;
+          userId?: string;
+          usedAt?: Date | null;
+          wrongAttempts?: { lt?: number };
+          expiresAt?: { gt?: Date };
+        };
+        data: { usedAt?: Date | null };
+      }) => {
+        let count = 0;
+        for (const row of state.challenges) {
+          if (matchesChallengeWhere(row, where)) {
+            if ("usedAt" in data) {
+              row.usedAt = data.usedAt ?? null;
+            }
+            count += 1;
+          }
+        }
+        return { count };
+      },
+    ),
+    upsert: vi.fn(
+      async ({
+        where,
+        create,
+        update,
+      }: {
+        where: { userId: string };
+        create: Omit<FakeChallengeRow, "id">;
+        update: Omit<FakeChallengeRow, "id" | "userId">;
+      }) => {
+        const index = state.challenges.findIndex(
+          (c) => c.userId === where.userId,
+        );
+        if (index >= 0) {
+          state.challenges[index] = {
+            ...state.challenges[index]!,
+            ...update,
           };
-          data: { usedAt: Date };
-        }) => {
-          const found = state.challenges.find(
-            (c) =>
-              c.id === where.id &&
-              c.usedAt === null &&
-              c.wrongAttempts < where.wrongAttempts.lt &&
-              c.expiresAt > where.expiresAt.gt,
-          );
-          if (!found) return { count: 0 };
-          found.usedAt = data.usedAt;
-          return { count: 1 };
-        },
-      ),
-    },
-    user: {
-      update: vi.fn(
-        async ({
-          where,
-          data,
-        }: {
-          where: { id: string };
-          data: { emailVerifiedAt: Date };
-        }) => {
-          const user = state.users.find((u) => u.id === where.id);
-          if (user) {
-            user.emailVerifiedAt = data.emailVerifiedAt;
-          }
-          if (state.currentUser && state.currentUser.userId === where.id) {
-            state.currentUser = { ...state.currentUser, emailVerified: true };
-          }
-          return user;
-        },
-      ),
-    },
+          return cloneChallenge(state.challenges[index]!);
+        }
+        const created: FakeChallengeRow = {
+          id: `code-${state.challenges.length + 1}`,
+          ...create,
+        };
+        state.challenges.push(created);
+        return cloneChallenge(created);
+      },
+    ),
+  };
+
+  const userDelegate = {
+    update: vi.fn(
+      async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: { emailVerifiedAt?: Date | null };
+      }) => {
+        if (state.failUserUpdateOnce) {
+          state.failUserUpdateOnce = false;
+          throw new Error("Simulated DB write failure during commit");
+        }
+        const user = state.users.find((u) => u.id === where.id);
+        if (!user) {
+          throw makeNotFoundError("User");
+        }
+        if ("emailVerifiedAt" in data) {
+          user.emailVerifiedAt = data.emailVerifiedAt ?? null;
+        }
+        if (state.currentUser && state.currentUser.userId === where.id) {
+          state.currentUser = {
+            ...state.currentUser,
+            emailVerified: user.emailVerifiedAt !== null,
+          };
+        }
+        return cloneUser(user);
+      },
+    ),
+  };
+
+  const txClient = {
+    emailVerificationCode: emailVerificationCodeDelegate,
+    user: userDelegate,
   };
 
   return {
     prisma: {
-      emailVerificationCode: {
-        findUnique: vi.fn(
-          async ({ where }: { where: { userId?: string; id?: string } }) => {
-            if (where.userId) {
-              return (
-                state.challenges.find((c) => c.userId === where.userId) ?? null
-              );
-            }
-            return state.challenges.find((c) => c.id === where.id) ?? null;
-          },
-        ),
-        update: vi.fn(
-          async ({
-            where,
-            data,
-          }: {
-            where: { id: string };
-            data: { wrongAttempts: { increment: number } };
-          }) => {
-            const found = state.challenges.find((c) => c.id === where.id);
-            if (!found) {
-              throw new Error("Missing challenge");
-            }
-            found.wrongAttempts += data.wrongAttempts.increment;
-            return { wrongAttempts: found.wrongAttempts };
-          },
-        ),
-        upsert: vi.fn(
-          async ({
-            where,
-            create,
-            update,
-          }: {
-            where: { userId: string };
-            create: Omit<FakeChallengeRow, "id">;
-            update: Omit<FakeChallengeRow, "id" | "userId">;
-          }) => {
-            const index = state.challenges.findIndex(
-              (c) => c.userId === where.userId,
-            );
-            if (index >= 0) {
-              state.challenges[index] = {
-                ...state.challenges[index],
-                ...update,
-              };
-              return state.challenges[index];
-            }
-            const created: FakeChallengeRow = {
-              id: `code-${state.challenges.length + 1}`,
-              ...create,
-            };
-            state.challenges.push(created);
-            return created;
-          },
-        ),
-      },
+      emailVerificationCode: emailVerificationCodeDelegate,
+      user: userDelegate,
       $transaction: vi.fn(
-        async (callback: (client: typeof tx) => Promise<void>) => {
-          await callback(tx);
+        async <T,>(callback: (client: typeof txClient) => Promise<T>): Promise<T> => {
+          const usersSnapshot = state.users.map(cloneUser);
+          const challengesSnapshot = state.challenges.map(cloneChallenge);
+          const currentUserSnapshot = state.currentUser
+            ? { ...state.currentUser }
+            : null;
+          try {
+            return await callback(txClient);
+          } catch (error) {
+            state.users = usersSnapshot;
+            state.challenges = challengesSnapshot;
+            state.currentUser = currentUserSnapshot;
+            throw error;
+          }
         },
       ),
     },
@@ -499,5 +586,96 @@ describe("POST /api/auth/verify-email and POST /api/auth/resend-code", () => {
     expect(infoSpy.mock.calls.flat().join(" ")).not.toContain(
       TEST_ENV.OTP_PEPPER,
     );
+  });
+
+  it("Verifies code issued by request-code, verifies newest code issued by resend-code, rolls back failed tx, and emits safe logs", async () => {
+    const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    // 1. Issue code via request-code -> run after() -> extract plain 6-digit code from email.
+    const reqRes = await requestCodePost(makePost("/api/auth/request-code"));
+    expect(reqRes.status).toBe(200);
+    expect(state.afterCallbacks).toHaveLength(1);
+    await state.afterCallbacks[0]!();
+    const firstCode = (
+      state.sendMailMock.mock.calls[0]?.[0] as { text: string }
+    ).text.match(/\b(\d{6})\b/)?.[1];
+    expect(firstCode).toBeDefined();
+
+    // 2. Wrong attempts 1..4 persist on the row; 5th persists 5 and returns TOO_MANY_ATTEMPTS.
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      const wrong = await verifyPost(
+        makePost("/api/auth/verify-email", { code: "000000" }),
+      );
+      expect(wrong.status).toBe(400);
+      expect(state.challenges[0]?.wrongAttempts).toBe(attempt);
+    }
+    const fifth = await verifyPost(
+      makePost("/api/auth/verify-email", { code: "000000" }),
+    );
+    expect(fifth.status).toBe(400);
+    expect(await fifth.json()).toEqual({
+      code: "TOO_MANY_ATTEMPTS",
+      error: authCopy.errors.tooManyWrongCodes,
+    });
+    expect(state.challenges[0]?.wrongAttempts).toBe(5);
+
+    // 3. Rollback check: if tx fails after setting usedAt, usedAt rolls back to null and emailVerifiedAt stays null.
+    state.challenges[0]!.wrongAttempts = 0;
+    state.failUserUpdateOnce = true;
+    const txFailRes = await verifyPost(
+      makePost("/api/auth/verify-email", { code: firstCode! }),
+    );
+    expect(txFailRes.status).toBe(500);
+    expect(state.challenges[0]?.usedAt).toBeNull();
+    expect(state.users[0]?.emailVerifiedAt).toBeNull();
+
+    // 4. Correct code from request-code verifies cleanly and populates emailVerifiedAt and usedAt.
+    const verifyFirstRes = await verifyPost(
+      makePost("/api/auth/verify-email", { code: firstCode! }),
+    );
+    expect(verifyFirstRes.status).toBe(200);
+    expect(state.users[0]?.emailVerifiedAt).toBeInstanceOf(Date);
+    expect(state.challenges[0]?.usedAt).toBeInstanceOf(Date);
+
+    // 5. Reset verification to test resend-code -> verify-email with the newest email code.
+    state.users[0]!.emailVerifiedAt = null;
+    state.currentUser = { ...state.currentUser!, emailVerified: false };
+    vi.setSystemTime(new Date("2026-12-15T12:02:00.000Z"));
+    const resendRes = await resendPost(makePost("/api/auth/resend-code"));
+    expect(resendRes.status).toBe(200);
+    await state.afterCallbacks[1]!();
+    const newestCode = (
+      state.sendMailMock.mock.calls[1]?.[0] as { text: string }
+    ).text.match(/\b(\d{6})\b/)?.[1];
+    expect(newestCode).toBeDefined();
+
+    const verifyNewestRes = await verifyPost(
+      makePost("/api/auth/verify-email", { code: newestCode! }),
+    );
+    expect(verifyNewestRes.status).toBe(200);
+    expect(state.users[0]?.emailVerifiedAt).toEqual(
+      new Date("2026-12-15T12:02:00.000Z"),
+    );
+    expect(state.challenges[0]?.usedAt).toEqual(
+      new Date("2026-12-15T12:02:00.000Z"),
+    );
+
+    // 6. Safe logging check: outcome & attempt counts logged, zero secrets/ids/emails/codes.
+    const formattedLogs = [
+      ...infoSpy.mock.calls,
+      ...errorSpy.mock.calls,
+    ].map((call) => call.map(String).join(" "));
+    const allLogs = formattedLogs.join("\n");
+    expect(allLogs).toContain("[auth] request-code outcome=SENT attempts=0");
+    expect(allLogs).toContain("[auth] verify-email outcome=INVALID_CODE attempts=1");
+    expect(allLogs).toContain("[auth] verify-email outcome=TOO_MANY_ATTEMPTS attempts=5");
+    expect(allLogs).toContain("[auth] verify-email outcome=OK attempts=0");
+    expect(allLogs).not.toContain(firstCode!);
+    expect(allLogs).not.toContain(newestCode!);
+    expect(allLogs).not.toContain(state.challenges[0]!.codeHash);
+    expect(allLogs).not.toContain("member@example.com");
+    expect(allLogs).not.toContain("user-1");
+    expect(allLogs).not.toContain(TEST_ENV.OTP_PEPPER);
   });
 });
