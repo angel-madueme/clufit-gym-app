@@ -21,13 +21,14 @@ const mocks = vi.hoisted(() => ({
   redirectMock: vi.fn((url: string): never => {
     throw new Error(`NEXT_REDIRECT:${url}`);
   }),
+  pushMock: vi.fn(),
   refreshMock: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
   redirect: mocks.redirectMock,
   useRouter: () => ({
-    push: vi.fn(),
+    push: mocks.pushMock,
     refresh: mocks.refreshMock,
   }),
 }));
@@ -85,6 +86,7 @@ beforeEach(() => {
 
   mocks.getCurrentUserMock.mockReset();
   mocks.redirectMock.mockClear();
+  mocks.pushMock.mockReset();
   mocks.refreshMock.mockReset();
 
   vi.stubGlobal("fetch", makeDefaultFetchMock());
@@ -616,5 +618,27 @@ describe("/home verification banner and pop-up", () => {
       rules: { "color-contrast": { enabled: false } },
     });
     expect(modalScan.violations).toEqual([]);
+  });
+
+  it("renders Sign out on /home, calls POST /api/auth/sign-out, and routes to /auth#sign-in", async () => {
+    renderHomeShell({ emailVerified: true });
+
+    const signOutBtn = screen.getByRole("button", {
+      name: authCopy.signOut.button,
+    });
+    expect(signOutBtn).toBeEnabled();
+
+    fireEvent.click(signOutBtn);
+
+    await waitFor(() =>
+      expect(globalThis.fetch).toHaveBeenCalledWith(
+        "/api/auth/sign-out",
+        expect.objectContaining({ method: "POST" }),
+      ),
+    );
+    await waitFor(() =>
+      expect(mocks.pushMock).toHaveBeenCalledWith("/auth#sign-in"),
+    );
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

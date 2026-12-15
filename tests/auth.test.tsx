@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AuthPage, { metadata } from "@/app/auth/page";
 import { AuthProviders } from "@/app/auth/providers";
-import { AuthScreen, mapSignUpErrorResponse } from "@/app/auth/screen";
+import { AuthScreen, mapSignInErrorResponse, mapSignUpErrorResponse } from "@/app/auth/screen";
 import alertStyles from "@/app/auth/error-alert.module.css";
 import checklistStyles from "@/app/auth/password-checklist.module.css";
 import { authCopy } from "@/content/auth-copy";
@@ -353,6 +353,90 @@ describe("Authentication views", () => {
     expect(name).toHaveAttribute("autocomplete", "name");
     expect(phone).toHaveAttribute("autocomplete", "tel");
     expect(password).toHaveAttribute("autocomplete", "new-password");
+  });
+
+  it("wires the sign-in form with error states, loading state, and /home navigation on success", async () => {
+    expect(
+      mapSignInErrorResponse(401, { code: "INVALID_CREDENTIALS" }),
+    ).toBe(authCopy.errors.invalidCredentials);
+    expect(mapSignInErrorResponse(429, { code: "RATE_LIMITED" })).toBe(
+      authCopy.errors.rateLimited,
+    );
+    expect(mapSignInErrorResponse(500, { code: "INTERNAL_ERROR" })).toBe(
+      authCopy.errors.generic,
+    );
+
+    let resolvePending!: (response: Response) => void;
+    const pendingPromise = new Promise<Response>((resolve) => {
+      resolvePending = resolve;
+    });
+
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockReturnValueOnce(pendingPromise)
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            code: "RATE_LIMITED",
+            error: authCopy.errors.rateLimited,
+          }),
+          { status: 429, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response("Server error", { status: 500 }),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    setHash("sign-in");
+    renderAuth();
+    await screen.findByRole("heading", { name: "Welcome back" });
+
+    change(screen.getByLabelText("Email"), "amy@example.com");
+    change(screen.getByLabelText("Password"), "weak");
+
+    const submit = screen.getByRole("button", { name: "Sign in" });
+    fireEvent.click(submit);
+
+    await waitFor(() => expect(submit).toBeDisabled());
+    expect(submit).toHaveAttribute("aria-busy", "true");
+
+    resolvePending(
+      new Response(
+        JSON.stringify({
+          code: "INVALID_CREDENTIALS",
+          error: authCopy.errors.invalidCredentials,
+        }),
+        { status: 401, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(authCopy.errors.invalidCredentials);
+    expect(alert.closest("form")?.firstElementChild).toBe(alert);
+
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        authCopy.errors.rateLimited,
+      ),
+    );
+
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(
+        authCopy.errors.generic,
+      ),
+    );
+
+    fireEvent.click(submit);
+    await waitFor(() => expect(routerPushMock).toHaveBeenCalledWith("/home"));
   });
 
   it("hides the password checklist on sign-in and accepts a weak stored sign-in password", async () => {

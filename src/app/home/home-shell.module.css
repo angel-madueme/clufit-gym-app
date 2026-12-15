@@ -24,6 +24,49 @@
   white-space: nowrap;
 }
 
+.topBar {
+  display: flex;
+  justify-content: flex-end;
+  animation: bannerEnter var(--motion-duration-base) var(--motion-ease-out) both;
+}
+
+.signOutButton {
+  min-height: var(--sizing-target-minimum-preferred);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-08) var(--space-12);
+  border-radius: var(--radius-sm);
+  color: var(--color-primary);
+  cursor: pointer;
+  font-family: var(--type-label-large-font-family);
+  font-size: var(--type-label-large-font-size);
+  font-weight: var(--type-label-large-font-weight);
+  line-height: var(--type-label-large-line-height);
+  letter-spacing: var(--type-label-large-letter-spacing);
+  transition:
+    opacity var(--motion-duration-link) var(--motion-ease-out),
+    transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+
+.signOutButton:hover {
+  opacity: var(--opacity-dot-grid-hover);
+}
+
+.signOutButton:active {
+  transform: translateY(var(--space-02));
+}
+
+.signOutButton:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+.signOutButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
 .banner {
   width: 100%;
   display: flex;
@@ -113,12 +156,26 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .topBar,
   .banner {
     animation: none;
+  }
+
+  .signOutButton {
+    transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
+  }
+
+  .signOutButton:active {
+    transform: none;
   }
 }
 
 @media (forced-colors: active) {
+  .signOutButton {
+    border: var(--border-width-thin) solid ButtonText;
+    color: ButtonText;
+  }
+
   .banner {
     border-color: CanvasText;
     background-color: Canvas;

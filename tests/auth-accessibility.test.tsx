@@ -246,4 +246,36 @@ describe("Auth accessibility readiness", () => {
       })),
     ).toEqual([]);
   });
+
+  it("passes axe checks when the sign-in form shows INVALID_CREDENTIALS alert", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            code: "INVALID_CREDENTIALS",
+            error: authCopy.errors.invalidCredentials,
+          }),
+          { status: 401, headers: { "Content-Type": "application/json" } },
+        ),
+      ),
+    );
+
+    await openView("sign-in", "Welcome back");
+    fireEvent.change(screen.getByLabelText("Email"), {
+      target: { value: "amy@example.com" },
+    });
+    fireEvent.change(screen.getByLabelText("Password"), {
+      target: { value: "wrong-password" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(authCopy.errors.invalidCredentials);
+
+    const signInErrorScan = await axe.run(document, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(signInErrorScan.violations).toEqual([]);
+  });
 });

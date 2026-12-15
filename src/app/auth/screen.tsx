@@ -65,6 +65,35 @@ class SignUpRequestError extends Error {
   }
 }
 
+interface SignInPayload {
+  email: string;
+  password: string;
+}
+
+class SignInRequestError extends Error {
+  constructor(message: string) {
+    super(message);
+  }
+}
+
+/**
+ * Maps sign-in HTTP status and machine error codes to approved UI messages.
+ * Shows INVALID_CREDENTIALS only for INVALID_CREDENTIALS, rate-limit copy for 429/RATE_LIMITED,
+ * and generic copy for everything else.
+ */
+export function mapSignInErrorResponse(
+  status: number,
+  body: { code?: unknown } | null,
+): string {
+  if (status === 429 || body?.code === "RATE_LIMITED") {
+    return authCopy.errors.rateLimited;
+  }
+  if (body?.code === "INVALID_CREDENTIALS") {
+    return authCopy.errors.invalidCredentials;
+  }
+  return authCopy.errors.generic;
+}
+
 /**
  * Maps sign-up HTTP status and machine error codes to approved UI messages.
  * Refusal shows only for REFUSAL, 429/RATE_LIMITED shows rate-limit copy,
@@ -96,6 +125,7 @@ export function AuthScreen() {
   const [emailStarted, setEmailStarted] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [complete, setComplete] = useState(false);
+  const [signInError, setSignInError] = useState<string | undefined>(undefined);
   const [signUpError, setSignUpError] = useState<string | undefined>(undefined);
   const [passwordServerError, setPasswordServerError] = useState<string | undefined>(
     undefined,
@@ -103,6 +133,45 @@ export function AuthScreen() {
   const [signUpSubmitAttempted, setSignUpSubmitAttempted] = useState(false);
   const [checklistAnnouncement, setChecklistAnnouncement] = useState("");
   const headingRef = useRef<HTMLHeadingElement>(null);
+
+  const signInMutation = useMutation({
+    mutationFn: async (payload: SignInPayload) => {
+      let response: Response;
+      try {
+        response = await fetch("/api/auth/sign-in", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      } catch (error: unknown) {
+        void error;
+        throw new SignInRequestError(authCopy.errors.generic);
+      }
+
+      const body = (await response.json().catch(() => null)) as
+        | { ok?: boolean; code?: unknown }
+        | null;
+
+      if (!response.ok) {
+        throw new SignInRequestError(
+          mapSignInErrorResponse(response.status, body),
+        );
+      }
+
+      return body;
+    },
+    onSuccess: () => {
+      setSignInError(undefined);
+      router.push("/home");
+    },
+    onError: (error) => {
+      setSignInError(
+        error instanceof SignInRequestError
+          ? error.message
+          : authCopy.errors.generic,
+      );
+    },
+  });
 
   const signUpMutation = useMutation({
     mutationFn: async (payload: SignUpPayload) => {
@@ -156,6 +225,7 @@ export function AuthScreen() {
     },
   });
 
+  const { reset: resetSignInMutation } = signInMutation;
   const { reset: resetSignUpMutation } = signUpMutation;
 
   const resolveLocation = useCallback(() => {
@@ -166,10 +236,12 @@ export function AuthScreen() {
     setEmailStarted(false);
     setPasswordVisible(false);
     setComplete(false);
+    setSignInError(undefined);
     setSignUpError(undefined);
     setPasswordServerError(undefined);
     setSignUpSubmitAttempted(false);
     setChecklistAnnouncement("");
+    resetSignInMutation();
     resetSignUpMutation();
     if (!nextView) {
       window.history.replaceState(null, "", `${window.location.pathname}#sign-in`);
@@ -177,7 +249,7 @@ export function AuthScreen() {
       return;
     }
     setView(nextView);
-  }, [resetSignUpMutation]);
+  }, [resetSignInMutation, resetSignUpMutation]);
 
   useEffect(() => {
     const initialRead = window.setTimeout(resolveLocation, 0);
@@ -202,6 +274,9 @@ export function AuthScreen() {
     if (field === "password") {
       setPasswordServerError(undefined);
       setChecklistAnnouncement("");
+    }
+    if (signInError) {
+      setSignInError(undefined);
     }
     if (signUpError) {
       setSignUpError(undefined);
@@ -250,7 +325,12 @@ export function AuthScreen() {
 
   const submitSignIn = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!signInValid) return;
+    if (!signInValid || signInMutation.isPending) return;
+    setSignInError(undefined);
+    signInMutation.mutate({
+      email: values.email,
+      password: values.password,
+    });
   };
 
   const submitSignUp = (event: FormEvent<HTMLFormElement>) => {
@@ -361,9 +441,17 @@ export function AuthScreen() {
               <>
                 <p className={layoutStyles.supporting}>{authCopy.signIn.supporting}</p>
                 <form className={styles.form} onSubmit={submitSignIn} noValidate>
+                  <AuthErrorAlert id="sign-in-form-error" message={signInError} />
                   {field("email", authCopy.signIn.emailLabel, authCopy.signIn.emailPlaceholder, "email", Mail, { type: "email", inputMode: "email" })}
                   {field("password", authCopy.signIn.passwordLabel, authCopy.signIn.passwordPlaceholder, "current-password", Lock, { type: "password", labelAction: <a className={styles.textLink} href="#reset-password">{authCopy.signIn.forgotPassword}</a> })}
-                  <button className={styles.submitButton} type="submit" disabled={!signInValid}>{authCopy.signIn.submit}</button>
+                  <button
+                    className={styles.submitButton}
+                    type="submit"
+                    disabled={!signInValid || signInMutation.isPending}
+                    aria-busy={signInMutation.isPending || undefined}
+                  >
+                    {authCopy.signIn.submit}
+                  </button>
                 </form>
                 <AuthSocialButtons />
               </>

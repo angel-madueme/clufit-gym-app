@@ -38,6 +38,9 @@ export const authCopy = {
     text: "Verify your email to see your membership.",
     button: "Verify email",
   },
+  signOut: {
+    button: "Sign out",
+  },
   verifyModal: {
     title: "Verify your email",
     textTemplate: "Enter the 6-digit code we sent to {email}.",
@@ -103,6 +106,7 @@ export const authCopy = {
     invalidCode: "That code is not right. Check it and try again.",
     expiredCode: "That code has expired. Request a new one.",
     tooManyWrongCodes: "Too many wrong codes. Request a new one.",
+    invalidCredentials: "That email or password is not right. Check them and try again.",
   },
   verificationEmail: {
     subject: "Your Clufit verification code",
@@ -116,6 +120,13 @@ export const authCopy = {
     heading: "Welcome to Clufit",
     text: "Your account is ready. See your membership, check in and get answers from your gym anytime.",
     button: "Open Clufit",
+    footer: "Need help? Ask at the front desk.",
+  },
+  lockEmail: {
+    subject: "Someone tried to sign in to your Clufit account",
+    heading: "Your Clufit sign-in is paused",
+    text: "Too many wrong passwords were entered on your account, so Clufit paused sign-in to keep it safe. If it was you, try again later. If not, reset your password now.",
+    button: "Reset password",
     footer: "Need help? Ask at the front desk.",
   },
 } as const;

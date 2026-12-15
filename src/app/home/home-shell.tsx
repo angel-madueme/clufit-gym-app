@@ -1,5 +1,6 @@
 "use client";
 
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -26,8 +27,29 @@ interface HomeShellProps {
  */
 export function HomeShell({ email, emailVerified }: HomeShellProps) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { showSnackbar } = useSnackbar();
   const bannerButtonRef = useRef<HTMLButtonElement>(null);
+
+  const signOutMutation = useMutation({
+    mutationFn: async () => {
+      const response = await fetch("/api/auth/sign-out", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({}),
+      });
+      if (!response.ok) {
+        throw new Error("Sign out failed.");
+      }
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.clear();
+      router.push("/auth#sign-in");
+    },
+  });
 
   const [verifiedLocally, setVerifiedLocally] = useState(false);
   const verified = emailVerified || verifiedLocally;
@@ -70,6 +92,18 @@ export function HomeShell({ email, emailVerified }: HomeShellProps) {
         aria-hidden={modalOpen || undefined}
       >
         <h1 className={styles.visuallyHidden}>Home</h1>
+
+        <div className={styles.topBar}>
+          <button
+            type="button"
+            className={styles.signOutButton}
+            disabled={signOutMutation.isPending}
+            aria-busy={signOutMutation.isPending || undefined}
+            onClick={() => signOutMutation.mutate()}
+          >
+            {authCopy.signOut.button}
+          </button>
+        </div>
 
         {!verified ? (
           <section className={styles.banner} aria-label={authCopy.verifyBanner.button}>
