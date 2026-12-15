@@ -792,18 +792,109 @@ describe("Authentication views", () => {
     );
   });
 
-  it("confirms a valid reset email and links back to sign-in", async () => {
-    setHash("reset-password");
+  it("carries sign-in email into #reset-password, keeps form visible on confirmation, and links back to sign-in", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => {
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
     renderAuth();
+    const signInEmail = await screen.findByLabelText("Email");
+    change(signInEmail, "member@example.com");
+    fireEvent.click(screen.getByRole("link", { name: "Forgot password?" }));
+    window.history.replaceState(null, "", "/auth#reset-password");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+
     await screen.findByRole("heading", { name: "Reset your password" });
-    const email = await screen.findByLabelText("Email");
+    expect(window.location.search).toBe("");
+    const resetEmailInput = screen.getByLabelText("Email") as HTMLInputElement;
+    expect(resetEmailInput.value).toBe("member@example.com");
+
     const submit = screen.getByRole("button", { name: "Send reset link" });
-    expect(submit).toBeDisabled();
-    change(email, "member@example.com");
     expect(submit).toBeEnabled();
     fireEvent.click(submit);
-    expect(await screen.findByRole("status")).toHaveTextContent("Check your email");
-    expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute("href", "#sign-in");
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      authCopy.resetPassword.confirmation,
+    );
+    expect(screen.getByLabelText("Email")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to sign in" })).toHaveAttribute(
+      "href",
+      "#sign-in",
+    );
+  });
+
+  it("handles #set-password: strips token from URL, renders expired state when invalid, and saves password with snackbar on success", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url === "/api/auth/check-reset-token") {
+        return new Response(JSON.stringify({ valid: false }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    window.history.replaceState(null, "", "/auth?token=expired-tok#set-password");
+    render(
+      <AuthProviders>
+        <AuthScreen />
+      </AuthProviders>,
+    );
+
+    await screen.findByRole("heading", { name: authCopy.setPassword.title });
+    expect(window.location.search).toBe("");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      authCopy.errors.invalidResetToken,
+    );
+    expect(screen.queryByLabelText(authCopy.setPassword.passwordLabel)).toBeNull();
+    expect(
+      screen.getByRole("link", { name: authCopy.setPassword.requestNewLink }),
+    ).toHaveAttribute("href", "#reset-password");
+
+    fetchMock.mockImplementation(async (input) => {
+      const url = String(input);
+      if (url === "/api/auth/check-reset-token") {
+        return new Response(JSON.stringify({ valid: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+
+    window.history.replaceState(null, "", "/auth?token=valid-tok#set-password");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+
+    const passwordInput = await screen.findByLabelText(
+      authCopy.setPassword.passwordLabel,
+    );
+    expect(window.location.search).toBe("");
+
+    const saveButton = screen.getByRole("button", {
+      name: authCopy.setPassword.submit,
+    });
+    expect(saveButton).toBeDisabled();
+
+    change(passwordInput, "ValidPass1!");
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+
+    await screen.findByRole("heading", { name: authCopy.signIn.title });
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      authCopy.snackbar.passwordResetSuccess,
+    );
   });
 
   it("provides password visibility controls with pressed state", async () => {

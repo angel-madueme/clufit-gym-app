@@ -15,6 +15,11 @@
   letter-spacing: var(--type-body-small-letter-spacing);
 }
 
+.success {
+  background-color: var(--color-success-container);
+  color: var(--color-on-success-container);
+}
+
 .iconSlot {
   display: inline-flex;
   align-items: center;

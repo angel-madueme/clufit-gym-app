@@ -1,6 +1,6 @@
 "use client";
 
-import { CircleAlert } from "lucide-react";
+import { CheckCircle2, CircleAlert } from "lucide-react";
 import { useEffect, useRef } from "react";
 import styles from "./error-alert.module.css";
 
@@ -8,17 +8,19 @@ interface AuthErrorAlertProps {
   id: string;
   message?: string;
   live?: "assertive" | "polite";
+  variant?: "error" | "success";
 }
 
 /**
  * Reusable form-level alert container (left-aligned icon and text).
- * Announces with role="alert" by default (or role="status" when polite) without moving focus
+ * Announces with role="alert" by default (or role="status" when polite/success) without moving focus
  * and scrolls into view only if clipped.
  */
 export function AuthErrorAlert({
   id,
   message,
-  live = "assertive",
+  live,
+  variant = "error",
 }: AuthErrorAlertProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
@@ -55,17 +57,22 @@ export function AuthErrorAlert({
     return null;
   }
 
+  const effectiveLive = live ?? (variant === "success" ? "polite" : "assertive");
+  const Icon = variant === "success" ? CheckCircle2 : CircleAlert;
+
   return (
     <div
       id={id}
       ref={containerRef}
-      className={styles.alert}
-      role={live === "polite" ? "status" : "alert"}
-      aria-live={live === "polite" ? "polite" : undefined}
-      aria-atomic={live === "polite" ? "true" : undefined}
+      className={
+        variant === "success" ? `${styles.alert} ${styles.success}` : styles.alert
+      }
+      role={effectiveLive === "polite" ? "status" : "alert"}
+      aria-live={effectiveLive === "polite" ? "polite" : undefined}
+      aria-atomic={effectiveLive === "polite" ? "true" : undefined}
     >
       <span className={styles.iconSlot} aria-hidden="true">
-        <CircleAlert className={styles.icon} />
+        <Icon className={styles.icon} />
       </span>
       <span>{message}</span>
     </div>

@@ -278,4 +278,42 @@ describe("Auth accessibility readiness", () => {
     });
     expect(signInErrorScan.violations).toEqual([]);
   });
+
+  it("passes axe checks on #set-password valid and expired states", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () =>
+      new Response(JSON.stringify({ valid: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    window.history.replaceState(null, "", "/auth?token=valid-tok#set-password");
+    render(
+      <AuthProviders>
+        <AuthScreen />
+      </AuthProviders>,
+    );
+
+    await screen.findByLabelText(authCopy.setPassword.passwordLabel);
+    const validScan = await axe.run(document, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(validScan.violations).toEqual([]);
+
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ valid: false }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    window.history.replaceState(null, "", "/auth?token=expired-tok#set-password");
+    fireEvent(window, new HashChangeEvent("hashchange"));
+
+    await screen.findByRole("alert");
+    const expiredScan = await axe.run(document, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(expiredScan.violations).toEqual([]);
+  });
 });

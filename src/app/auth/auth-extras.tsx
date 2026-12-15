@@ -37,8 +37,12 @@ export function AuthConsent() {
   );
 }
 
-export function AuthSwapLine({ view }: { view: "sign-in" | "sign-up" | "reset-password" }) {
-  if (view === "reset-password") {
+export function AuthSwapLine({
+  view,
+}: {
+  view: "sign-in" | "sign-up" | "reset-password" | "set-password";
+}) {
+  if (view === "reset-password" || view === "set-password") {
     return <div className={styles.swapLine}><a href="#sign-in">{authCopy.resetPassword.back}</a></div>;
   }
   const copy = view === "sign-in" ? authCopy.signIn : authCopy.signUp;

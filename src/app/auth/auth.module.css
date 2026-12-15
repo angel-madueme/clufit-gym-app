@@ -179,6 +179,54 @@
   pointer-events: none;
 }
 
+.expiredActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+}
+
+.requestNewLink {
+  align-self: flex-start;
+  color: var(--color-primary);
+  text-decoration: none;
+  font-family: var(--type-label-large-emphasized-font-family);
+  font-size: var(--type-label-large-emphasized-font-size);
+  font-weight: var(--type-label-large-emphasized-font-weight);
+  line-height: var(--type-label-large-emphasized-line-height);
+  letter-spacing: var(--type-label-large-emphasized-letter-spacing);
+}
+
+.requestNewLink:hover,
+.requestNewLink:focus-visible {
+  color: var(--color-primary);
+}
+
+.requestNewLink:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@keyframes authViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-sm));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.viewEnter {
+  animation: authViewEnter var(--motion-duration-base) var(--motion-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewEnter {
+    animation: none;
+  }
+}
+
 @media (forced-colors: active) {
   .divider, .consent, .swapLine { color: CanvasText; }
   .submitButton, .submitButton:disabled, .socialButton {
@@ -188,8 +236,8 @@
     box-shadow: none;
   }
   .submitButton:disabled { color: GrayText; }
-  .swapLine a { color: LinkText; }
-  .swapLine a:focus-visible { outline-color: Highlight; }
+  .swapLine a, .requestNewLink { color: LinkText; }
+  .swapLine a:focus-visible, .requestNewLink:focus-visible { outline-color: Highlight; }
   .divider::before, .divider::after { background-color: CanvasText; }
 }
 

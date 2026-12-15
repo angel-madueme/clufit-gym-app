@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import { SiteWordmark } from "@/app/(marketing)/site-wordmark";
+import { useSnackbar } from "@/app/components/snackbar-provider";
 import { authCopy } from "@/content/auth-copy";
 import { AuthField } from "./auth-field";
 import { AuthConsent, AuthSocialButtons, AuthSwapLine } from "./auth-extras";
@@ -76,6 +77,52 @@ class SignInRequestError extends Error {
   }
 }
 
+class ForgotPasswordRequestError extends Error {
+  constructor(message: string) {
+    super(message);
+  }
+}
+
+export interface ResetPasswordErrorTarget {
+  target: "form" | "password" | "expired";
+  message: string;
+}
+
+class ResetPasswordRequestError extends Error {
+  readonly target: "form" | "password" | "expired";
+
+  constructor(error: ResetPasswordErrorTarget) {
+    super(error.message);
+    this.target = error.target;
+  }
+}
+
+export function mapForgotPasswordErrorResponse(
+  status: number,
+  body: { code?: unknown } | null,
+): string {
+  if (status === 429 || body?.code === "RATE_LIMITED") {
+    return authCopy.errors.rateLimited;
+  }
+  return authCopy.errors.generic;
+}
+
+export function mapResetPasswordErrorResponse(
+  status: number,
+  body: { code?: unknown } | null,
+): ResetPasswordErrorTarget {
+  if (status === 429 || body?.code === "RATE_LIMITED") {
+    return { target: "form", message: authCopy.errors.rateLimited };
+  }
+  if (body?.code === "BREACHED_PASSWORD") {
+    return { target: "password", message: authCopy.errors.breachedPassword };
+  }
+  if (body?.code === "INVALID_TOKEN") {
+    return { target: "expired", message: authCopy.errors.invalidResetToken };
+  }
+  return { target: "form", message: authCopy.errors.generic };
+}
+
 /**
  * Maps sign-in HTTP status and machine error codes to approved UI messages.
  * Shows INVALID_CREDENTIALS only for INVALID_CREDENTIALS, rate-limit copy for 429/RATE_LIMITED,
@@ -118,21 +165,36 @@ export function mapSignUpErrorResponse(
 
 export function AuthScreen() {
   const router = useRouter();
+  const { showSnackbar } = useSnackbar();
   const [view, setView] = useState<AuthView>("sign-in");
   const [hashResolved, setHashResolved] = useState(false);
   const [values, setValues] = useState<FieldValues>(INITIAL_VALUES);
   const [touched, setTouched] = useState<Partial<Record<AuthFieldName, boolean>>>({});
   const [emailStarted, setEmailStarted] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
-  const [complete, setComplete] = useState(false);
   const [signInError, setSignInError] = useState<string | undefined>(undefined);
   const [signUpError, setSignUpError] = useState<string | undefined>(undefined);
+  const [forgotPasswordError, setForgotPasswordError] = useState<
+    string | undefined
+  >(undefined);
+  const [forgotPasswordConfirmed, setForgotPasswordConfirmed] = useState(false);
+  const [setPasswordToken, setSetPasswordToken] = useState<string | null>(null);
+  const [tokenStatus, setTokenStatus] = useState<
+    "idle" | "checking" | "valid" | "invalid"
+  >("idle");
+  const [setPasswordError, setSetPasswordError] = useState<string | undefined>(
+    undefined,
+  );
+  const [setPasswordSubmitAttempted, setSetPasswordSubmitAttempted] =
+    useState(false);
   const [passwordServerError, setPasswordServerError] = useState<string | undefined>(
     undefined,
   );
   const [signUpSubmitAttempted, setSignUpSubmitAttempted] = useState(false);
   const [checklistAnnouncement, setChecklistAnnouncement] = useState("");
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const carriedEmailRef = useRef("");
+  const activeTokenCheckRef = useRef(0);
 
   const signInMutation = useMutation({
     mutationFn: async (payload: SignInPayload) => {
@@ -225,31 +287,177 @@ export function AuthScreen() {
     },
   });
 
+  const forgotPasswordMutation = useMutation({
+    mutationFn: async (payload: { email: string }) => {
+      let response: Response;
+      try {
+        response = await fetch("/api/auth/forgot-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      } catch (error: unknown) {
+        void error;
+        throw new ForgotPasswordRequestError(authCopy.errors.generic);
+      }
+
+      const body = (await response.json().catch(() => null)) as
+        | { ok?: boolean; code?: unknown }
+        | null;
+
+      if (!response.ok) {
+        throw new ForgotPasswordRequestError(
+          mapForgotPasswordErrorResponse(response.status, body),
+        );
+      }
+
+      return body;
+    },
+    onSuccess: () => {
+      setForgotPasswordError(undefined);
+      setForgotPasswordConfirmed(true);
+    },
+    onError: (error) => {
+      setForgotPasswordConfirmed(false);
+      setForgotPasswordError(
+        error instanceof ForgotPasswordRequestError
+          ? error.message
+          : authCopy.errors.generic,
+      );
+    },
+  });
+
+  const setPasswordMutation = useMutation({
+    mutationFn: async (payload: { token: string; password: string }) => {
+      let response: Response;
+      try {
+        response = await fetch("/api/auth/reset-password", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      } catch (error: unknown) {
+        void error;
+        throw new ResetPasswordRequestError({
+          target: "form",
+          message: authCopy.errors.generic,
+        });
+      }
+
+      const body = (await response.json().catch(() => null)) as
+        | { ok?: boolean; code?: unknown }
+        | null;
+
+      if (!response.ok) {
+        throw new ResetPasswordRequestError(
+          mapResetPasswordErrorResponse(response.status, body),
+        );
+      }
+
+      return body;
+    },
+  });
+
   const { reset: resetSignInMutation } = signInMutation;
   const { reset: resetSignUpMutation } = signUpMutation;
+  const { reset: resetForgotPasswordMutation } = forgotPasswordMutation;
+  const { reset: resetSetPasswordMutation } = setPasswordMutation;
 
   const resolveLocation = useCallback(() => {
     const nextView = viewFromHash(window.location.hash);
+    const carriedEmail =
+      nextView === "reset-password" ? carriedEmailRef.current : "";
+    carriedEmailRef.current = "";
+
     setHashResolved(true);
-    setValues(INITIAL_VALUES);
+    setValues(
+      carriedEmail
+        ? { ...INITIAL_VALUES, email: carriedEmail }
+        : INITIAL_VALUES,
+    );
     setTouched({});
     setEmailStarted(false);
     setPasswordVisible(false);
-    setComplete(false);
     setSignInError(undefined);
     setSignUpError(undefined);
+    setForgotPasswordError(undefined);
+    setForgotPasswordConfirmed(false);
+    setSetPasswordError(undefined);
+    setSetPasswordSubmitAttempted(false);
     setPasswordServerError(undefined);
     setSignUpSubmitAttempted(false);
     setChecklistAnnouncement("");
     resetSignInMutation();
     resetSignUpMutation();
+    resetForgotPasswordMutation();
+    resetSetPasswordMutation();
+
     if (!nextView) {
+      activeTokenCheckRef.current += 1;
+      setSetPasswordToken(null);
+      setTokenStatus("idle");
       window.history.replaceState(null, "", `${window.location.pathname}#sign-in`);
       setView("sign-in");
       return;
     }
+
+    if (nextView === "set-password") {
+      const params = new URLSearchParams(window.location.search);
+      const rawToken = params.get("token")?.trim() ?? "";
+      if (window.location.search) {
+        window.history.replaceState(
+          null,
+          "",
+          `${window.location.pathname}#set-password`,
+        );
+      }
+      setView("set-password");
+
+      const checkId = activeTokenCheckRef.current + 1;
+      activeTokenCheckRef.current = checkId;
+
+      if (!rawToken) {
+        setSetPasswordToken(null);
+        setTokenStatus("invalid");
+        return;
+      }
+
+      setSetPasswordToken(rawToken);
+      setTokenStatus("checking");
+      void (async () => {
+        try {
+          const response = await fetch("/api/auth/check-reset-token", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ token: rawToken }),
+          });
+          const body = (await response.json().catch(() => null)) as
+            | { valid?: boolean }
+            | null;
+          if (activeTokenCheckRef.current !== checkId) {
+            return;
+          }
+          setTokenStatus(response.ok && body?.valid === true ? "valid" : "invalid");
+        } catch {
+          if (activeTokenCheckRef.current !== checkId) {
+            return;
+          }
+          setTokenStatus("invalid");
+        }
+      })();
+      return;
+    }
+
+    activeTokenCheckRef.current += 1;
+    setSetPasswordToken(null);
+    setTokenStatus("idle");
     setView(nextView);
-  }, [resetSignInMutation, resetSignUpMutation]);
+  }, [
+    resetForgotPasswordMutation,
+    resetSetPasswordMutation,
+    resetSignInMutation,
+    resetSignUpMutation,
+  ]);
 
   useEffect(() => {
     const initialRead = window.setTimeout(resolveLocation, 0);
@@ -280,6 +488,15 @@ export function AuthScreen() {
     }
     if (signUpError) {
       setSignUpError(undefined);
+    }
+    if (forgotPasswordError) {
+      setForgotPasswordError(undefined);
+    }
+    if (forgotPasswordConfirmed) {
+      setForgotPasswordConfirmed(false);
+    }
+    if (setPasswordError) {
+      setSetPasswordError(undefined);
     }
   };
 
@@ -322,6 +539,7 @@ export function AuthScreen() {
     true,
   );
   const resetValid = isValid(["email"]);
+  const setPasswordValid = isValid(["password"], true);
 
   const submitSignIn = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -356,7 +574,63 @@ export function AuthScreen() {
 
   const submitReset = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (resetValid) setComplete(true);
+    if (!resetValid || forgotPasswordMutation.isPending) return;
+    setForgotPasswordError(undefined);
+    setForgotPasswordConfirmed(false);
+    forgotPasswordMutation.mutate({ email: values.email });
+  };
+
+  const submitSetPassword = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setSetPasswordSubmitAttempted(true);
+    if (!setPasswordValid) {
+      setChecklistAnnouncement(
+        formatPasswordChecklistAnnouncement(values.password),
+      );
+      return;
+    }
+    if (!setPasswordToken || setPasswordMutation.isPending) return;
+    setSetPasswordError(undefined);
+    setPasswordServerError(undefined);
+    setPasswordMutation.mutate(
+      { token: setPasswordToken, password: values.password },
+      {
+        onSuccess: () => {
+          setSetPasswordError(undefined);
+          setPasswordServerError(undefined);
+          setSetPasswordToken(null);
+          showSnackbar(authCopy.snackbar.passwordResetSuccess);
+          window.history.replaceState(
+            null,
+            "",
+            `${window.location.pathname}#sign-in`,
+          );
+          resolveLocation();
+        },
+        onError: (error) => {
+          if (error instanceof ResetPasswordRequestError) {
+            if (error.target === "expired") {
+              setSetPasswordError(undefined);
+              setPasswordServerError(undefined);
+              setSetPasswordToken(null);
+              setTokenStatus("invalid");
+            } else if (error.target === "password") {
+              setSetPasswordError(undefined);
+              setPasswordServerError(error.message);
+            } else {
+              setPasswordServerError(undefined);
+              setSetPasswordError(error.message);
+            }
+          } else {
+            setPasswordServerError(undefined);
+            setSetPasswordError(authCopy.errors.generic);
+          }
+          setChecklistAnnouncement(
+            formatPasswordChecklistAnnouncement(values.password),
+          );
+        },
+      },
+    );
   };
 
   const field = (
@@ -416,7 +690,9 @@ export function AuthScreen() {
       ? authCopy.signIn.title
       : view === "sign-up"
         ? authCopy.signUp.title
-        : authCopy.resetPassword.title;
+        : view === "set-password"
+          ? authCopy.setPassword.title
+          : authCopy.resetPassword.title;
 
   return (
     <main className={layoutStyles.page}>
@@ -443,7 +719,20 @@ export function AuthScreen() {
                 <form className={styles.form} onSubmit={submitSignIn} noValidate>
                   <AuthErrorAlert id="sign-in-form-error" message={signInError} />
                   {field("email", authCopy.signIn.emailLabel, authCopy.signIn.emailPlaceholder, "email", Mail, { type: "email", inputMode: "email" })}
-                  {field("password", authCopy.signIn.passwordLabel, authCopy.signIn.passwordPlaceholder, "current-password", Lock, { type: "password", labelAction: <a className={styles.textLink} href="#reset-password">{authCopy.signIn.forgotPassword}</a> })}
+                  {field("password", authCopy.signIn.passwordLabel, authCopy.signIn.passwordPlaceholder, "current-password", Lock, {
+                    type: "password",
+                    labelAction: (
+                      <a
+                        className={styles.textLink}
+                        href="#reset-password"
+                        onClick={() => {
+                          carriedEmailRef.current = values.email;
+                        }}
+                      >
+                        {authCopy.signIn.forgotPassword}
+                      </a>
+                    ),
+                  })}
                   <button
                     className={styles.submitButton}
                     type="submit"
@@ -495,17 +784,95 @@ export function AuthScreen() {
             ) : null}
 
             {view === "reset-password" ? (
-              <>
+              <div key="reset-password" className={styles.viewEnter}>
                 <p className={layoutStyles.supporting}>{authCopy.resetPassword.supporting}</p>
-                {complete ? (
-                  <p className={styles.confirmation} role="status">{authCopy.resetPassword.confirmation}</p>
+                <form className={styles.form} onSubmit={submitReset} noValidate>
+                  {forgotPasswordConfirmed ? (
+                    <AuthErrorAlert
+                      id="reset-password-confirmation"
+                      variant="success"
+                      message={authCopy.resetPassword.confirmation}
+                    />
+                  ) : (
+                    <AuthErrorAlert
+                      id="reset-password-form-error"
+                      message={forgotPasswordError}
+                    />
+                  )}
+                  {field("email", authCopy.resetPassword.emailLabel, authCopy.resetPassword.emailPlaceholder, "email", Mail, { type: "email", inputMode: "email" })}
+                  <button
+                    className={styles.submitButton}
+                    type="submit"
+                    disabled={!resetValid || forgotPasswordMutation.isPending}
+                    aria-busy={forgotPasswordMutation.isPending || undefined}
+                  >
+                    {authCopy.resetPassword.submit}
+                  </button>
+                </form>
+              </div>
+            ) : null}
+
+            {view === "set-password" ? (
+              <div key="set-password" className={styles.viewEnter}>
+                {tokenStatus === "invalid" ? (
+                  <div className={styles.expiredActions}>
+                    <AuthErrorAlert
+                      id="set-password-expired-error"
+                      message={authCopy.errors.invalidResetToken}
+                    />
+                    <a className={styles.requestNewLink} href="#reset-password">
+                      {authCopy.setPassword.requestNewLink}
+                    </a>
+                  </div>
+                ) : tokenStatus === "valid" ? (
+                  <>
+                    <p className={layoutStyles.supporting}>
+                      {authCopy.setPassword.supporting}
+                    </p>
+                    <form className={styles.form} onSubmit={submitSetPassword} noValidate>
+                      <AuthErrorAlert
+                        id="set-password-form-error"
+                        message={setPasswordError}
+                      />
+                      {field(
+                        "password",
+                        authCopy.setPassword.passwordLabel,
+                        authCopy.setPassword.passwordPlaceholder,
+                        "new-password",
+                        Lock,
+                        {
+                          type: "password",
+                          signUpPassword: true,
+                          describedByIds: ["set-password-checklist"],
+                          belowInput: (
+                            <PasswordChecklist
+                              id="set-password-checklist"
+                              password={values.password}
+                              showErrors={Boolean(
+                                touched.password || setPasswordSubmitAttempted,
+                              )}
+                              announcement={checklistAnnouncement}
+                              announcementId="set-password-checklist-announcement"
+                            />
+                          ),
+                        },
+                      )}
+                      <button
+                        className={styles.submitButton}
+                        type="submit"
+                        disabled={!setPasswordValid || setPasswordMutation.isPending}
+                        aria-busy={setPasswordMutation.isPending || undefined}
+                      >
+                        {authCopy.setPassword.submit}
+                      </button>
+                    </form>
+                  </>
                 ) : (
-                  <form className={styles.form} onSubmit={submitReset} noValidate>
-                    {field("email", authCopy.resetPassword.emailLabel, authCopy.resetPassword.emailPlaceholder, "email", Mail, { type: "email", inputMode: "email" })}
-                    <button className={styles.submitButton} type="submit" disabled={!resetValid}>{authCopy.resetPassword.submit}</button>
-                  </form>
+                  <p className={layoutStyles.supporting}>
+                    {authCopy.setPassword.supporting}
+                  </p>
                 )}
-              </>
+              </div>
             ) : null}
           </div>
           <AuthSwapLine view={view} />

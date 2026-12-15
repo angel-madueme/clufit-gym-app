@@ -31,11 +31,14 @@ export {
   type SignUpInput,
 };
 
-export type AuthView = "sign-in" | "sign-up" | "reset-password";
+export type AuthView = "sign-in" | "sign-up" | "reset-password" | "set-password";
 
 export function viewFromHash(hash: string): AuthView | undefined {
   const value = hash.slice(1);
-  return value === "sign-in" || value === "sign-up" || value === "reset-password"
+  return value === "sign-in" ||
+    value === "sign-up" ||
+    value === "reset-password" ||
+    value === "set-password"
     ? value
     : undefined;
 }
