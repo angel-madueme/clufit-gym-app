@@ -20,8 +20,10 @@ The approved sign-up supporting line is "Link your gym card to access your membe
 | Where | Exact text |
 |-------|-----------|
 | Sign-up refusal (no match, member already has an account, or email already used) | "No membership matches these details. The front desk can check your record and get you signed up." |
+| Wrong email or password at sign-in | "That email or password is not right. Check them and try again." |
+| Sign-out button label | "Sign out" |
 | Breached password | "This password is not safe to use because it has leaked online. Choose a different one to keep your account safe." |
-| Rate limit | "Too many attempts. Wait a little while, then try again." |
+| Rate limit (and locked account at sign-in) | "Too many attempts. Wait a little while, then try again." |
 | Generic auth error | "Something went wrong on our side. Try again in a moment." |
 | Password checklist heading | "Your password must contain:" |
 | Password checklist items (in order) | "At least 8 characters", "An uppercase letter", "A lowercase letter", "A number", "A symbol" |
@@ -50,6 +52,11 @@ The approved sign-up supporting line is "Link your gym card to access your membe
 | Welcome email body text | "Your account is ready. See your membership, check in and get answers from your gym anytime." |
 | Welcome email button | "Open Clufit" |
 | Welcome email footer | "Need help? Ask at the front desk." |
+| Lock email subject | "Someone tried to sign in to your Clufit account" |
+| Lock email heading | "Your Clufit sign-in is paused" |
+| Lock email body text | "Too many wrong passwords were entered on your account, so Clufit paused sign-in to keep it safe. If it was you, try again later. If not, reset your password now." |
+| Lock email button | "Reset password" |
+| Lock email footer | "Need help? Ask at the front desk." |
 
 - The strings below are fixed. Never reword them, shorten them or add to them. Why: wording on money and refusals has trust and legal weight, and the owner approved this wording.
 - Words in capitals are filled in by code: NAME, DATE, AMOUNT, PERIOD, TIER, GRACE_END. AMOUNT reads like "15,000 naira" (FR-26). PERIOD is a month name such as "July". DATE and time follow the format rule below. Why: a guessed format may confuse members.
