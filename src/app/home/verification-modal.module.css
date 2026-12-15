@@ -12,6 +12,10 @@
   transition: opacity var(--motion-duration-base) var(--motion-ease-out);
 }
 
+.overlay:focus {
+  outline: none;
+}
+
 .overlayOpen {
   opacity: var(--opacity-legal-view-visible);
 }
@@ -20,24 +24,24 @@
   opacity: var(--opacity-legal-view-hidden);
 }
 
-.dialog {
+.modalContainer {
   width: 100%;
   max-width: var(--layout-headline-max-width);
   margin: auto;
-  transform: translateY(var(--motion-distance-sm));
+  transform: translateY(var(--motion-distance-sm)) scale(var(--opacity-dot-grid-hover));
   opacity: var(--opacity-legal-view-hidden);
   transition:
     transform var(--motion-duration-base) var(--motion-ease-out),
     opacity var(--motion-duration-base) var(--motion-ease-out);
 }
 
-.dialogOpen {
-  transform: translateY(var(--space-00));
+.modalContainerOpen {
+  transform: translateY(var(--space-00)) scale(var(--opacity-legal-view-visible));
   opacity: var(--opacity-legal-view-visible);
 }
 
-.dialogClosing {
-  transform: translateY(var(--motion-distance-sm));
+.modalContainerClosing {
+  transform: translateY(var(--motion-distance-sm)) scale(var(--opacity-dot-grid-hover));
   opacity: var(--opacity-legal-view-hidden);
 }
 
@@ -117,6 +121,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+.otpBox:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
 .otpBox:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
@@ -132,23 +141,14 @@
 }
 
 .resendBar {
-  display: grid;
+  display: flex;
   align-items: center;
-  justify-items: center;
+  justify-content: center;
+  min-height: var(--sizing-target-minimum-preferred);
 }
 
-.resendState {
-  grid-area: 1 / 1;
-  transition: opacity var(--motion-duration-fast) var(--motion-ease-out);
-}
-
-.resendHidden {
-  opacity: var(--opacity-legal-view-hidden);
-  pointer-events: none;
-}
-
-.resendVisible {
-  opacity: var(--opacity-legal-view-visible);
+.resendEnter {
+  animation: resendEnter var(--motion-duration-fast) var(--motion-ease-out) both;
 }
 
 .countdownTime {
@@ -183,6 +183,17 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+@keyframes resendEnter {
+  from {
+    opacity: var(--opacity-legal-view-hidden);
+    transform: translateY(var(--motion-distance-sm));
+  }
+  to {
+    opacity: var(--opacity-legal-view-visible);
+    transform: translateY(var(--space-00));
+  }
+}
+
 @keyframes otpShake {
   0%,
   100% {
@@ -214,19 +225,31 @@
 
 @media (prefers-reduced-motion: reduce) {
   .overlay,
-  .dialog,
-  .resendState {
+  .modalContainer {
     transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
   }
 
-  .dialog,
-  .dialogOpen,
-  .dialogClosing {
+  .modalContainer,
+  .modalContainerOpen,
+  .modalContainerClosing {
     transform: none;
+  }
+
+  .resendEnter {
+    animation: resendFadeOnly var(--motion-duration-fast) var(--motion-ease-out) both;
   }
 
   .otpRowShake {
     animation: none;
+  }
+}
+
+@keyframes resendFadeOnly {
+  from {
+    opacity: var(--opacity-legal-view-hidden);
+  }
+  to {
+    opacity: var(--opacity-legal-view-visible);
   }
 }
 
@@ -235,6 +258,11 @@
     border-color: CanvasText;
     background-color: Canvas;
     color: CanvasText;
+  }
+
+  .otpBox:disabled {
+    border-color: GrayText;
+    color: GrayText;
   }
 
   .otpBox:focus-visible,

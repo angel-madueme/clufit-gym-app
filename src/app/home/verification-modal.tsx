@@ -28,7 +28,6 @@ const SHAKE_DURATION_MS = 320;
 interface VerificationModalProps {
   isOpen: boolean;
   email: string;
-  initialResendAfterIso: string | null;
   onClose: () => void;
   onClosed: () => void;
   onVerified: () => void;
@@ -39,7 +38,7 @@ interface VerifyResponsePayload {
   code?: string;
 }
 
-interface ResendResponsePayload {
+interface CodeActionResponsePayload {
   ok?: boolean;
   alreadyVerified?: boolean;
   resendAfter?: string;
@@ -83,14 +82,46 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
   );
 }
 
+async function postCodeAction(
+  endpoint: "/api/auth/request-code" | "/api/auth/resend-code",
+) {
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({}),
+  });
+
+  let payload: CodeActionResponsePayload | null = null;
+  try {
+    payload = (await response.json()) as CodeActionResponsePayload;
+  } catch {
+    payload = null;
+  }
+
+  if (!response.ok) {
+    return {
+      ok: false as const,
+      status: response.status,
+      code: payload?.code ?? "INTERNAL_ERROR",
+    };
+  }
+
+  return {
+    ok: true as const,
+    alreadyVerified: Boolean(payload?.alreadyVerified),
+    resendAfter: payload?.resendAfter ?? null,
+  };
+}
+
 /**
- * Dynamic email verification dialog with 6-digit OTP boxes, server-derived resend countdown,
- * focus trap, and hosted snack bar slot.
+ * Dynamic email verification dialog with 6-digit OTP boxes, request-on-open idempotency,
+ * single-node countdown/resend swap, focus trap, and viewport-positioned dialog snack bar.
  */
 export function VerificationModal({
   isOpen,
   email,
-  initialResendAfterIso,
   onClose,
   onClosed,
   onVerified,
@@ -107,6 +138,7 @@ export function VerificationModal({
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const shakeTimerRef = useRef<number | null>(null);
   const exitTimerRef = useRef<number | null>(null);
+  const requestedOpenRef = useRef(false);
 
   const [entered, setEntered] = useState(false);
   const [digits, setDigits] = useState<string[]>(() =>
@@ -114,13 +146,10 @@ export function VerificationModal({
   );
   const [formError, setFormError] = useState<string | undefined>();
   const [hasCodeError, setHasCodeError] = useState(false);
+  const [challengeBlocked, setChallengeBlocked] = useState(false);
   const [isShaking, setIsShaking] = useState(false);
-  const [resendAfterOverride, setResendAfterOverride] = useState<string | null>(
-    null,
-  );
+  const [resendAfterIso, setResendAfterIso] = useState<string | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
-
-  const resendAfterIso = resendAfterOverride ?? initialResendAfterIso;
 
   const remainingSeconds = useMemo(
     () => computeRemainingSeconds(resendAfterIso, nowMs),
@@ -142,13 +171,52 @@ export function VerificationModal({
     };
   }, [isOpen, remainingSeconds]);
 
+  const requestCodeMutation = useMutation({
+    mutationFn: () => postCodeAction("/api/auth/request-code"),
+    onSuccess: (result) => {
+      if (!result.ok) {
+        setFormError(
+          result.status === 429 || result.code === "RATE_LIMITED"
+            ? authCopy.errors.rateLimited
+            : authCopy.errors.generic,
+        );
+        return;
+      }
+
+      if (result.alreadyVerified) {
+        onVerified();
+        return;
+      }
+
+      setFormError(undefined);
+      if (result.resendAfter) {
+        setResendAfterIso(result.resendAfter);
+        setNowMs(Date.now());
+      }
+
+      window.requestAnimationFrame(() => {
+        inputRefs.current[0]?.focus();
+      });
+    },
+    onError: () => {
+      setFormError(authCopy.errors.generic);
+    },
+  });
+
+  const { mutate: requestCodeMutate } = requestCodeMutation;
+
   useEffect(() => {
     if (isOpen) {
       registerModalHost(snackbarHostRef.current);
       const frame = window.requestAnimationFrame(() => {
         setEntered(true);
-        inputRefs.current[0]?.focus();
+        dialogRef.current?.focus();
       });
+
+      if (!requestedOpenRef.current) {
+        requestedOpenRef.current = true;
+        requestCodeMutate();
+      }
 
       const previousOverflow = document.body.style.overflow;
       document.body.style.overflow = "hidden";
@@ -160,6 +228,7 @@ export function VerificationModal({
       };
     }
 
+    requestedOpenRef.current = false;
     registerModalHost(null);
 
     if (reducedMotion) {
@@ -178,7 +247,7 @@ export function VerificationModal({
         exitTimerRef.current = null;
       }
     };
-  }, [isOpen, reducedMotion, registerModalHost, onClosed]);
+  }, [isOpen, reducedMotion, registerModalHost, onClosed, requestCodeMutate]);
 
   useEffect(() => {
     return () => {
@@ -246,6 +315,7 @@ export function VerificationModal({
       if (result.ok) {
         setFormError(undefined);
         setHasCodeError(false);
+        setChallengeBlocked(false);
         onVerified();
         return;
       }
@@ -267,16 +337,16 @@ export function VerificationModal({
       if (result.code === "EXPIRED_CODE") {
         setFormError(authCopy.errors.expiredCode);
         setHasCodeError(true);
-        clearDigitsAndFocusFirst();
-        triggerShake();
+        setChallengeBlocked(true);
+        setDigits(Array.from({ length: CODE_LENGTH }, () => ""));
         return;
       }
 
       if (result.code === "TOO_MANY_ATTEMPTS") {
         setFormError(authCopy.errors.tooManyWrongCodes);
         setHasCodeError(true);
-        clearDigitsAndFocusFirst();
-        triggerShake();
+        setChallengeBlocked(true);
+        setDigits(Array.from({ length: CODE_LENGTH }, () => ""));
         return;
       }
 
@@ -290,36 +360,7 @@ export function VerificationModal({
   });
 
   const resendMutation = useMutation({
-    mutationFn: async () => {
-      const response = await fetch("/api/auth/resend-code", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({}),
-      });
-
-      let payload: ResendResponsePayload | null = null;
-      try {
-        payload = (await response.json()) as ResendResponsePayload;
-      } catch {
-        payload = null;
-      }
-
-      if (!response.ok) {
-        return {
-          ok: false as const,
-          status: response.status,
-          code: payload?.code ?? "INTERNAL_ERROR",
-        };
-      }
-
-      return {
-        ok: true as const,
-        alreadyVerified: Boolean(payload?.alreadyVerified),
-        resendAfter: payload?.resendAfter ?? null,
-      };
-    },
+    mutationFn: () => postCodeAction("/api/auth/resend-code"),
     onSuccess: (result) => {
       if (!result.ok) {
         if (result.status === 429 || result.code === "RATE_LIMITED") {
@@ -337,11 +378,16 @@ export function VerificationModal({
 
       setFormError(undefined);
       setHasCodeError(false);
+      setChallengeBlocked(false);
+      setDigits(Array.from({ length: CODE_LENGTH }, () => ""));
       if (result.resendAfter) {
-        setResendAfterOverride(result.resendAfter);
+        setResendAfterIso(result.resendAfter);
         setNowMs(Date.now());
       }
       showSnackbar(authCopy.snackbar.resendSuccess);
+      window.requestAnimationFrame(() => {
+        inputRefs.current[0]?.focus();
+      });
     },
     onError: () => {
       setFormError(authCopy.errors.generic);
@@ -394,6 +440,7 @@ export function VerificationModal({
     };
   }, [isOpen, onClose]);
 
+  const inputsDisabled = requestCodeMutation.isPending || challengeBlocked;
   const joinedCode = digits.join("");
   const supportingText = authCopy.verifyModal.textTemplate.replace(
     "{email}",
@@ -401,6 +448,10 @@ export function VerificationModal({
   );
 
   function handleDigitChange(index: number, rawValue: string) {
+    if (inputsDisabled) {
+      return;
+    }
+
     const cleaned = rawValue.replace(/\D/g, "");
     setFormError(undefined);
     setHasCodeError(false);
@@ -445,6 +496,10 @@ export function VerificationModal({
     index: number,
     event: KeyboardEvent<HTMLInputElement>,
   ) {
+    if (inputsDisabled) {
+      return;
+    }
+
     if (event.key === "Backspace") {
       if (digits[index]) {
         setDigits((prev) => {
@@ -488,6 +543,10 @@ export function VerificationModal({
     index: number,
     event: ClipboardEvent<HTMLInputElement>,
   ) {
+    if (inputsDisabled) {
+      return;
+    }
+
     const pastedDigits = event.clipboardData
       .getData("text")
       .replace(/\D/g, "")
@@ -520,7 +579,11 @@ export function VerificationModal({
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (joinedCode.length !== CODE_LENGTH || verifyMutation.isPending) {
+    if (
+      inputsDisabled ||
+      joinedCode.length !== CODE_LENGTH ||
+      verifyMutation.isPending
+    ) {
       return;
     }
     verifyMutation.mutate(joinedCode);
@@ -528,6 +591,12 @@ export function VerificationModal({
 
   return (
     <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby={titleId}
+      aria-describedby={descriptionId}
+      tabIndex={-1}
       className={`${styles.overlay} ${
         isOpen && entered ? styles.overlayOpen : styles.overlayClosing
       }`}
@@ -538,13 +607,10 @@ export function VerificationModal({
       }}
     >
       <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={titleId}
-        aria-describedby={descriptionId}
-        className={`${styles.dialog} ${
-          isOpen && entered ? styles.dialogOpen : styles.dialogClosing
+        className={`${layoutStyles.frame} ${styles.modalContainer} ${
+          isOpen && entered
+            ? styles.modalContainerOpen
+            : styles.modalContainerClosing
         }`}
         onTransitionEnd={(event) => {
           if (!isOpen && event.currentTarget === event.target) {
@@ -556,103 +622,100 @@ export function VerificationModal({
           }
         }}
       >
-        <div className={layoutStyles.frame}>
-          <div className={`${layoutStyles.card} ${styles.modalCard}`}>
-            <button
-              type="button"
-              className={styles.closeButton}
-              aria-label={authCopy.verifyModal.closeLabel}
-              onClick={onClose}
-            >
-              <X className={styles.closeIcon} aria-hidden="true" />
-            </button>
+        <div className={`${layoutStyles.card} ${styles.modalCard}`}>
+          <button
+            type="button"
+            className={styles.closeButton}
+            aria-label={authCopy.verifyModal.closeLabel}
+            onClick={onClose}
+          >
+            <X className={styles.closeIcon} aria-hidden="true" />
+          </button>
 
-            <h2 id={titleId} className={`${layoutStyles.title} ${styles.modalTitle}`}>
-              {authCopy.verifyModal.title}
-            </h2>
-            <p
-              id={descriptionId}
-              className={`${layoutStyles.supporting} ${styles.modalSupporting}`}
-            >
-              {supportingText}
-            </p>
+          <h2 id={titleId} className={`${layoutStyles.title} ${styles.modalTitle}`}>
+            {authCopy.verifyModal.title}
+          </h2>
+          <p
+            id={descriptionId}
+            className={`${layoutStyles.supporting} ${styles.modalSupporting}`}
+          >
+            {supportingText}
+          </p>
 
-            <form className={styles.modalForm} noValidate onSubmit={handleSubmit}>
-              <AuthErrorAlert id={errorId} message={formError} />
+          <form className={styles.modalForm} noValidate onSubmit={handleSubmit}>
+            <AuthErrorAlert id={errorId} message={formError} />
 
-              <div
-                className={`${styles.otpRow} ${
-                  isShaking ? styles.otpRowShake : ""
-                }`}
-              >
-                {digits.map((digit, index) => (
-                  <input
-                    key={authCopy.verifyModal.digitLabels[index]}
-                    ref={(node) => {
-                      inputRefs.current[index] = node;
-                    }}
-                    type="text"
-                    inputMode="numeric"
-                    pattern="[0-9]*"
-                    autoComplete={index === 0 ? "one-time-code" : "off"}
-                    aria-label={authCopy.verifyModal.digitLabels[index]}
-                    aria-invalid={hasCodeError || undefined}
-                    aria-describedby={formError ? errorId : undefined}
-                    className={`${styles.otpBox} ${
-                      hasCodeError ? styles.otpBoxInvalid : ""
-                    }`}
-                    value={digit}
-                    onChange={(event) =>
-                      handleDigitChange(index, event.target.value)
-                    }
-                    onKeyDown={(event) => handleDigitKeyDown(index, event)}
-                    onPaste={(event) => handlePaste(index, event)}
-                  />
-                ))}
-              </div>
-
-              <button
-                type="submit"
-                className={authStyles.submitButton}
-                disabled={joinedCode.length !== CODE_LENGTH || verifyMutation.isPending}
-                aria-busy={verifyMutation.isPending || undefined}
-              >
-                {authCopy.verifyModal.button}
-              </button>
-            </form>
-          </div>
-
-          <div className={`${authStyles.swapLine} ${styles.resendBar}`}>
-            <span
-              className={`${styles.resendState} ${
-                canResend ? styles.resendHidden : styles.resendVisible
+            <div
+              className={`${styles.otpRow} ${
+                isShaking ? styles.otpRowShake : ""
               }`}
-              aria-hidden={canResend}
             >
+              {digits.map((digit, index) => (
+                <input
+                  key={authCopy.verifyModal.digitLabels[index]}
+                  ref={(node) => {
+                    inputRefs.current[index] = node;
+                  }}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  autoComplete={index === 0 ? "one-time-code" : "off"}
+                  aria-label={authCopy.verifyModal.digitLabels[index]}
+                  aria-invalid={hasCodeError || undefined}
+                  aria-describedby={formError ? errorId : undefined}
+                  disabled={inputsDisabled}
+                  className={`${styles.otpBox} ${
+                    hasCodeError ? styles.otpBoxInvalid : ""
+                  }`}
+                  value={digit}
+                  onChange={(event) =>
+                    handleDigitChange(index, event.target.value)
+                  }
+                  onKeyDown={(event) => handleDigitKeyDown(index, event)}
+                  onPaste={(event) => handlePaste(index, event)}
+                />
+              ))}
+            </div>
+
+            <button
+              type="submit"
+              className={authStyles.submitButton}
+              disabled={
+                inputsDisabled ||
+                joinedCode.length !== CODE_LENGTH ||
+                verifyMutation.isPending
+              }
+              aria-busy={verifyMutation.isPending || undefined}
+            >
+              {authCopy.verifyModal.button}
+            </button>
+          </form>
+        </div>
+
+        <div className={`${authStyles.swapLine} ${styles.resendBar}`}>
+          {requestCodeMutation.isPending ? null : canResend ? (
+            <button
+              key="resend-action"
+              type="button"
+              className={`${styles.resendButton} ${styles.resendEnter}`}
+              disabled={resendMutation.isPending}
+              aria-busy={resendMutation.isPending || undefined}
+              onClick={() => resendMutation.mutate()}
+            >
+              {authCopy.verifyModal.resend}
+            </button>
+          ) : (
+            <span key="resend-countdown" className={styles.resendEnter}>
               {authCopy.verifyModal.countdownLabel}{" "}
               <span className={styles.countdownTime}>
                 {formatCountdown(remainingSeconds)}
               </span>
             </span>
-
-            <button
-              type="button"
-              className={`${styles.resendButton} ${styles.resendState} ${
-                canResend ? styles.resendVisible : styles.resendHidden
-              }`}
-              disabled={!canResend || resendMutation.isPending}
-              aria-busy={resendMutation.isPending || undefined}
-              aria-hidden={!canResend}
-              tabIndex={canResend ? undefined : -1}
-              onClick={() => resendMutation.mutate()}
-            >
-              {authCopy.verifyModal.resend}
-            </button>
-          </div>
+          )}
         </div>
-
-        <div ref={snackbarHostRef} />
       </div>
+
+      <div ref={snackbarHostRef} />
     </div>
   );
 }

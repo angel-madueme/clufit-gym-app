@@ -18,7 +18,6 @@ import { authCopy } from "@/content/auth-copy";
 
 const mocks = vi.hoisted(() => ({
   getCurrentUserMock: vi.fn(),
-  getVerificationResendAfterMock: vi.fn(),
   redirectMock: vi.fn((url: string): never => {
     throw new Error(`NEXT_REDIRECT:${url}`);
   }),
@@ -37,24 +36,34 @@ vi.mock("@/server/auth/get-current-user", () => ({
   getCurrentUser: mocks.getCurrentUserMock,
 }));
 
-vi.mock("@/server/auth/verify-email", () => ({
-  getVerificationResendAfter: mocks.getVerificationResendAfterMock,
-}));
-
 import HomePage from "@/app/home/page";
+
+function makeDefaultFetchMock(resendOffsetMs = 60_000) {
+  return vi.fn<typeof fetch>(async (input) => {
+    const url = String(input);
+    if (url === "/api/auth/request-code") {
+      return new Response(
+        JSON.stringify({
+          ok: true,
+          resendAfter: new Date(Date.now() + resendOffsetMs).toISOString(),
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    return new Response(JSON.stringify({ ok: true }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    });
+  });
+}
 
 function renderHomeShell({
   email = "amy@example.com",
   emailVerified = false,
-  initialResendAfterIso = null as string | null,
 } = {}) {
   return render(
     <HomeProviders>
-      <HomeShell
-        email={email}
-        emailVerified={emailVerified}
-        initialResendAfterIso={initialResendAfterIso}
-      />
+      <HomeShell email={email} emailVerified={emailVerified} />
     </HomeProviders>,
   );
 }
@@ -75,9 +84,10 @@ beforeEach(() => {
   document.title = "Home | Clufit";
 
   mocks.getCurrentUserMock.mockReset();
-  mocks.getVerificationResendAfterMock.mockReset();
   mocks.redirectMock.mockClear();
   mocks.refreshMock.mockReset();
+
+  vi.stubGlobal("fetch", makeDefaultFetchMock());
 });
 
 afterEach(() => {
@@ -94,14 +104,16 @@ describe("/home server page guard and placeholder", () => {
     expect(mocks.redirectMock).toHaveBeenCalledWith("/auth#sign-in");
   });
 
-  it("renders the banner for unverified accounts and shows no member data", async () => {
+  it("renders the banner for unverified accounts without requesting a code on page load and shows no member data", async () => {
+    const fetchSpy = makeDefaultFetchMock();
+    vi.stubGlobal("fetch", fetchSpy);
+
     mocks.getCurrentUserMock.mockResolvedValue({
       userId: "user-1",
       memberId: "member-1",
       email: "amy@example.com",
       emailVerified: false,
     });
-    mocks.getVerificationResendAfterMock.mockResolvedValue(null);
 
     const element = await HomePage();
     render(element);
@@ -111,6 +123,7 @@ describe("/home server page guard and placeholder", () => {
     expect(
       screen.getByRole("button", { name: authCopy.verifyBanner.button }),
     ).toBeEnabled();
+    expect(fetchSpy).not.toHaveBeenCalled();
 
     const bodyText = document.body.textContent ?? "";
     expect(bodyText).not.toMatch(
@@ -131,7 +144,6 @@ describe("/home server page guard and placeholder", () => {
 
     expect(screen.getByRole("heading", { name: "Home" })).toBeInTheDocument();
     expect(screen.queryByText(authCopy.verifyBanner.text)).toBeNull();
-    expect(mocks.getVerificationResendAfterMock).not.toHaveBeenCalled();
 
     const bodyText = document.body.textContent ?? "";
     expect(bodyText).not.toMatch(
@@ -141,7 +153,7 @@ describe("/home server page guard and placeholder", () => {
 });
 
 describe("/home verification banner and pop-up", () => {
-  it("opens lazily, supports 6-digit entry/paste/arrows/backspace, and closes on X and Escape without verifying", async () => {
+  it("requests a code on open, supports 6-digit entry/paste/arrows/backspace, and closes on X and Escape without verifying", async () => {
     renderHomeShell({ email: "amy@example.com", emailVerified: false });
 
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -168,7 +180,14 @@ describe("/home verification banner and pop-up", () => {
 
     expect(boxes[0]).toHaveAttribute("autocomplete", "one-time-code");
     expect(boxes[1]).toHaveAttribute("autocomplete", "off");
+    await waitFor(() => expect(boxes[0]).toBeEnabled());
     await waitFor(() => expect(boxes[0]).toHaveFocus());
+
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      "/api/auth/request-code",
+      expect.objectContaining({ method: "POST" }),
+    );
 
     const submit = within(dialog).getByRole("button", {
       name: authCopy.verifyModal.button,
@@ -204,9 +223,10 @@ describe("/home verification banner and pop-up", () => {
     expect(screen.getByText(authCopy.verifyBanner.text)).toBeVisible();
     expect(bannerBtn).toHaveFocus();
 
-    // Reopen and close via X button.
+    // Reopen calls request-code once on the new open and closes via X button cleanly.
     fireEvent.click(bannerBtn);
     const reopened = await screen.findByRole("dialog");
+    await waitFor(() => expect(globalThis.fetch).toHaveBeenCalledTimes(2));
     fireEvent.click(
       within(reopened).getByRole("button", {
         name: authCopy.verifyModal.closeLabel,
@@ -216,47 +236,136 @@ describe("/home verification banner and pop-up", () => {
     expect(screen.getByText(authCopy.verifyBanner.text)).toBeVisible();
   });
 
-  it("maps error codes cleanly, clears and focuses first digit on code error, and keeps banner", async () => {
-    let resolvePending!: (response: Response) => void;
-    const pendingPromise = new Promise<Response>((resolve) => {
-      resolvePending = resolve;
+  it("disables boxes and Verify while request-code runs and shows generic error when request-code fails", async () => {
+    let resolveRequest!: (response: Response) => void;
+    const pendingRequest = new Promise<Response>((resolve) => {
+      resolveRequest = resolve;
     });
 
     const fetchMock = vi
       .fn<typeof fetch>()
-      .mockReturnValueOnce(pendingPromise)
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            code: "EXPIRED_CODE",
-            error: authCopy.errors.expiredCode,
-          }),
-          { status: 400, headers: { "Content-Type": "application/json" } },
-        ),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            code: "TOO_MANY_ATTEMPTS",
-            error: authCopy.errors.tooManyWrongCodes,
-          }),
-          { status: 400, headers: { "Content-Type": "application/json" } },
-        ),
-      )
-      .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({
-            code: "RATE_LIMITED",
-            error: authCopy.errors.rateLimited,
-          }),
-          {
-            status: 429,
-            headers: { "Content-Type": "application/json", "Retry-After": "45" },
-          },
-        ),
-      )
-      .mockResolvedValueOnce(new Response("Server error", { status: 500 }));
+      .mockReturnValueOnce(pendingRequest)
+      .mockRejectedValueOnce(new Error("Network error"));
     vi.stubGlobal("fetch", fetchMock);
+
+    renderHomeShell();
+    fireEvent.click(
+      screen.getByRole("button", { name: authCopy.verifyBanner.button }),
+    );
+    const dialog = await screen.findByRole("dialog");
+
+    const boxes = authCopy.verifyModal.digitLabels.map((label) =>
+      within(dialog).getByLabelText(label),
+    ) as HTMLInputElement[];
+    const submit = within(dialog).getByRole("button", {
+      name: authCopy.verifyModal.button,
+    });
+
+    await waitFor(() => {
+      for (const box of boxes) expect(box).toBeDisabled();
+      expect(submit).toBeDisabled();
+    });
+
+    resolveRequest(
+      new Response(JSON.stringify({ code: "INTERNAL_ERROR" }), { status: 500 }),
+    );
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      authCopy.errors.generic,
+    );
+
+    // Close and reopen when network fails -> shows generic error.
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: authCopy.verifyModal.closeLabel,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+
+    fireEvent.click(
+      screen.getByRole("button", { name: authCopy.verifyBanner.button }),
+    );
+    const reopened = await screen.findByRole("dialog");
+    expect(await within(reopened).findByRole("alert")).toHaveTextContent(
+      authCopy.errors.generic,
+    );
+  });
+
+  it("keeps boxes enabled on INVALID_CODE and disables input on EXPIRED_CODE or TOO_MANY_ATTEMPTS until Resend code succeeds", async () => {
+    let resolveVerifyPending!: (response: Response) => void;
+    const pendingVerify = new Promise<Response>((resolve) => {
+      resolveVerifyPending = resolve;
+    });
+
+    const immediateResendIso = new Date(Date.now() - 1_000).toISOString();
+    const nextResendIso = new Date(Date.now() + 60_000).toISOString();
+
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url === "/api/auth/request-code") {
+        return new Response(
+          JSON.stringify({ ok: true, resendAfter: immediateResendIso }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (url === "/api/auth/resend-code") {
+        return new Response(
+          JSON.stringify({ ok: true, resendAfter: nextResendIso }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+
+    // Queue verify responses sequentially while letting request-code/resend-code work cleanly.
+    const verifyResponses = [
+      () => pendingVerify,
+      () =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              code: "RATE_LIMITED",
+              error: authCopy.errors.rateLimited,
+            }),
+            {
+              status: 429,
+              headers: {
+                "Content-Type": "application/json",
+                "Retry-After": "45",
+              },
+            },
+          ),
+        ),
+      () => Promise.resolve(new Response("Server error", { status: 500 })),
+      () =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              code: "EXPIRED_CODE",
+              error: authCopy.errors.expiredCode,
+            }),
+            { status: 400, headers: { "Content-Type": "application/json" } },
+          ),
+        ),
+      () =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              code: "TOO_MANY_ATTEMPTS",
+              error: authCopy.errors.tooManyWrongCodes,
+            }),
+            { status: 400, headers: { "Content-Type": "application/json" } },
+          ),
+        ),
+    ];
+
+    const wrappedFetch = vi.fn<typeof fetch>(async (input, init) => {
+      if (String(input) === "/api/auth/verify-email") {
+        const next = verifyResponses.shift();
+        if (next) return next();
+      }
+      return fetchMock(input, init);
+    });
+    vi.stubGlobal("fetch", wrappedFetch);
 
     renderHomeShell();
     fireEvent.click(
@@ -267,17 +376,19 @@ describe("/home verification banner and pop-up", () => {
     const submit = within(dialog).getByRole("button", {
       name: authCopy.verifyModal.button,
     });
-    const box1 = within(dialog).getByLabelText(
-      authCopy.verifyModal.digitLabels[0],
-    ) as HTMLInputElement;
+    const boxes = authCopy.verifyModal.digitLabels.map((label) =>
+      within(dialog).getByLabelText(label),
+    ) as HTMLInputElement[];
+    await waitFor(() => expect(boxes[0]).toBeEnabled());
 
+    // 1. INVALID_CODE: shows error, keeps boxes enabled, clears digits, focuses box 1, shakes row.
     pasteOrFillCode("111111");
     fireEvent.click(submit);
 
     await waitFor(() => expect(submit).toBeDisabled());
     expect(submit).toHaveAttribute("aria-busy", "true");
 
-    resolvePending(
+    resolveVerifyPending(
       new Response(
         JSON.stringify({
           code: "INVALID_CODE",
@@ -290,121 +401,187 @@ describe("/home verification banner and pop-up", () => {
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       authCopy.errors.invalidCode,
     );
-    await waitFor(() => expect(box1).toHaveFocus());
-    expect(box1.value).toBe("");
-    expect(box1.parentElement).toHaveClass(modalStyles.otpRowShake);
+    await waitFor(() => expect(boxes[0]).toHaveFocus());
+    expect(boxes[0].value).toBe("");
+    for (const box of boxes) expect(box).toBeEnabled();
+    expect(boxes[0].parentElement).toHaveClass(modalStyles.otpRowShake);
 
+    // 2. RATE_LIMITED (429) & generic (500): keep boxes enabled cleanly.
     pasteOrFillCode("222222");
-    fireEvent.click(submit);
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      authCopy.errors.expiredCode,
-    );
-    await waitFor(() => expect(box1.value).toBe(""));
-
-    pasteOrFillCode("333333");
-    fireEvent.click(submit);
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      authCopy.errors.tooManyWrongCodes,
-    );
-
-    pasteOrFillCode("444444");
     fireEvent.click(submit);
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       authCopy.errors.rateLimited,
     );
+    for (const box of boxes) expect(box).toBeEnabled();
 
-    pasteOrFillCode("555555");
+    pasteOrFillCode("333333");
     fireEvent.click(submit);
     expect(await within(dialog).findByRole("alert")).toHaveTextContent(
       authCopy.errors.generic,
     );
+    for (const box of boxes) expect(box).toBeEnabled();
+
+    // 3. EXPIRED_CODE: shows error and disables all 6 boxes and Verify email button until Resend code.
+    pasteOrFillCode("444444");
+    fireEvent.click(submit);
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      authCopy.errors.expiredCode,
+    );
+    for (const box of boxes) expect(box).toBeDisabled();
+    expect(submit).toBeDisabled();
+
+    // Resending clears error, re-enables boxes, and focuses first box.
+    fireEvent.click(
+      within(dialog).getByRole("button", { name: authCopy.verifyModal.resend }),
+    );
+    await waitFor(() => expect(within(dialog).queryByRole("alert")).toBeNull());
+    await waitFor(() => {
+      for (const box of boxes) expect(box).toBeEnabled();
+      expect(boxes[0]).toHaveFocus();
+    });
+
+    // 4. TOO_MANY_ATTEMPTS: shows error and disables all 6 boxes and Verify email button until Resend code.
+    pasteOrFillCode("555555");
+    fireEvent.click(submit);
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      authCopy.errors.tooManyWrongCodes,
+    );
+    for (const box of boxes) expect(box).toBeDisabled();
+    expect(submit).toBeDisabled();
   });
 
-  it("derives resend countdown from server timestamp, shows Resend code at zero, and keeps snackbar inside open dialog", async () => {
+  it("renders only one of countdown or Resend code at any moment, and anchors snack bar without transformed ancestors", async () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date("2026-01-15T12:00:00.000Z"));
-    const initialResendAfterIso = new Date("2026-01-15T12:00:03.000Z").toISOString();
-    const nextResendAfterIso = new Date("2026-01-15T12:01:03.000Z").toISOString();
+    const baseTime = new Date("2026-01-15T12:00:00.000Z");
+    vi.setSystemTime(baseTime);
+    const firstResendAfterIso = new Date(
+      baseTime.getTime() + 3_000,
+    ).toISOString();
+    const nextResendAfterIso = new Date(
+      baseTime.getTime() + 63_000,
+    ).toISOString();
 
     vi.stubGlobal(
       "fetch",
-      vi.fn<typeof fetch>().mockResolvedValue(
-        new Response(
+      vi.fn<typeof fetch>(async (input) => {
+        if (String(input) === "/api/auth/request-code") {
+          return new Response(
+            JSON.stringify({ ok: true, resendAfter: firstResendAfterIso }),
+            { status: 200, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        return new Response(
           JSON.stringify({ ok: true, resendAfter: nextResendAfterIso }),
           { status: 200, headers: { "Content-Type": "application/json" } },
-        ),
-      ),
-    );
-
-    renderHomeShell({ initialResendAfterIso });
-
-    fireEvent.click(
-      screen.getByRole("button", { name: authCopy.verifyBanner.button }),
-    );
-    await vi.runOnlyPendingTimersAsync();
-
-    const dialog = screen.getByRole("dialog");
-    expect(within(dialog).getByText("0:03")).toBeInTheDocument();
-
-    expect(
-      within(dialog).queryByRole("button", {
-        name: authCopy.verifyModal.resend,
+        );
       }),
-    ).toBeNull();
-    const hiddenResend = within(dialog)
-      .getByText(authCopy.verifyModal.resend)
-      .closest("button");
-    expect(hiddenResend).toBeDisabled();
-
-    await act(async () => {
-      vi.advanceTimersByTime(3_000);
-    });
-
-    const resendBtn = within(dialog).getByRole("button", {
-      name: authCopy.verifyModal.resend,
-    });
-    expect(resendBtn).toBeEnabled();
-
-    await act(async () => {
-      fireEvent.click(resendBtn);
-    });
-
-    const snackbar = within(dialog).getByRole("status");
-    expect(snackbar).toHaveTextContent(authCopy.snackbar.resendSuccess);
-    expect(dialog.contains(snackbar)).toBe(true);
-    expect(snackbar.parentElement).toHaveAttribute(
-      "data-snackbar-portal",
-      "dialog",
     );
 
-    // Closing the snackbar inside the dialog does NOT close the pop-up.
-    const snackbarClose = within(snackbar).getByRole("button", {
-      name: authCopy.snackbar.closeLabel,
-    });
-    snackbarClose.focus();
-    expect(snackbarClose).toHaveFocus();
-    fireEvent.click(snackbarClose);
+    // Load actual modal stylesheet so computed styles accurately reflect CSS rules in jsdom.
+    const modalCss = readFileSync(
+      resolve("src/app/home/verification-modal.module.css"),
+      "utf8",
+    )
+      .replace(/\.overlay/g, `.${modalStyles.overlay}`)
+      .replace(/\.modalContainer/g, `.${modalStyles.modalContainer}`);
+    const style = document.createElement("style");
+    style.textContent = modalCss;
+    document.head.append(style);
 
-    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    try {
+      renderHomeShell();
+
+      fireEvent.click(
+        screen.getByRole("button", { name: authCopy.verifyBanner.button }),
+      );
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+      });
+
+      const dialog = screen.getByRole("dialog");
+
+      // During cooldown: countdown is present, Resend code button does not exist in DOM.
+      expect(within(dialog).getByText("0:03")).toBeInTheDocument();
+      expect(within(dialog).getByText(/Resend code in/)).toBeInTheDocument();
+      expect(
+        within(dialog).queryByRole("button", {
+          name: authCopy.verifyModal.resend,
+          hidden: true,
+        }),
+      ).toBeNull();
+      expect(within(dialog).queryByText(authCopy.verifyModal.resend)).toBeNull();
+
+      // At zero: Resend code button exists, countdown text no longer exists in DOM.
+      await act(async () => {
+        vi.advanceTimersByTime(3_000);
+      });
+
+      const resendBtn = within(dialog).getByRole("button", {
+        name: authCopy.verifyModal.resend,
+      });
+      expect(resendBtn).toBeEnabled();
+      expect(within(dialog).queryByText(/Resend code in/)).toBeNull();
+
+      await act(async () => {
+        fireEvent.click(resendBtn);
+      });
+
+      // After resend: returns to countdown only, shows snackbar inside dialog.
+      expect(within(dialog).getByText("1:00")).toBeInTheDocument();
+      expect(
+        within(dialog).queryByRole("button", {
+          name: authCopy.verifyModal.resend,
+          hidden: true,
+        }),
+      ).toBeNull();
+
+      const snackbar = within(dialog).getByRole("status");
+      expect(snackbar).toHaveTextContent(authCopy.snackbar.resendSuccess);
+      expect(dialog.contains(snackbar)).toBe(true);
+      const snackbarViewport = snackbar.parentElement as HTMLElement;
+      expect(snackbarViewport).toHaveAttribute(
+        "data-snackbar-portal",
+        "dialog",
+      );
+
+      // Verify no ancestor of the snackbar viewport creates a fixed-position containing block.
+      let ancestor: HTMLElement | null = snackbarViewport.parentElement;
+      while (ancestor) {
+        const computed = window.getComputedStyle(ancestor);
+        expect(["", "none"]).toContain(computed.transform);
+        expect(["", "none"]).toContain(computed.filter);
+        expect(["", "none"]).toContain(computed.perspective);
+        expect(["", "none"]).toContain(computed.contain);
+        expect(["", "auto"]).toContain(computed.willChange);
+        ancestor = ancestor.parentElement;
+      }
+
+      // Closing the snackbar inside the dialog does NOT close the pop-up.
+      const snackbarClose = within(snackbar).getByRole("button", {
+        name: authCopy.snackbar.closeLabel,
+      });
+      snackbarClose.focus();
+      expect(snackbarClose).toHaveFocus();
+      fireEvent.click(snackbarClose);
+
+      expect(screen.getByRole("dialog")).toBeInTheDocument();
+    } finally {
+      style.remove();
+    }
   });
 
   it("closes modal, refreshes router, removes banner, and shows verified snackbar on success", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn<typeof fetch>().mockResolvedValue(
-        new Response(JSON.stringify({ ok: true }), {
-          status: 200,
-          headers: { "Content-Type": "application/json" },
-        }),
-      ),
-    );
-
     renderHomeShell();
     fireEvent.click(
       screen.getByRole("button", { name: authCopy.verifyBanner.button }),
     );
 
     const dialog = await screen.findByRole("dialog");
+    const box1 = within(dialog).getByLabelText(
+      authCopy.verifyModal.digitLabels[0],
+    );
+    await waitFor(() => expect(box1).toBeEnabled());
+
     pasteOrFillCode("654321");
     fireEvent.click(
       within(dialog).getByRole("button", { name: authCopy.verifyModal.button }),
