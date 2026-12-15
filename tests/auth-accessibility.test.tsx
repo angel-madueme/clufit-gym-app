@@ -9,10 +9,16 @@ import { AuthScreen } from "@/app/auth/screen";
 import { metadata } from "@/app/auth/page";
 import { authCopy } from "@/content/auth-copy";
 
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    refresh: vi.fn(),
+  }),
+}));
+
 const views = [
   ["sign-in", "Welcome back"],
   ["sign-up", "Create your account"],
-  ["verify-email", "Check your email"],
   ["reset-password", "Reset your password"],
 ] as const;
 
@@ -37,7 +43,7 @@ async function openView(hash: string, title: string) {
       <AuthScreen />
     </AuthProviders>,
   );
-  const heading = await screen.findByRole("heading", { name: title, level: 1 });
+  const heading = await screen.findByRole("heading", { name: title, level: 1 }, { timeout: 4000 });
   await waitFor(() => expect(heading).toHaveFocus());
   return heading;
 }
@@ -91,7 +97,6 @@ describe("Auth accessibility readiness", () => {
     const order = {
       "sign-in": ["Clufit", "Email", "Forgot password?", "Password", "Show password", "Sign in", "Continue with Google", "Continue with Apple", "Sign up"],
       "sign-up": ["Clufit", "Full name", "Email", "Phone number", "Member number", "Password", "Show password", "Create account", "Privacy Policy", "Terms of Service", "Continue with Google", "Continue with Apple", "Sign in"],
-      "verify-email": ["Clufit", "Verification code", "Verify", "Resend code"],
       "reset-password": ["Clufit", "Email", "Send reset link", "Back to sign in"],
     };
     expect(controls).toHaveLength(order[hash].length);

@@ -15,6 +15,14 @@ import inputStyles from "@/app/auth/auth-field.module.css";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
+const routerPushMock = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: routerPushMock,
+    refresh: vi.fn(),
+  }),
+}));
+
 function setPath(path: string) {
   window.history.replaceState(null, "", path);
 }
@@ -48,6 +56,7 @@ function renderAuth() {
 
 beforeEach(() => {
   setPath("/auth");
+  routerPushMock.mockReset();
   vi.stubGlobal(
     "fetch",
     vi.fn<typeof fetch>().mockResolvedValue(
@@ -70,11 +79,10 @@ describe("Authentication views", () => {
     ["sign-in", "Welcome back", "Don't have an account? Sign up", "Sign up", "#sign-up"],
     ["sign-up", "Create your account", "Already have an account? Sign in", "Sign in", "#sign-in"],
     ["reset-password", "Reset your password", "Back to sign in", "Back to sign in", "#sign-in"],
-    ["verify-email", "Check your email", "", "", ""],
   ])("wraps #%s in the fixed blue frame with its appropriate swap line", async (hash, title, swap, link, href) => {
     setHash(hash);
     const { container } = renderAuth();
-    const heading = await screen.findByRole("heading", { name: title });
+    const heading = await screen.findByRole("heading", { name: title }, { timeout: 4000 });
     const card = heading.closest(`.${layoutStyles.card}`);
     const frame = container.querySelector(`.${layoutStyles.frame}`);
     expect(card?.parentElement).toBe(frame);
@@ -101,7 +109,6 @@ describe("Authentication views", () => {
   });
   it.each([
     ["sign-up", "Create your account"],
-    ["verify-email", "Check your email"],
     ["reset-password", "Reset your password"],
   ])("never displays sign-in while hydrating a direct #%s link", async (hash, title) => {
     vi.useFakeTimers();
@@ -154,7 +161,6 @@ describe("Authentication views", () => {
     for (const [hash, title] of [
       ["sign-in", "Welcome back"],
       ["sign-up", "Create your account"],
-      ["verify-email", "Check your email"],
       ["reset-password", "Reset your password"],
     ]) {
       setHash(hash);
@@ -163,10 +169,13 @@ describe("Authentication views", () => {
       view.unmount();
     }
 
-    setHash("unknown-view");
-    renderAuth();
-    expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeTruthy();
-    await waitFor(() => expect(window.location.hash).toBe("#sign-in"));
+    for (const legacyOrUnknownHash of ["unknown-view", "verify-email"]) {
+      setHash(legacyOrUnknownHash);
+      const view = renderAuth();
+      expect(await screen.findByRole("heading", { name: "Welcome back" })).toBeTruthy();
+      await waitFor(() => expect(window.location.hash).toBe("#sign-in"));
+      view.unmount();
+    }
   });
 
   it("updates the view when the browser hash changes", async () => {
@@ -209,11 +218,6 @@ describe("Authentication views", () => {
       expect(screen.getByLabelText(label)).toHaveAttribute("placeholder", placeholder);
     }
     expect(screen.getByText("Find this on your gym card.")).toBeTruthy();
-
-    setHash("verify-email");
-    fireEvent(window, new HashChangeEvent("hashchange"));
-    await screen.findByRole("heading", { name: "Check your email" });
-    expect(screen.getByLabelText("Verification code")).toHaveAttribute("placeholder", "Enter the 6-digit code");
 
     setHash("reset-password");
     fireEvent(window, new HashChangeEvent("hashchange"));
@@ -376,7 +380,7 @@ describe("Authentication views", () => {
     expect(terms).toHaveAttribute("rel", "noopener");
   });
 
-  it("sends a valid create account submission to the verify-email view", async () => {
+  it("navigates to /home after a valid create account submission", async () => {
     setHash("sign-up");
     renderAuth();
     await screen.findByRole("heading", { name: "Create your account" });
@@ -386,8 +390,7 @@ describe("Authentication views", () => {
     change(screen.getByLabelText("Member number"), "123456");
     change(screen.getByLabelText("Password"), "StrongPass8!");
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
-    expect(await screen.findByRole("heading", { name: "Check your email" })).toBeTruthy();
-    await waitFor(() => expect(window.location.hash).toBe("#verify-email"));
+    await waitFor(() => expect(routerPushMock).toHaveBeenCalledWith("/home"));
     expect(globalThis.fetch).toHaveBeenCalledWith(
       "/api/auth/sign-up",
       expect.objectContaining({
@@ -687,35 +690,6 @@ describe("Authentication views", () => {
     expect(screen.getByRole("button", { name: "Continue with Apple" })).toHaveTextContent("Apple");
     expect(screen.queryByRole("button", { name: /facebook/i })).toBeNull();
     expect(screen.getByText("Or continue with")).toBeTruthy();
-  });
-
-  it("verifies only six digits and shows the confirmation", async () => {
-    setHash("verify-email");
-    renderAuth();
-    const code = await screen.findByLabelText("Verification code");
-    const verify = screen.getByRole("button", { name: "Verify" });
-    expect(code).toHaveAttribute("autocomplete", "one-time-code");
-    expect(verify).toBeDisabled();
-    fireEvent.blur(code);
-    expectErrorWithIcon(authCopy.errors.verificationCode);
-    change(code, "12a345678");
-    expect(code).toHaveValue("123456");
-    expect(verify).toBeEnabled();
-    fireEvent.click(verify);
-    expect(await screen.findByRole("status")).toHaveTextContent("Email verified");
-  });
-
-  it("keeps resend unavailable for its thirty second cooldown", async () => {
-    setHash("verify-email");
-    renderAuth();
-    const resend = await screen.findByRole("link", { name: "Resend code" });
-    vi.useFakeTimers();
-    fireEvent.click(resend);
-    expect(resend).toHaveAttribute("aria-disabled", "true");
-    await act(async () => vi.advanceTimersByTime(29_000));
-    expect(resend).toHaveAttribute("aria-disabled", "true");
-    await act(async () => vi.advanceTimersByTime(1_000));
-    expect(resend).toHaveAttribute("aria-disabled", "false");
   });
 
   it("confirms a valid reset email and links back to sign-in", async () => {

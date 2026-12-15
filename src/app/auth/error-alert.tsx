@@ -7,13 +7,19 @@ import styles from "./error-alert.module.css";
 interface AuthErrorAlertProps {
   id: string;
   message?: string;
+  live?: "assertive" | "polite";
 }
 
 /**
  * Reusable form-level alert container (left-aligned icon and text).
- * Announces with role="alert" without moving focus and scrolls into view only if clipped.
+ * Announces with role="alert" by default (or role="status" when polite) without moving focus
+ * and scrolls into view only if clipped.
  */
-export function AuthErrorAlert({ id, message }: AuthErrorAlertProps) {
+export function AuthErrorAlert({
+  id,
+  message,
+  live = "assertive",
+}: AuthErrorAlertProps) {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -50,7 +56,14 @@ export function AuthErrorAlert({ id, message }: AuthErrorAlertProps) {
   }
 
   return (
-    <div id={id} ref={containerRef} className={styles.alert} role="alert">
+    <div
+      id={id}
+      ref={containerRef}
+      className={styles.alert}
+      role={live === "polite" ? "status" : "alert"}
+      aria-live={live === "polite" ? "polite" : undefined}
+      aria-atomic={live === "polite" ? "true" : undefined}
+    >
       <span className={styles.iconSlot} aria-hidden="true">
         <CircleAlert className={styles.icon} />
       </span>

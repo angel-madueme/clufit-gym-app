@@ -34,14 +34,30 @@ export const authCopy = {
     swapLead: "Already have an account? ",
     swapLink: "Sign in",
   },
-  verifyEmail: {
-    title: "Check your email",
-    supporting: "Enter the 6-digit code we sent to your email.",
-    codeLabel: "Verification code",
-    codePlaceholder: "Enter the 6-digit code",
-    submit: "Verify",
+  verifyBanner: {
+    text: "Verify your email to see your membership.",
+    button: "Verify email",
+  },
+  verifyModal: {
+    title: "Verify your email",
+    textTemplate: "Enter the 6-digit code we sent to {email}.",
+    button: "Verify email",
+    countdownLabel: "Resend code in",
     resend: "Resend code",
-    verified: "Email verified",
+    closeLabel: "Close",
+    digitLabels: [
+      "Digit 1 of 6",
+      "Digit 2 of 6",
+      "Digit 3 of 6",
+      "Digit 4 of 6",
+      "Digit 5 of 6",
+      "Digit 6 of 6",
+    ],
+  },
+  snackbar: {
+    resendSuccess: "New code sent.",
+    verifySuccess: "Your email has been verified.",
+    closeLabel: "Close",
   },
   resetPassword: {
     title: "Reset your password",
@@ -84,6 +100,9 @@ export const authCopy = {
     breachedPassword: "This password is not safe to use because it has leaked online. Choose a different one to keep your account safe.",
     rateLimited: "Too many attempts. Wait a little while, then try again.",
     generic: "Something went wrong on our side. Try again in a moment.",
+    invalidCode: "That code is not right. Check it and try again.",
+    expiredCode: "That code has expired. Request a new one.",
+    tooManyWrongCodes: "Too many wrong codes. Request a new one.",
   },
   verificationEmail: {
     subject: "Your Clufit verification code",

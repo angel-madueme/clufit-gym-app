@@ -1,16 +1,10 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import {
-  Hash,
-  Lock,
-  Mail,
-  Phone,
-  UserRound,
-} from "lucide-react";
+import { Hash, Lock, Mail, Phone, UserRound } from "lucide-react";
+import { useRouter } from "next/navigation";
 import {
   type FormEvent,
-  type MouseEvent,
   type ReactNode,
   useCallback,
   useEffect,
@@ -37,14 +31,16 @@ import {
 } from "./validation";
 import styles from "./auth.module.css";
 
-type FieldValues = Record<AuthFieldName, string>;
+type FieldValues = Record<
+  "fullName" | "email" | "phone" | "memberNumber" | "password",
+  string
+>;
 const INITIAL_VALUES: FieldValues = {
   fullName: "",
   email: "",
   phone: "",
   memberNumber: "",
   password: "",
-  verificationCode: "",
 };
 
 interface SignUpPayload {
@@ -92,6 +88,7 @@ export function mapSignUpErrorResponse(
 }
 
 export function AuthScreen() {
+  const router = useRouter();
   const [view, setView] = useState<AuthView>("sign-in");
   const [hashResolved, setHashResolved] = useState(false);
   const [values, setValues] = useState<FieldValues>(INITIAL_VALUES);
@@ -99,7 +96,6 @@ export function AuthScreen() {
   const [emailStarted, setEmailStarted] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [complete, setComplete] = useState(false);
-  const [resendCooldown, setResendCooldown] = useState(0);
   const [signUpError, setSignUpError] = useState<string | undefined>(undefined);
   const [passwordServerError, setPasswordServerError] = useState<string | undefined>(
     undefined,
@@ -107,10 +103,6 @@ export function AuthScreen() {
   const [signUpSubmitAttempted, setSignUpSubmitAttempted] = useState(false);
   const [checklistAnnouncement, setChecklistAnnouncement] = useState("");
   const headingRef = useRef<HTMLHeadingElement>(null);
-
-  const navigateTo = useCallback((nextView: AuthView) => {
-    window.location.hash = nextView;
-  }, []);
 
   const signUpMutation = useMutation({
     mutationFn: async (payload: SignUpPayload) => {
@@ -144,7 +136,7 @@ export function AuthScreen() {
     onSuccess: () => {
       setSignUpError(undefined);
       setPasswordServerError(undefined);
-      navigateTo("verify-email");
+      router.push("/home");
     },
     onError: (error) => {
       if (error instanceof SignUpRequestError && error.target === "password") {
@@ -174,7 +166,6 @@ export function AuthScreen() {
     setEmailStarted(false);
     setPasswordVisible(false);
     setComplete(false);
-    setResendCooldown(0);
     setSignUpError(undefined);
     setPasswordServerError(undefined);
     setSignUpSubmitAttempted(false);
@@ -201,17 +192,9 @@ export function AuthScreen() {
     if (hashResolved) headingRef.current?.focus();
   }, [view, hashResolved]);
 
-  useEffect(() => {
-    if (resendCooldown === 0) return;
-    const timer = window.setInterval(() => {
-      setResendCooldown((remaining) => Math.max(remaining - 1, 0));
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [resendCooldown]);
-
-  const updateValue = (field: AuthFieldName, value: string) => {
+  const updateValue = (field: keyof FieldValues, value: string) => {
     let cleanValue = value;
-    if (field === "memberNumber" || field === "verificationCode") {
+    if (field === "memberNumber") {
       cleanValue = sanitizeDigits(value, 6);
     }
     setValues((current) => ({ ...current, [field]: cleanValue }));
@@ -225,13 +208,13 @@ export function AuthScreen() {
     }
   };
 
-  const onFocusField = (field: AuthFieldName) => () => {
+  const onFocusField = (field: keyof FieldValues) => () => {
     if (field === "password") {
       setChecklistAnnouncement("");
     }
   };
 
-  const onBlur = (field: AuthFieldName, signUpPassword = false) => () => {
+  const onBlur = (field: keyof FieldValues, signUpPassword = false) => () => {
     setTouched((current) => ({ ...current, [field]: true }));
     if (field === "password" && signUpPassword) {
       setChecklistAnnouncement(
@@ -240,11 +223,11 @@ export function AuthScreen() {
     }
   };
 
-  const validate = (field: AuthFieldName, signUpPassword = false) => {
+  const validate = (field: keyof FieldValues, signUpPassword = false) => {
     return fieldError(field, values[field], true, { signUpPassword });
   };
 
-  const errorFor = (field: AuthFieldName, signUpPassword = false) => {
+  const errorFor = (field: keyof FieldValues, signUpPassword = false) => {
     if (field === "email") {
       return emailStarted || touched.email ? emailError(values.email) : undefined;
     }
@@ -255,7 +238,7 @@ export function AuthScreen() {
     return validate(field, signUpPassword);
   };
 
-  const isValid = (fields: AuthFieldName[], signUp = false) =>
+  const isValid = (fields: Array<keyof FieldValues>, signUp = false) =>
     fields.every((field) => validate(field, signUp) === undefined);
 
   const signInValid = isValid(["email", "password"]);
@@ -263,7 +246,6 @@ export function AuthScreen() {
     ["fullName", "email", "phone", "memberNumber", "password"],
     true,
   );
-  const codeValid = isValid(["verificationCode"]);
   const resetValid = isValid(["email"]);
 
   const submitSignIn = (event: FormEvent<HTMLFormElement>) => {
@@ -292,18 +274,13 @@ export function AuthScreen() {
     });
   };
 
-  const submitVerify = (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (codeValid) setComplete(true);
-  };
-
   const submitReset = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (resetValid) setComplete(true);
   };
 
   const field = (
-    name: AuthFieldName,
+    name: keyof FieldValues,
     label: string,
     placeholder: string,
     autoComplete:
@@ -312,7 +289,6 @@ export function AuthScreen() {
       | "tel"
       | "new-password"
       | "current-password"
-      | "one-time-code"
       | "off",
     Icon: typeof Mail,
     options: {
@@ -360,14 +336,7 @@ export function AuthScreen() {
       ? authCopy.signIn.title
       : view === "sign-up"
         ? authCopy.signUp.title
-        : view === "verify-email"
-          ? authCopy.verifyEmail.title
-          : authCopy.resetPassword.title;
-
-  const resend = (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault();
-    if (resendCooldown === 0) setResendCooldown(30);
-  };
+        : authCopy.resetPassword.title;
 
   return (
     <main className={layoutStyles.page}>
@@ -437,30 +406,6 @@ export function AuthScreen() {
               </>
             ) : null}
 
-            {view === "verify-email" ? (
-              <>
-                <p className={layoutStyles.supporting}>{authCopy.verifyEmail.supporting}</p>
-                {complete ? (
-                  <p className={styles.confirmation} role="status">{authCopy.verifyEmail.verified}</p>
-                ) : (
-                  <>
-                    <form className={styles.form} onSubmit={submitVerify} noValidate>
-                      {field("verificationCode", authCopy.verifyEmail.codeLabel, authCopy.verifyEmail.codePlaceholder, "one-time-code", Hash, { inputMode: "numeric", maxLength: 6 })}
-                      <button className={styles.submitButton} type="submit" disabled={!codeValid}>{authCopy.verifyEmail.submit}</button>
-                    </form>
-                    <a
-                      className={`${styles.textLink} ${resendCooldown > 0 ? styles.linkDisabled : ""}`}
-                      href="#verify-email"
-                      aria-disabled={resendCooldown > 0}
-                      onClick={resend}
-                    >
-                      {authCopy.verifyEmail.resend}
-                    </a>
-                  </>
-                )}
-              </>
-            ) : null}
-
             {view === "reset-password" ? (
               <>
                 <p className={layoutStyles.supporting}>{authCopy.resetPassword.supporting}</p>
@@ -475,7 +420,7 @@ export function AuthScreen() {
               </>
             ) : null}
           </div>
-          {view !== "verify-email" ? <AuthSwapLine view={view} /> : null}
+          <AuthSwapLine view={view} />
         </div>
       </section>
     </main>
