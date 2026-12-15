@@ -2,8 +2,11 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { authCopy } from "@/content/auth-copy";
 import { renderEmailLayout } from "@/server/email/layout";
 import { buildTestEmail } from "@/server/email/templates/test-email";
+import { buildVerificationEmail } from "@/server/email/templates/verification-email";
+import { buildWelcomeEmail } from "@/server/email/templates/welcome-email";
 import {
   EMAIL_THEME_COLORS,
   EMAIL_THEME_FONTS,
@@ -37,6 +40,7 @@ import {
 } from "@/server/email/mailer";
 
 const TEST_ENV = {
+  APP_URL: "http://localhost:3000",
   SMTP_HOST: "smtp.example.test",
   SMTP_PORT: "587",
   SMTP_SECURE: "false",
@@ -291,5 +295,45 @@ describe("Nodemailer transport, background sender, layout, and email theme", () 
     expect(lastRowCell?.style.borderBottomRightRadius).toBe(emailTheme.radii.container);
     expect(lastRowCell?.style.borderBottomLeftRadius).toBe(headerCell?.style.borderTopLeftRadius);
     expect(lastRowCell?.style.borderBottomRightRadius).toBe(headerCell?.style.borderTopRightRadius);
+  });
+
+  it("Builds the verification email with the exact copy, large 6-digit code, and no link", () => {
+    const email = buildVerificationEmail("048291");
+
+    expect(email.subject).toBe(authCopy.verificationEmail.subject);
+    expect(email.text).toContain(authCopy.verificationEmail.heading);
+    expect(email.text).toContain(authCopy.verificationEmail.text);
+    expect(email.text).toContain("048291");
+    expect(email.text).toContain(authCopy.verificationEmail.expiry);
+    expect(email.text).toContain(authCopy.verificationEmail.footer);
+    expect(email.text).not.toMatch(/https?:\/\//i);
+
+    const parsed = new DOMParser().parseFromString(email.html, "text/html");
+    expect(parsed.querySelectorAll("a")).toHaveLength(0);
+    expect(email.html).toContain(authCopy.verificationEmail.heading);
+    expect(email.html).toContain(authCopy.verificationEmail.text);
+    expect(email.html).toContain("048291");
+    expect(email.html).toContain(authCopy.verificationEmail.expiry);
+    expect(email.html).toContain(authCopy.verificationEmail.footer);
+  });
+
+  it("Builds the welcome email with APP_URL button link and inline brand-white label", () => {
+    Object.assign(process.env, TEST_ENV);
+    const email = buildWelcomeEmail();
+
+    expect(email.subject).toBe(authCopy.welcomeEmail.subject);
+    expect(email.text).toContain(authCopy.welcomeEmail.heading);
+    expect(email.text).toContain(authCopy.welcomeEmail.text);
+    expect(email.text).toContain(`${authCopy.welcomeEmail.button}: ${TEST_ENV.APP_URL}`);
+    expect(email.text).toContain(authCopy.welcomeEmail.footer);
+
+    const parsed = new DOMParser().parseFromString(email.html, "text/html");
+    const buttonLink = parsed.querySelector("a");
+    expect(buttonLink).not.toBeNull();
+    expect(buttonLink?.getAttribute("href")).toBe(TEST_ENV.APP_URL);
+    expect(buttonLink?.textContent).toBe(authCopy.welcomeEmail.button);
+    expect(buttonLink?.style.backgroundColor).toBe("rgb(49, 91, 234)");
+    expect(buttonLink?.style.color).toBe("rgb(255, 255, 255)");
+    expect(buttonLink?.querySelector("span")?.style.color).toBe("rgb(255, 255, 255)");
   });
 });
