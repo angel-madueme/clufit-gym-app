@@ -654,43 +654,61 @@ describe("Authentication views", () => {
     });
     scrollSpy.mockClear();
 
-    // Breached password sits under password field below checklist, not in the top alert container.
+    // Breached password sits in the top form error container above Full name,
+    // removes the field-level copy, marks the password input invalid + describedby,
+    // moves focus to the password input, and disables Create account until password changes.
     fireEvent.click(submit);
-    await waitFor(() =>
-      expect(document.getElementById("password-error")).toHaveTextContent(
-        authCopy.errors.breachedPassword,
-      ),
-    );
-    expect(screen.queryByRole("alert")).toBeNull();
-    const passwordGroup = document.getElementById("password-checklist")?.parentElement;
-    expect(document.getElementById("password-checklist")?.nextElementSibling).toBe(
-      document.getElementById("password-error"),
-    );
-    expect(passwordGroup).not.toBeNull();
+    const breachedAlert = await screen.findByRole("alert");
+    expect(breachedAlert.id).toBe("sign-up-form-error");
+    expect(breachedAlert).toHaveTextContent(authCopy.errors.breachedPassword);
+    const fullNameInput = screen.getByLabelText("Full name");
+    expect(
+      breachedAlert.compareDocumentPosition(fullNameInput) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(document.getElementById("password-error")).toBeEmptyDOMElement();
 
-    // 429 rate limited -> rate limit copy, no scroll while visible.
+    const passwordInput = screen.getByLabelText("Password");
+    expect(passwordInput).toHaveAttribute("aria-invalid", "true");
+    expect(passwordInput.getAttribute("aria-describedby")).toContain(
+      "sign-up-form-error",
+    );
+    expect(passwordInput.parentElement?.className).toContain("inputError");
+    expect(passwordInput).toHaveFocus();
+    expect(submit).toBeDisabled();
+
+    // Editing the password clears the error and re-enables Create account.
+    change(passwordInput, "ValidPass2!");
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(submit).toBeEnabled();
+
+    // 429 rate limited -> rate limit copy, button stays enabled, no scroll while visible.
     fireEvent.click(submit);
     const rateAlert = await screen.findByRole("alert");
     expect(rateAlert).toHaveTextContent(authCopy.errors.rateLimited);
+    expect(submit).toBeEnabled();
     expect(scrollSpy).not.toHaveBeenCalled();
 
-    // 403 -> generic error (never refusal).
+    // 403 -> generic error (never refusal), button stays enabled.
     fireEvent.click(submit);
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(authCopy.errors.generic),
     );
+    expect(submit).toBeEnabled();
 
-    // 500 -> generic error.
+    // 500 -> generic error, button stays enabled.
     fireEvent.click(submit);
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(authCopy.errors.generic),
     );
+    expect(submit).toBeEnabled();
 
-    // Network failure -> generic error.
+    // Network failure -> generic error, button stays enabled.
     fireEvent.click(submit);
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(authCopy.errors.generic),
     );
+    expect(submit).toBeEnabled();
   });
 
   it("scrolls the error alert instantly when prefers-reduced-motion matches", async () => {
@@ -856,9 +874,16 @@ describe("Authentication views", () => {
       authCopy.errors.invalidResetToken,
     );
     expect(screen.queryByLabelText(authCopy.setPassword.passwordLabel)).toBeNull();
-    expect(
-      screen.getByRole("link", { name: authCopy.setPassword.requestNewLink }),
-    ).toHaveAttribute("href", "#reset-password");
+    const requestNewLink = screen.getByRole("link", {
+      name: authCopy.setPassword.requestNewLink,
+    });
+    expect(requestNewLink).toHaveAttribute("href", "#reset-password");
+    expect(requestNewLink.className).toContain("secondaryButton");
+
+    const authCss = readFileSync(resolve("src/app/auth/auth.module.css"), "utf8");
+    expect(authCss).toMatch(
+      /\.secondaryButton\s*\{[^}]*width:\s*100%;[^}]*min-height:\s*var\(--sizing-target-minimum-preferred\);[^}]*border:\s*var\(--border-width-thin\)\s+solid\s+var\(--color-border-control\);[^}]*border-radius:\s*var\(--radius-sm\);/s,
+    );
 
     fetchMock.mockImplementation(async (input) => {
       const url = String(input);
@@ -867,6 +892,15 @@ describe("Authentication views", () => {
           status: 200,
           headers: { "Content-Type": "application/json" },
         });
+      }
+      if (url === "/api/auth/reset-password") {
+        return new Response(
+          JSON.stringify({
+            code: "BREACHED_PASSWORD",
+            error: authCopy.errors.breachedPassword,
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        );
       }
       return new Response(JSON.stringify({ ok: true }), {
         status: 200,
@@ -888,6 +922,36 @@ describe("Authentication views", () => {
     expect(saveButton).toBeDisabled();
 
     change(passwordInput, "ValidPass1!");
+    expect(saveButton).toBeEnabled();
+    fireEvent.click(saveButton);
+
+    // Leaked password error shows at top of #set-password form above New password,
+    // moves focus to New password, removes field-level message, and disables Save password.
+    const breachedAlert = await screen.findByRole("alert");
+    expect(breachedAlert.id).toBe("set-password-form-error");
+    expect(breachedAlert).toHaveTextContent(authCopy.errors.breachedPassword);
+    expect(
+      breachedAlert.compareDocumentPosition(passwordInput) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(document.getElementById("password-error")).toBeEmptyDOMElement();
+    expect(passwordInput).toHaveAttribute("aria-invalid", "true");
+    expect(passwordInput.getAttribute("aria-describedby")).toContain(
+      "set-password-form-error",
+    );
+    expect(passwordInput.parentElement?.className).toContain("inputError");
+    expect(passwordInput).toHaveFocus();
+    expect(saveButton).toBeDisabled();
+
+    // Editing the password clears the error and re-enables Save password.
+    fetchMock.mockImplementation(async () =>
+      new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    change(passwordInput, "ValidPass2!");
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(saveButton).toBeEnabled();
     fireEvent.click(saveButton);
 

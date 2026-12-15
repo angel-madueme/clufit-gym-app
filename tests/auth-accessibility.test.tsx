@@ -230,10 +230,11 @@ describe("Auth accessibility readiness", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     await waitFor(() =>
-      expect(document.getElementById("password-error")).toHaveTextContent(
+      expect(document.getElementById("sign-up-form-error")).toHaveTextContent(
         authCopy.errors.breachedPassword,
       ),
     );
+    expect(document.getElementById("password-error")).toBeEmptyDOMElement();
 
     const breachedScan = await axe.run(document, {
       rules: { "color-contrast": { enabled: false } },
@@ -279,13 +280,22 @@ describe("Auth accessibility readiness", () => {
     expect(signInErrorScan.violations).toEqual([]);
   });
 
-  it("passes axe checks on #set-password valid and expired states", async () => {
-    const fetchMock = vi.fn<typeof fetch>(async () =>
-      new Response(JSON.stringify({ valid: true }), {
+  it("passes axe checks on #set-password valid, leaked-password, and expired states", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      if (String(input) === "/api/auth/reset-password") {
+        return new Response(
+          JSON.stringify({
+            code: "BREACHED_PASSWORD",
+            error: authCopy.errors.breachedPassword,
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return new Response(JSON.stringify({ valid: true }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
-      }),
-    );
+      });
+    });
     vi.stubGlobal("fetch", fetchMock);
 
     window.history.replaceState(null, "", "/auth?token=valid-tok#set-password");
@@ -295,11 +305,27 @@ describe("Auth accessibility readiness", () => {
       </AuthProviders>,
     );
 
-    await screen.findByLabelText(authCopy.setPassword.passwordLabel);
+    const newPasswordInput = await screen.findByLabelText(
+      authCopy.setPassword.passwordLabel,
+    );
     const validScan = await axe.run(document, {
       rules: { "color-contrast": { enabled: false } },
     });
     expect(validScan.violations).toEqual([]);
+
+    fireEvent.change(newPasswordInput, { target: { value: "ValidPass1!" } });
+    fireEvent.click(
+      screen.getByRole("button", { name: authCopy.setPassword.submit }),
+    );
+    await waitFor(() =>
+      expect(document.getElementById("set-password-form-error")).toHaveTextContent(
+        authCopy.errors.breachedPassword,
+      ),
+    );
+    const breachedScan = await axe.run(document, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(breachedScan.violations).toEqual([]);
 
     fetchMock.mockResolvedValueOnce(
       new Response(JSON.stringify({ valid: false }), {
