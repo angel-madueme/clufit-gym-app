@@ -4,25 +4,6 @@
   gap: var(--space-20);
 }
 
-.formError {
-  display: flex;
-  align-items: flex-start;
-  justify-content: center;
-  gap: var(--space-06);
-  text-align: center;
-  color: var(--color-error);
-  font-family: var(--type-body-small-font-family);
-  font-size: var(--type-body-small-font-size);
-  font-weight: var(--type-body-small-font-weight);
-  line-height: var(--type-body-small-line-height);
-  letter-spacing: var(--type-body-small-letter-spacing);
-}
-
-/* Keep the polite live region mounted without adding an empty vertical gap. */
-.formError:empty {
-  position: absolute;
-}
-
 .assistiveText {
   position: absolute;
   width: var(--border-width-thin);
@@ -213,13 +194,6 @@
 }
 
 @media (min-width: 768px) {
-  .formError {
-    font-family: var(--type-body-compact-font-family);
-    font-size: var(--type-body-compact-font-size);
-    font-weight: var(--type-body-compact-font-weight);
-    line-height: var(--type-body-compact-line-height);
-    letter-spacing: var(--type-body-compact-letter-spacing);
-  }
   .submitButton, .socialButton { min-height: var(--sizing-button-primary-height); }
   .swapLine {
     margin-block-start: var(--space-16);
