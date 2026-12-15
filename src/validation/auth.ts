@@ -175,6 +175,25 @@ export const signInInputSchema = z.object({
 
 export type SignInInput = z.infer<typeof signInInputSchema>;
 
+export const forgotPasswordInputSchema = z.object({
+  email: emailSchema,
+});
+
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordInputSchema>;
+
+export const checkResetTokenInputSchema = z.object({
+  token: z.string().trim().min(1),
+});
+
+export type CheckResetTokenInput = z.infer<typeof checkResetTokenInputSchema>;
+
+export const resetPasswordInputSchema = z.object({
+  token: z.string().trim().min(1),
+  password: signUpPasswordSchema,
+});
+
+export type ResetPasswordInput = z.infer<typeof resetPasswordInputSchema>;
+
 export const authActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("sign-up"),

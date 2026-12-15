@@ -6,6 +6,11 @@ export const IP_RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 export const CODE_ISSUANCE_MAX_PER_HOUR = 5;
 export const CODE_ISSUANCE_WINDOW_MS = 60 * 60 * 1000;
 
+export const PASSWORD_RESET_MAX_PER_HOUR = 3;
+export const PASSWORD_RESET_HOUR_WINDOW_MS = 60 * 60 * 1000;
+export const PASSWORD_RESET_COOLDOWN_MAX = 1;
+export const PASSWORD_RESET_COOLDOWN_MS = 60 * 1000;
+
 export interface RateLimitEntry {
   count: number;
   resetAtMs: number;
@@ -51,6 +56,8 @@ class InMemoryRateLimitStore implements RateLimitStore {
 // Note: in-memory counts are local to one server process and reset on restart.
 const defaultIpStore: RateLimitStore = new InMemoryRateLimitStore();
 const defaultCodeIssuanceStore: RateLimitStore = new InMemoryRateLimitStore();
+const defaultPasswordResetHourStore: RateLimitStore = new InMemoryRateLimitStore();
+const defaultPasswordResetCooldownStore: RateLimitStore = new InMemoryRateLimitStore();
 
 function toRetryAfterSeconds(resetAtMs: number, nowMs: number): number {
   return Math.max(1, Math.ceil((resetAtMs - nowMs) / 1000));
@@ -212,4 +219,67 @@ export function resetAccountCodeIssuanceStore(
   store: RateLimitStore = defaultCodeIssuanceStore,
 ): void {
   store.clear();
+}
+
+/**
+ * Checks whether a password-reset email may be sent to this normalized email address
+ * (at most 1 per 60 seconds and 3 per hour).
+ */
+export function checkPasswordResetEmailLimit(
+  email: string,
+  options: {
+    nowMs?: number;
+    hourStore?: RateLimitStore;
+    cooldownStore?: RateLimitStore;
+  } = {},
+): RateLimitDecision {
+  const nowMs = options.nowMs ?? Date.now();
+  const key = `password-reset:${email}`;
+  const cooldown = checkWindowLimit(key, {
+    nowMs,
+    maxAttempts: PASSWORD_RESET_COOLDOWN_MAX,
+    store: options.cooldownStore ?? defaultPasswordResetCooldownStore,
+  });
+  if (!cooldown.allowed) {
+    return cooldown;
+  }
+  return checkWindowLimit(key, {
+    nowMs,
+    maxAttempts: PASSWORD_RESET_MAX_PER_HOUR,
+    store: options.hourStore ?? defaultPasswordResetHourStore,
+  });
+}
+
+/** Records one sent password-reset email against both 60-second and 1-hour windows. */
+export function recordPasswordResetEmailSent(
+  email: string,
+  options: {
+    nowMs?: number;
+    hourStore?: RateLimitStore;
+    cooldownStore?: RateLimitStore;
+  } = {},
+): void {
+  const nowMs = options.nowMs ?? Date.now();
+  const key = `password-reset:${email}`;
+  recordWindowAttempt(key, {
+    nowMs,
+    maxAttempts: PASSWORD_RESET_COOLDOWN_MAX,
+    windowMs: PASSWORD_RESET_COOLDOWN_MS,
+    store: options.cooldownStore ?? defaultPasswordResetCooldownStore,
+  });
+  recordWindowAttempt(key, {
+    nowMs,
+    maxAttempts: PASSWORD_RESET_MAX_PER_HOUR,
+    windowMs: PASSWORD_RESET_HOUR_WINDOW_MS,
+    store: options.hourStore ?? defaultPasswordResetHourStore,
+  });
+}
+
+/** Clears per-email password-reset rate-limit entries in the active stores (for isolated tests). */
+export function resetPasswordResetEmailStore(
+  hourStore: RateLimitStore = defaultPasswordResetHourStore,
+  cooldownStore: RateLimitStore = defaultPasswordResetCooldownStore,
+): void {
+  hourStore.clear();
+  cooldownStore.clear();
 }
