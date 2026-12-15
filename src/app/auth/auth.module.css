@@ -95,12 +95,12 @@
 
 .socialButtons {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   gap: var(--space-12);
 }
 
 .socialButton {
-  flex: var(--layout-flex-equal);
+  width: 100%;
   min-width: var(--space-00);
   gap: var(--space-08);
   min-height: var(--sizing-target-minimum-preferred);
@@ -194,6 +194,14 @@
 }
 
 @media (min-width: 768px) {
+  .socialButtons {
+    flex-direction: row;
+    justify-content: center;
+  }
+  .socialButton {
+    flex: var(--layout-flex-equal);
+    width: auto;
+  }
   .submitButton, .socialButton { min-height: var(--sizing-button-primary-height); }
   .swapLine {
     margin-block-start: var(--space-16);

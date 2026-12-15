@@ -768,12 +768,28 @@ describe("Authentication views", () => {
     }
   });
 
-  it("shows visible Google and Apple labels with their existing accessible names", async () => {
+  it("shows visible Google and Apple labels with their existing accessible names and stacks them vertically on mobile", async () => {
     renderAuth();
-    expect(await screen.findByRole("button", { name: "Continue with Google" })).toHaveTextContent("Google");
-    expect(screen.getByRole("button", { name: "Continue with Apple" })).toHaveTextContent("Apple");
+    const google = await screen.findByRole("button", { name: "Continue with Google" });
+    const apple = screen.getByRole("button", { name: "Continue with Apple" });
+    expect(google).toHaveTextContent("Google");
+    expect(apple).toHaveTextContent("Apple");
+    expect(
+      google.compareDocumentPosition(apple) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(screen.queryByRole("button", { name: /facebook/i })).toBeNull();
     expect(screen.getByText("Or continue with")).toBeTruthy();
+
+    const authCss = readFileSync(resolve("src/app/auth/auth.module.css"), "utf8");
+    expect(authCss).toMatch(
+      /\.socialButtons\s*\{[^}]*flex-direction:\s*column;[^}]*gap:\s*var\(--space-12\);/s,
+    );
+    expect(authCss).toMatch(
+      /\.socialButton\s*\{[^}]*width:\s*100%;[^}]*min-height:\s*var\(--sizing-target-minimum-preferred\);/s,
+    );
+    expect(authCss).toMatch(
+      /@media\s*\(min-width:\s*768px\)\s*\{[\s\S]*\.socialButtons\s*\{[^}]*flex-direction:\s*row;[\s\S]*\.socialButton\s*\{[^}]*flex:\s*var\(--layout-flex-equal\);[^}]*width:\s*auto;/s,
+    );
   });
 
   it("confirms a valid reset email and links back to sign-in", async () => {
