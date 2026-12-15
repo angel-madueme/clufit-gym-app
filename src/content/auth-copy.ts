@@ -69,5 +69,22 @@ export const authCopy = {
     memberNumber: "Enter the 6-digit number on your card",
     passwordRequired: "Enter a valid password",
     verificationCode: "Enter the 6-digit code",
+    signUpRefusal: "No membership matches these details. The front desk can check your record and get you signed up.",
+    breachedPassword: "This password is not safe to use because it has leaked online. Choose a different one to keep your account safe.",
+    rateLimited: "Too many attempts. Wait a little while, then try again.",
+  },
+  verificationEmail: {
+    subject: "Your Clufit verification code",
+    heading: "Verify your email",
+    text: "Enter this code in Clufit to confirm your email and see your membership.",
+    expiry: "This code expires in 10 minutes.",
+    footer: "Did not sign up? Ignore this email and nothing will change.",
+  },
+  welcomeEmail: {
+    subject: "Welcome to Clufit",
+    heading: "Welcome to Clufit",
+    text: "Your account is ready. See your membership, check in and get answers from your gym anytime.",
+    button: "Open Clufit",
+    footer: "Need help? Ask at the front desk.",
   },
 } as const;

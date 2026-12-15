@@ -861,6 +861,10 @@ A service worker (a background script the browser runs to serve cached files) ca
 APP_URL=YOUR_APP_URL
 GYM_TIMEZONE=YOUR_GYM_TIMEZONE
 
+# Client IP
+# Set the trusted proxy header name once hosting is chosen (Q-3); leave unset for local defaults.
+TRUSTED_IP_HEADER=
+
 # Database
 # Set the app connection and the direct connection reserved for migrations.
 DATABASE_URL=YOUR_DATABASE_URL

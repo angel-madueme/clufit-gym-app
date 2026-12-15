@@ -15,6 +15,24 @@ The approved auth behavior in PRD 6.1 supersedes the legacy activation/no-sessio
 The auth consent links use the screen reader description "Opens in a new tab." The password toggle keeps the accessible name "Show password" and exposes its state with `aria-pressed`.
 The approved sign-up supporting line is "Link your gym card to access your membership and get answers anytime." The social buttons show "Google" and "Apple", retaining their existing accessible names.
 
+### Approved sign-up messages and authentication emails (FR-1, FR-2, FR-7, FR-8a, FR-8b)
+
+| Where | Exact text |
+|-------|-----------|
+| Sign-up refusal (no match, member already has an account, or email already used) | "No membership matches these details. The front desk can check your record and get you signed up." |
+| Breached password | "This password is not safe to use because it has leaked online. Choose a different one to keep your account safe." |
+| Rate limit | "Too many attempts. Wait a little while, then try again." |
+| Verification email subject | "Your Clufit verification code" |
+| Verification email heading | "Verify your email" |
+| Verification email body text | "Enter this code in Clufit to confirm your email and see your membership." |
+| Verification email expiry text | "This code expires in 10 minutes." |
+| Verification email footer | "Did not sign up? Ignore this email and nothing will change." |
+| Welcome email subject | "Welcome to Clufit" |
+| Welcome email heading | "Welcome to Clufit" |
+| Welcome email body text | "Your account is ready. See your membership, check in and get answers from your gym anytime." |
+| Welcome email button | "Open Clufit" |
+| Welcome email footer | "Need help? Ask at the front desk." |
+
 - The strings below are fixed. Never reword them, shorten them or add to them. Why: wording on money and refusals has trust and legal weight, and the owner approved this wording.
 - Words in capitals are filled in by code: NAME, DATE, AMOUNT, PERIOD, TIER, GRACE_END. AMOUNT reads like "15,000 naira" (FR-26). PERIOD is a month name such as "July". DATE and time follow the format rule below. Why: a guessed format may confuse members.
 - In a refusal, name a specific person. Never write "the front desk" in place of a name. Offer no near answer. Why: a named person is someone she can reach, and a near answer looks like an answer.
