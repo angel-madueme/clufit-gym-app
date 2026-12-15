@@ -4,6 +4,7 @@ import type {
   ComponentType,
   FocusEvent,
   InputHTMLAttributes,
+  Ref,
   SVGProps,
   ReactNode,
 } from "react";
@@ -23,6 +24,8 @@ interface AuthFieldProps {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   autoComplete: InputHTMLAttributes<HTMLInputElement>["autoComplete"];
   error?: string;
+  hasExternalError?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
   getValidationError: () => string | undefined;
   hint?: string;
   belowInput?: ReactNode;
@@ -47,6 +50,8 @@ export function AuthField({
   icon: Icon,
   autoComplete,
   error,
+  hasExternalError = false,
+  inputRef,
   getValidationError,
   hint,
   belowInput,
@@ -78,9 +83,10 @@ export function AuthField({
         <label className={styles.fieldLabel} htmlFor={name}>{label}</label>
         {labelAction}
       </div>
-      <div className={`${styles.inputShell} ${error ? styles.inputError : ""}`}>
+      <div className={`${styles.inputShell} ${error || hasExternalError ? styles.inputError : ""}`}>
         <Icon className={styles.fieldIcon} aria-hidden="true" />
         <input
+          ref={inputRef}
           id={name}
           name={name}
           className={styles.input}
@@ -91,7 +97,7 @@ export function AuthField({
           inputMode={inputMode}
           maxLength={maxLength}
           required={required}
-          aria-invalid={Boolean(error)}
+          aria-invalid={Boolean(error || hasExternalError)}
           aria-describedby={description || undefined}
           onChange={(event) => onChange(event.currentTarget.value)}
           onFocus={() => {

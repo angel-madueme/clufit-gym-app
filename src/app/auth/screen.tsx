@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import {
   type FormEvent,
   type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useRef,
@@ -144,7 +145,7 @@ export function mapSignInErrorResponse(
 /**
  * Maps sign-up HTTP status and machine error codes to approved UI messages.
  * Refusal shows only for REFUSAL, 429/RATE_LIMITED shows rate-limit copy,
- * BREACHED_PASSWORD targets the password field below the checklist,
+ * BREACHED_PASSWORD targets the password field with form-level alert copy,
  * and every other failure (including 403, 5xx, and network errors) shows generic copy.
  */
 export function mapSignUpErrorResponse(
@@ -187,12 +188,12 @@ export function AuthScreen() {
   );
   const [setPasswordSubmitAttempted, setSetPasswordSubmitAttempted] =
     useState(false);
-  const [passwordServerError, setPasswordServerError] = useState<string | undefined>(
-    undefined,
-  );
+  const [signUpPasswordBreached, setSignUpPasswordBreached] = useState(false);
+  const [setPasswordBreached, setSetPasswordBreached] = useState(false);
   const [signUpSubmitAttempted, setSignUpSubmitAttempted] = useState(false);
   const [checklistAnnouncement, setChecklistAnnouncement] = useState("");
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const passwordInputRef = useRef<HTMLInputElement>(null);
   const carriedEmailRef = useRef("");
   const activeTokenCheckRef = useRef(0);
 
@@ -266,15 +267,16 @@ export function AuthScreen() {
     },
     onSuccess: () => {
       setSignUpError(undefined);
-      setPasswordServerError(undefined);
+      setSignUpPasswordBreached(false);
       router.push("/home");
     },
     onError: (error) => {
       if (error instanceof SignUpRequestError && error.target === "password") {
-        setSignUpError(undefined);
-        setPasswordServerError(error.message);
+        setSignUpPasswordBreached(true);
+        setSignUpError(error.message);
+        passwordInputRef.current?.focus();
       } else {
-        setPasswordServerError(undefined);
+        setSignUpPasswordBreached(false);
         setSignUpError(
           error instanceof SignUpRequestError
             ? error.message
@@ -384,7 +386,8 @@ export function AuthScreen() {
     setForgotPasswordConfirmed(false);
     setSetPasswordError(undefined);
     setSetPasswordSubmitAttempted(false);
-    setPasswordServerError(undefined);
+    setSignUpPasswordBreached(false);
+    setSetPasswordBreached(false);
     setSignUpSubmitAttempted(false);
     setChecklistAnnouncement("");
     resetSignInMutation();
@@ -480,7 +483,8 @@ export function AuthScreen() {
     setValues((current) => ({ ...current, [field]: cleanValue }));
     if (field === "email") setEmailStarted(true);
     if (field === "password") {
-      setPasswordServerError(undefined);
+      setSignUpPasswordBreached(false);
+      setSetPasswordBreached(false);
       setChecklistAnnouncement("");
     }
     if (signInError) {
@@ -523,9 +527,6 @@ export function AuthScreen() {
     if (field === "email") {
       return emailStarted || touched.email ? emailError(values.email) : undefined;
     }
-    if (field === "password" && signUpPassword && passwordServerError) {
-      return passwordServerError;
-    }
     if (!touched[field]) return undefined;
     return validate(field, signUpPassword);
   };
@@ -562,7 +563,7 @@ export function AuthScreen() {
     }
     if (signUpMutation.isPending) return;
     setSignUpError(undefined);
-    setPasswordServerError(undefined);
+    setSignUpPasswordBreached(false);
     signUpMutation.mutate({
       fullName: values.fullName,
       email: values.email,
@@ -591,13 +592,13 @@ export function AuthScreen() {
     }
     if (!setPasswordToken || setPasswordMutation.isPending) return;
     setSetPasswordError(undefined);
-    setPasswordServerError(undefined);
+    setSetPasswordBreached(false);
     setPasswordMutation.mutate(
       { token: setPasswordToken, password: values.password },
       {
         onSuccess: () => {
           setSetPasswordError(undefined);
-          setPasswordServerError(undefined);
+          setSetPasswordBreached(false);
           setSetPasswordToken(null);
           showSnackbar(authCopy.snackbar.passwordResetSuccess);
           window.history.replaceState(
@@ -611,18 +612,19 @@ export function AuthScreen() {
           if (error instanceof ResetPasswordRequestError) {
             if (error.target === "expired") {
               setSetPasswordError(undefined);
-              setPasswordServerError(undefined);
+              setSetPasswordBreached(false);
               setSetPasswordToken(null);
               setTokenStatus("invalid");
             } else if (error.target === "password") {
-              setSetPasswordError(undefined);
-              setPasswordServerError(error.message);
+              setSetPasswordBreached(true);
+              setSetPasswordError(error.message);
+              passwordInputRef.current?.focus();
             } else {
-              setPasswordServerError(undefined);
+              setSetPasswordBreached(false);
               setSetPasswordError(error.message);
             }
           } else {
-            setPasswordServerError(undefined);
+            setSetPasswordBreached(false);
             setSetPasswordError(authCopy.errors.generic);
           }
           setChecklistAnnouncement(
@@ -653,6 +655,8 @@ export function AuthScreen() {
       hint?: string;
       belowInput?: ReactNode;
       describedByIds?: readonly string[];
+      hasExternalError?: boolean;
+      inputRef?: Ref<HTMLInputElement>;
       labelAction?: ReactNode;
     } = {},
   ) => (
@@ -666,6 +670,8 @@ export function AuthScreen() {
       icon={Icon}
       autoComplete={autoComplete}
       error={errorFor(name, options.signUpPassword)}
+      hasExternalError={options.hasExternalError}
+      inputRef={options.inputRef}
       getValidationError={() => validate(name, options.signUpPassword)}
       hint={options.hint}
       belowInput={options.belowInput}
@@ -758,7 +764,11 @@ export function AuthScreen() {
                   {field("password", authCopy.signUp.passwordLabel, authCopy.signUp.passwordPlaceholder, "new-password", Lock, {
                     type: "password",
                     signUpPassword: true,
-                    describedByIds: ["password-checklist"],
+                    hasExternalError: signUpPasswordBreached,
+                    inputRef: passwordInputRef,
+                    describedByIds: signUpPasswordBreached
+                      ? ["sign-up-form-error", "password-checklist"]
+                      : ["password-checklist"],
                     belowInput: (
                       <PasswordChecklist
                         id="password-checklist"
@@ -772,7 +782,11 @@ export function AuthScreen() {
                   <button
                     className={styles.submitButton}
                     type="submit"
-                    disabled={!signUpValid || signUpMutation.isPending}
+                    disabled={
+                      !signUpValid ||
+                      signUpMutation.isPending ||
+                      signUpPasswordBreached
+                    }
                     aria-busy={signUpMutation.isPending || undefined}
                   >
                     {authCopy.signUp.submit}
@@ -820,7 +834,7 @@ export function AuthScreen() {
                       id="set-password-expired-error"
                       message={authCopy.errors.invalidResetToken}
                     />
-                    <a className={styles.requestNewLink} href="#reset-password">
+                    <a className={styles.secondaryButton} href="#reset-password">
                       {authCopy.setPassword.requestNewLink}
                     </a>
                   </div>
@@ -843,7 +857,11 @@ export function AuthScreen() {
                         {
                           type: "password",
                           signUpPassword: true,
-                          describedByIds: ["set-password-checklist"],
+                          hasExternalError: setPasswordBreached,
+                          inputRef: passwordInputRef,
+                          describedByIds: setPasswordBreached
+                            ? ["set-password-form-error", "set-password-checklist"]
+                            : ["set-password-checklist"],
                           belowInput: (
                             <PasswordChecklist
                               id="set-password-checklist"
@@ -860,7 +878,11 @@ export function AuthScreen() {
                       <button
                         className={styles.submitButton}
                         type="submit"
-                        disabled={!setPasswordValid || setPasswordMutation.isPending}
+                        disabled={
+                          !setPasswordValid ||
+                          setPasswordMutation.isPending ||
+                          setPasswordBreached
+                        }
                         aria-busy={setPasswordMutation.isPending || undefined}
                       >
                         {authCopy.setPassword.submit}
