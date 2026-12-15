@@ -1,5 +1,6 @@
 import "server-only";
 import argon2 from "argon2";
+import { randomBytes } from "node:crypto";
 import { normalizePasswordEnds } from "@/validation/auth";
 
 // OWASP Password Storage Cheat Sheet minimum configuration for Argon2id (m=19 MiB, t=2, p=1).
@@ -15,6 +16,18 @@ export const ARGON2ID_HASH_OPTIONS = {
 } as const;
 
 export const normalizePasswordInput = normalizePasswordEnds;
+
+let dummyHashPromise: Promise<string> | undefined;
+
+async function getDummyPasswordHash(): Promise<string> {
+  if (!dummyHashPromise) {
+    dummyHashPromise = argon2.hash(
+      randomBytes(32).toString("hex"),
+      ARGON2ID_HASH_OPTIONS,
+    );
+  }
+  return dummyHashPromise;
+}
 
 /** Hashes a password with Argon2id using OWASP recommended parameters. */
 export async function hashPassword(password: string): Promise<string> {
@@ -35,4 +48,17 @@ export async function verifyPassword(
     return false;
   }
   return argon2.verify(passwordHash, normalized);
+}
+
+/**
+ * Runs a real Argon2id verification against an ephemeral hash when sign-in rejects
+ * a missing, passwordless, banned, or deletion-scheduled account so response timing
+ * matches a normal credential check. Always resolves to false.
+ */
+export async function verifyDummyPassword(
+  candidatePassword: string,
+): Promise<false> {
+  const dummyHash = await getDummyPasswordHash();
+  await verifyPassword(dummyHash, candidatePassword);
+  return false;
 }

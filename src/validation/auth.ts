@@ -168,6 +168,13 @@ export const signUpInputSchema = z.object({
 
 export type SignUpInput = z.infer<typeof signUpInputSchema>;
 
+export const signInInputSchema = z.object({
+  email: emailSchema,
+  password: signInPasswordSchema,
+});
+
+export type SignInInput = z.infer<typeof signInInputSchema>;
+
 export const authActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("sign-up"),
