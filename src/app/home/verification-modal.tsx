@@ -28,6 +28,7 @@ const SHAKE_DURATION_MS = 320;
 interface VerificationModalProps {
   isOpen: boolean;
   email: string;
+  onFocusEntered?: () => void;
   onClose: () => void;
   onClosed: () => void;
   onVerified: () => void;
@@ -122,6 +123,7 @@ async function postCodeAction(
 export function VerificationModal({
   isOpen,
   email,
+  onFocusEntered,
   onClose,
   onClosed,
   onVerified,
@@ -208,9 +210,11 @@ export function VerificationModal({
   useEffect(() => {
     if (isOpen) {
       registerModalHost(snackbarHostRef.current);
+      // Move focus into the dialog before making the page behind it inert.
+      dialogRef.current?.focus();
+      onFocusEntered?.();
       const frame = window.requestAnimationFrame(() => {
         setEntered(true);
-        dialogRef.current?.focus();
       });
 
       if (!requestedOpenRef.current) {
@@ -247,7 +251,7 @@ export function VerificationModal({
         exitTimerRef.current = null;
       }
     };
-  }, [isOpen, reducedMotion, registerModalHost, onClosed, requestCodeMutate]);
+  }, [isOpen, reducedMotion, registerModalHost, onFocusEntered, onClosed, requestCodeMutate]);
 
   useEffect(() => {
     return () => {

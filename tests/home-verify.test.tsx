@@ -620,6 +620,33 @@ describe("/home verification banner and pop-up", () => {
     expect(modalScan.violations).toEqual([]);
   });
 
+  it("moves focus into the dialog before making main inert without aria-hidden, and removes inert before restoring focus", async () => {
+    renderHomeShell();
+    const bannerButton = screen.getByRole("button", {
+      name: authCopy.verifyBanner.button,
+    });
+    const mainEl = document.querySelector("main")!;
+    expect(mainEl).not.toHaveAttribute("aria-hidden");
+    expect(mainEl).not.toHaveAttribute("inert");
+
+    fireEvent.click(bannerButton);
+    const dialog = await screen.findByRole("dialog");
+
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    expect(document.activeElement?.closest("[aria-hidden='true']")).toBeNull();
+    expect(mainEl).not.toHaveAttribute("aria-hidden");
+    await waitFor(() => expect(mainEl).toHaveAttribute("inert"));
+
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: authCopy.verifyModal.closeLabel,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(mainEl).not.toHaveAttribute("inert");
+    await waitFor(() => expect(bannerButton).toHaveFocus());
+  });
+
   it("renders Sign out on /home, calls POST /api/auth/sign-out, and routes to /auth#sign-in", async () => {
     renderHomeShell({ emailVerified: true });
 

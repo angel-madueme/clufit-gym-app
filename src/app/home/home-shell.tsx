@@ -55,29 +55,37 @@ export function HomeShell({ email, emailVerified }: HomeShellProps) {
   const verified = emailVerified || verifiedLocally;
   const [modalMounted, setModalMounted] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [backgroundInert, setBackgroundInert] = useState(false);
   const wasOpenRef = useRef(false);
 
   useEffect(() => {
-    if (wasOpenRef.current && !modalOpen && !verified) {
+    if (wasOpenRef.current && !modalOpen && !backgroundInert && !verified) {
       bannerButtonRef.current?.focus();
     }
     wasOpenRef.current = modalOpen;
-  }, [modalOpen, verified]);
+  }, [modalOpen, backgroundInert, verified]);
 
   const handleOpenModal = useCallback(() => {
     setModalMounted(true);
     setModalOpen(true);
   }, []);
 
+  const handleDialogFocusEntered = useCallback(() => {
+    setBackgroundInert(true);
+  }, []);
+
   const handleCloseModal = useCallback(() => {
+    setBackgroundInert(false);
     setModalOpen(false);
   }, []);
 
   const handleModalClosed = useCallback(() => {
+    setBackgroundInert(false);
     setModalMounted(false);
   }, []);
 
   const handleVerified = useCallback(() => {
+    setBackgroundInert(false);
     setModalOpen(false);
     setVerifiedLocally(true);
     showSnackbar(authCopy.snackbar.verifySuccess);
@@ -88,8 +96,7 @@ export function HomeShell({ email, emailVerified }: HomeShellProps) {
     <div className={styles.page}>
       <main
         className={styles.inner}
-        inert={modalOpen || undefined}
-        aria-hidden={modalOpen || undefined}
+        inert={backgroundInert || undefined}
       >
         <h1 className={styles.visuallyHidden}>Home</h1>
 
@@ -124,6 +131,7 @@ export function HomeShell({ email, emailVerified }: HomeShellProps) {
         <VerificationModal
           isOpen={modalOpen}
           email={email}
+          onFocusEntered={handleDialogFocusEntered}
           onClose={handleCloseModal}
           onClosed={handleModalClosed}
           onVerified={handleVerified}
