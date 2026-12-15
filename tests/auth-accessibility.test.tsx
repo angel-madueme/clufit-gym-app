@@ -137,18 +137,58 @@ describe("Auth accessibility readiness", () => {
     });
   });
 
-  it("passes axe checks and polite live-region announcements when sign-up shows server errors", async () => {
+  it("announces the password checklist only on blur and failed submit, and passes axe for form alert and breached password states", async () => {
     vi.stubGlobal(
       "fetch",
-      vi.fn<typeof fetch>().mockResolvedValue(
-        new Response(JSON.stringify({ error: authCopy.errors.signUpRefusal }), {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        }),
-      ),
+      vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              code: "REFUSAL",
+              error: authCopy.errors.signUpRefusal,
+            }),
+            { status: 400, headers: { "Content-Type": "application/json" } },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              code: "BREACHED_PASSWORD",
+              error: authCopy.errors.breachedPassword,
+            }),
+            { status: 400, headers: { "Content-Type": "application/json" } },
+          ),
+        ),
     );
 
     await openView("sign-up", "Create your account");
+    const password = screen.getByLabelText("Password");
+    const checklistAnnouncement = document.getElementById(
+      "password-checklist-announcement",
+    );
+    expect(checklistAnnouncement).toHaveAttribute("aria-live", "polite");
+    expect(checklistAnnouncement).toHaveAttribute("aria-atomic", "true");
+    expect(checklistAnnouncement).toBeEmptyDOMElement();
+
+    fireEvent.focus(password);
+    fireEvent.change(password, { target: { value: "abc" } });
+    expect(checklistAnnouncement).toBeEmptyDOMElement();
+
+    fireEvent.blur(password);
+    expect(checklistAnnouncement).toHaveTextContent(
+      authCopy.passwordChecklist.heading,
+    );
+    expect(checklistAnnouncement).toHaveTextContent(
+      `${authCopy.passwordChecklist.metPrefix} ${authCopy.passwordChecklist.items.lowercase}`,
+    );
+    expect(checklistAnnouncement).toHaveTextContent(
+      `${authCopy.passwordChecklist.unmetPrefix} ${authCopy.passwordChecklist.items.symbol}`,
+    );
+
+    fireEvent.focus(password);
+    expect(checklistAnnouncement).toBeEmptyDOMElement();
+
     fireEvent.change(screen.getByLabelText("Full name"), {
       target: { value: "Amy Ma" },
     });
@@ -161,27 +201,40 @@ describe("Auth accessibility readiness", () => {
     fireEvent.change(screen.getByLabelText("Member number"), {
       target: { value: "123456" },
     });
-    fireEvent.change(screen.getByLabelText("Password"), {
-      target: { value: "strongpass8" },
+    fireEvent.change(password, {
+      target: { value: "StrongPass8!" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
 
-    const formError = document.getElementById("sign-up-form-error");
-    await waitFor(() =>
-      expect(formError).toHaveTextContent(authCopy.errors.signUpRefusal),
-    );
-    expect(formError).toHaveAttribute("role", "status");
-    expect(formError).toHaveAttribute("aria-live", "polite");
-    expect(formError).toHaveAttribute("aria-atomic", "true");
+    const formError = await screen.findByRole("alert");
+    expect(formError).toHaveTextContent(authCopy.errors.signUpRefusal);
     for (const icon of document.querySelectorAll("section svg, section img")) {
       expect(icon.closest('[aria-hidden="true"]')).not.toBeNull();
     }
 
-    const { violations } = await axe.run(document, {
+    const alertScan = await axe.run(document, {
       rules: { "color-contrast": { enabled: false } },
     });
     expect(
-      violations.map(({ id, impact, nodes }) => ({
+      alertScan.violations.map(({ id, impact, nodes }) => ({
+        id,
+        impact,
+        targets: nodes.map(({ target }) => target),
+      })),
+    ).toEqual([]);
+
+    fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+    await waitFor(() =>
+      expect(document.getElementById("password-error")).toHaveTextContent(
+        authCopy.errors.breachedPassword,
+      ),
+    );
+
+    const breachedScan = await axe.run(document, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(
+      breachedScan.violations.map(({ id, impact, nodes }) => ({
         id,
         impact,
         targets: nodes.map(({ target }) => target),

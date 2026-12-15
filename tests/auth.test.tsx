@@ -3,7 +3,9 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AuthPage, { metadata } from "@/app/auth/page";
 import { AuthProviders } from "@/app/auth/providers";
-import { AuthScreen } from "@/app/auth/screen";
+import { AuthScreen, mapSignUpErrorResponse } from "@/app/auth/screen";
+import alertStyles from "@/app/auth/error-alert.module.css";
+import checklistStyles from "@/app/auth/password-checklist.module.css";
 import { authCopy } from "@/content/auth-copy";
 import { renderToString } from "react-dom/server";
 import { hydrateRoot } from "react-dom/client";
@@ -245,7 +247,7 @@ describe("Authentication views", () => {
     ["Email", "email", authCopy.errors.emailRequired, "amy@example.com"],
     ["Phone number", "phone", authCopy.errors.phoneRequired, "+2348012345678"],
     ["Member number", "memberNumber", authCopy.errors.memberNumber, "123456"],
-    ["Password", "password", authCopy.errors.passwordRequired, "strongpass8"],
+    ["Password", "password", authCopy.errors.passwordRequired, "StrongPass8!"],
   ])("keeps the %s error live region mounted before, during and after validation", async (label, name, message, validValue) => {
     setHash("sign-up");
     renderAuth();
@@ -309,23 +311,55 @@ describe("Authentication views", () => {
     expect(memberNumber).toHaveAttribute("maxlength", "6");
     expect(memberNumber).toHaveAttribute("inputmode", "numeric");
 
-    expect(screen.queryByText(authCopy.signUp.passwordHint)).toBeNull();
+    expect(screen.queryByText(/use at least 8 characters with a letter and a number/i)).toBeNull();
+    expect(screen.getByText(authCopy.passwordChecklist.heading)).toBeVisible();
+    expect(password.getAttribute("aria-describedby")?.split(" ")).toContain(
+      "password-checklist",
+    );
+
+    const checklistItems = within(
+      document.getElementById("password-checklist")!,
+    ).getAllByRole("listitem");
+    expect(checklistItems).toHaveLength(5);
+    for (const item of checklistItems) {
+      expect(item).toHaveClass(checklistStyles.itemNeutral);
+    }
+
     change(password, "abc");
-    expect(screen.getByText(authCopy.signUp.passwordHint)).toBeTruthy();
+    expect(checklistItems[2]).toHaveClass(checklistStyles.itemMet);
+    expect(checklistItems[0]).toHaveClass(checklistStyles.itemNeutral);
+
     fireEvent.blur(password);
     expectErrorWithIcon(authCopy.errors.passwordRequired);
-    change(password, "abcdefgh");
-    fireEvent.blur(password);
-    expectErrorWithIcon(authCopy.errors.passwordRequired);
-    change(password, "12345678");
-    fireEvent.blur(password);
-    expectErrorWithIcon(authCopy.errors.passwordRequired);
+    expect(checklistItems[0]).toHaveClass(checklistStyles.itemError);
+
+    change(password, "StrongPass8");
+    expect(checklistItems[0]).toHaveClass(checklistStyles.itemMet);
+    expect(checklistItems[1]).toHaveClass(checklistStyles.itemMet);
+    expect(checklistItems[2]).toHaveClass(checklistStyles.itemMet);
+    expect(checklistItems[3]).toHaveClass(checklistStyles.itemMet);
+    expect(checklistItems[4]).toHaveClass(checklistStyles.itemError);
     expect(submit).toBeDisabled();
-    change(password, "strongpass8");
+
+    change(password, "StrongPass8!");
+    for (const item of checklistItems) {
+      expect(item).toHaveClass(checklistStyles.itemMet);
+    }
     expect(submit).toBeEnabled();
     expect(name).toHaveAttribute("autocomplete", "name");
     expect(phone).toHaveAttribute("autocomplete", "tel");
     expect(password).toHaveAttribute("autocomplete", "new-password");
+  });
+
+  it("hides the password checklist on sign-in and accepts a weak stored sign-in password", async () => {
+    setHash("sign-in");
+    renderAuth();
+    await screen.findByRole("heading", { name: "Welcome back" });
+    expect(screen.queryByText(authCopy.passwordChecklist.heading)).toBeNull();
+
+    change(screen.getByLabelText("Email"), "member@example.com");
+    change(screen.getByLabelText("Password"), "weak");
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeEnabled();
   });
 
   it("shows consent links that open the legal views in a new tab", async () => {
@@ -350,7 +384,7 @@ describe("Authentication views", () => {
     change(screen.getByLabelText("Email"), "amy@example.com");
     change(screen.getByLabelText("Phone number"), "08012345678");
     change(screen.getByLabelText("Member number"), "123456");
-    change(screen.getByLabelText("Password"), "strongpass8");
+    change(screen.getByLabelText("Password"), "StrongPass8!");
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
     expect(await screen.findByRole("heading", { name: "Check your email" })).toBeTruthy();
     await waitFor(() => expect(window.location.hash).toBe("#verify-email"));
@@ -363,28 +397,104 @@ describe("Authentication views", () => {
     );
   });
 
-  it("disables Create account while loading and displays server error messages in the form error row", async () => {
+  it("maps error codes cleanly, shows breached password below checklist, puts form errors above Full name, and scrolls only when clipped", async () => {
+    expect(mapSignUpErrorResponse(400, { code: "REFUSAL" })).toEqual({
+      target: "form",
+      message: authCopy.errors.signUpRefusal,
+    });
+    expect(mapSignUpErrorResponse(400, { code: "BREACHED_PASSWORD" })).toEqual({
+      target: "password",
+      message: authCopy.errors.breachedPassword,
+    });
+    expect(mapSignUpErrorResponse(429, { code: "RATE_LIMITED" })).toEqual({
+      target: "form",
+      message: authCopy.errors.rateLimited,
+    });
+    expect(mapSignUpErrorResponse(403, { code: "FORBIDDEN" })).toEqual({
+      target: "form",
+      message: authCopy.errors.generic,
+    });
+    expect(mapSignUpErrorResponse(500, { code: "INTERNAL_ERROR" })).toEqual({
+      target: "form",
+      message: authCopy.errors.generic,
+    });
+
     let resolvePending!: (value: Response) => void;
     const pendingPromise = new Promise<Response>((resolve) => {
       resolvePending = resolve;
     });
 
+    const scrollSpy = vi.fn();
+    Element.prototype.scrollIntoView = scrollSpy;
+
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockReturnValueOnce(pendingPromise)
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ error: authCopy.errors.breachedPassword }), {
-          status: 400,
-          headers: { "Content-Type": "application/json" },
-        }),
+        new Response(
+          JSON.stringify({
+            code: "BREACHED_PASSWORD",
+            error: authCopy.errors.breachedPassword,
+          }),
+          { status: 400, headers: { "Content-Type": "application/json" } },
+        ),
       )
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ error: authCopy.errors.rateLimited }), {
-          status: 429,
-          headers: { "Content-Type": "application/json", "Retry-After": "60" },
-        }),
-      );
+        new Response(
+          JSON.stringify({
+            code: "RATE_LIMITED",
+            error: authCopy.errors.rateLimited,
+          }),
+          {
+            status: 429,
+            headers: { "Content-Type": "application/json", "Retry-After": "60" },
+          },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            code: "FORBIDDEN",
+            error: "Forbidden",
+          }),
+          { status: 403, headers: { "Content-Type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response("Internal Server Error", { status: 500 }),
+      )
+      .mockRejectedValueOnce(new Error("Network down"));
     vi.stubGlobal("fetch", fetchMock);
+
+    // Mock viewport & off-screen rect for initial error so scrollIntoView runs smoothly once.
+    const rectSpy = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        if (this.id === "sign-up-form-error") {
+          return {
+            top: -40,
+            left: 0,
+            bottom: 8,
+            right: 320,
+            width: 320,
+            height: 48,
+            x: 0,
+            y: -40,
+            toJSON: () => ({}),
+          } as DOMRect;
+        }
+        return {
+          top: 0,
+          left: 0,
+          bottom: 0,
+          right: 0,
+          width: 0,
+          height: 0,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        } as DOMRect;
+      });
 
     setHash("sign-up");
     renderAuth();
@@ -393,37 +503,182 @@ describe("Authentication views", () => {
     change(screen.getByLabelText("Email"), "amy@example.com");
     change(screen.getByLabelText("Phone number"), "+2348012345678");
     change(screen.getByLabelText("Member number"), "123456");
-    change(screen.getByLabelText("Password"), "strongpass8");
+    change(screen.getByLabelText("Password"), "StrongPass8!");
 
     const submit = screen.getByRole("button", { name: "Create account" });
+    submit.focus();
     fireEvent.click(submit);
 
     await waitFor(() => expect(submit).toBeDisabled());
     expect(submit).toHaveAttribute("aria-busy", "true");
 
     resolvePending(
-      new Response(JSON.stringify({ error: authCopy.errors.signUpRefusal }), {
-        status: 400,
-        headers: { "Content-Type": "application/json" },
-      }),
+      new Response(
+        JSON.stringify({
+          code: "REFUSAL",
+          error: authCopy.errors.signUpRefusal,
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      ),
     );
 
-    const errorRow = document.getElementById("sign-up-form-error");
-    await waitFor(() =>
-      expect(errorRow).toHaveTextContent(authCopy.errors.signUpRefusal),
-    );
-    expect(submit).toBeEnabled();
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent(authCopy.errors.signUpRefusal);
+    expect(alert).toHaveClass(alertStyles.alert);
+    expect(alert.firstElementChild?.querySelector("svg")).not.toBeNull();
+    expect(submit).toHaveFocus();
+    expect(scrollSpy).toHaveBeenCalledWith({
+      behavior: "smooth",
+      block: "nearest",
+    });
 
+    // Confirm alert container sits directly above the Full name field group inside the form.
+    const form = alert.closest("form")!;
+    expect(form.firstElementChild).toBe(alert);
+    const fullNameGroup = screen.getByLabelText("Full name").closest("div")?.parentElement;
+    expect(alert.nextElementSibling).toBe(fullNameGroup);
+
+    // Next: already visible -> should NOT scroll again.
+    rectSpy.mockImplementation(function (this: HTMLElement) {
+      if (this.id === "sign-up-form-error") {
+        return {
+          top: 40,
+          left: 16,
+          bottom: 96,
+          right: 340,
+          width: 324,
+          height: 56,
+          x: 16,
+          y: 40,
+          toJSON: () => ({}),
+        } as DOMRect;
+      }
+      return {
+        top: 0,
+        left: 0,
+        bottom: 0,
+        right: 0,
+        width: 0,
+        height: 0,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      } as DOMRect;
+    });
+    scrollSpy.mockClear();
+
+    // Breached password sits under password field below checklist, not in the top alert container.
     fireEvent.click(submit);
     await waitFor(() =>
-      expect(errorRow).toHaveTextContent(authCopy.errors.breachedPassword),
+      expect(document.getElementById("password-error")).toHaveTextContent(
+        authCopy.errors.breachedPassword,
+      ),
     );
+    expect(screen.queryByRole("alert")).toBeNull();
+    const passwordGroup = document.getElementById("password-checklist")?.parentElement;
+    expect(document.getElementById("password-checklist")?.nextElementSibling).toBe(
+      document.getElementById("password-error"),
+    );
+    expect(passwordGroup).not.toBeNull();
 
+    // 429 rate limited -> rate limit copy, no scroll while visible.
+    fireEvent.click(submit);
+    const rateAlert = await screen.findByRole("alert");
+    expect(rateAlert).toHaveTextContent(authCopy.errors.rateLimited);
+    expect(scrollSpy).not.toHaveBeenCalled();
+
+    // 403 -> generic error (never refusal).
     fireEvent.click(submit);
     await waitFor(() =>
-      expect(errorRow).toHaveTextContent(authCopy.errors.rateLimited),
+      expect(screen.getByRole("alert")).toHaveTextContent(authCopy.errors.generic),
     );
-    expect(errorRow?.querySelector("svg")).not.toBeNull();
+
+    // 500 -> generic error.
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(authCopy.errors.generic),
+    );
+
+    // Network failure -> generic error.
+    fireEvent.click(submit);
+    await waitFor(() =>
+      expect(screen.getByRole("alert")).toHaveTextContent(authCopy.errors.generic),
+    );
+  });
+
+  it("scrolls the error alert instantly when prefers-reduced-motion matches", async () => {
+    const originalMatchMedia = window.matchMedia;
+    window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+      matches: query === "(prefers-reduced-motion: reduce)" || query === "(min-width: 768px)",
+      media: query,
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+
+    const scrollSpy = vi.fn();
+    Element.prototype.scrollIntoView = scrollSpy;
+    vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(
+      function (this: HTMLElement) {
+        if (this.id === "sign-up-form-error") {
+          return {
+            top: -20,
+            left: 0,
+            bottom: 20,
+            right: 300,
+            width: 300,
+            height: 40,
+            x: 0,
+            y: -20,
+            toJSON: () => ({}),
+          } as DOMRect;
+        }
+        return {
+          top: 0,
+          left: 0,
+          bottom: 0,
+          right: 0,
+          width: 0,
+          height: 0,
+          x: 0,
+          y: 0,
+          toJSON: () => ({}),
+        } as DOMRect;
+      },
+    );
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>().mockResolvedValue(
+        new Response(JSON.stringify({ code: "INTERNAL_ERROR" }), {
+          status: 500,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+
+    try {
+      setHash("sign-up");
+      renderAuth();
+      await screen.findByRole("heading", { name: "Create your account" });
+      change(screen.getByLabelText("Full name"), "Amy Ma");
+      change(screen.getByLabelText("Email"), "amy@example.com");
+      change(screen.getByLabelText("Phone number"), "+2348012345678");
+      change(screen.getByLabelText("Member number"), "123456");
+      change(screen.getByLabelText("Password"), "StrongPass8!");
+      fireEvent.click(screen.getByRole("button", { name: "Create account" }));
+
+      await screen.findByRole("alert");
+      expect(scrollSpy).toHaveBeenCalledWith({
+        behavior: "instant",
+        block: "nearest",
+      });
+    } finally {
+      window.matchMedia = originalMatchMedia;
+    }
   });
 
   it("shows visible Google and Apple labels with their existing accessible names", async () => {

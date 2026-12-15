@@ -34,7 +34,7 @@ function hasJsonContentType(request: Request): boolean {
 export async function POST(request: Request): Promise<NextResponse> {
   if (!hasValidOrigin(request) || !hasJsonContentType(request)) {
     return NextResponse.json(
-      { error: authCopy.errors.signUpRefusal },
+      { code: "FORBIDDEN", error: authCopy.errors.generic },
       { status: 403 },
     );
   }
@@ -43,7 +43,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   const ipDecision = checkIpRateLimit(clientIp);
   if (!ipDecision.allowed) {
     return NextResponse.json(
-      { error: authCopy.errors.rateLimited },
+      { code: "RATE_LIMITED", error: authCopy.errors.rateLimited },
       {
         status: 429,
         headers: {
@@ -60,37 +60,46 @@ export async function POST(request: Request): Promise<NextResponse> {
     void error;
     recordIpFailedAttempt(clientIp);
     return NextResponse.json(
-      { error: authCopy.errors.signUpRefusal },
+      { code: "VALIDATION_ERROR", error: authCopy.errors.generic },
       { status: 400 },
     );
   }
 
-  const outcome = await executeMemberSignUp(rawBody, clientIp);
+  try {
+    const outcome = await executeMemberSignUp(rawBody, clientIp);
 
-  if (outcome.kind === "rate-limited") {
-    return NextResponse.json(
-      { error: outcome.message },
-      {
-        status: outcome.status,
-        headers: {
-          "Retry-After": String(outcome.retryAfterSeconds),
+    if (outcome.kind === "rate-limited") {
+      return NextResponse.json(
+        { code: outcome.code, error: outcome.message },
+        {
+          status: outcome.status,
+          headers: {
+            "Retry-After": String(outcome.retryAfterSeconds),
+          },
         },
-      },
-    );
-  }
+      );
+    }
 
-  if (outcome.kind !== "success") {
+    if (outcome.kind !== "success") {
+      return NextResponse.json(
+        { code: outcome.code, error: outcome.message },
+        { status: outcome.status },
+      );
+    }
+
+    const response = NextResponse.json({ ok: true }, { status: outcome.status });
+    response.cookies.set(
+      outcome.session.cookie.name,
+      outcome.session.cookie.value,
+      outcome.session.cookie.options,
+    );
+    return response;
+  } catch (error: unknown) {
+    void error;
+    console.error("[auth] sign-up failed code=INTERNAL_ERROR");
     return NextResponse.json(
-      { error: outcome.message },
-      { status: outcome.status },
+      { code: "INTERNAL_ERROR", error: authCopy.errors.generic },
+      { status: 500 },
     );
   }
-
-  const response = NextResponse.json({ ok: true }, { status: outcome.status });
-  response.cookies.set(
-    outcome.session.cookie.name,
-    outcome.session.cookie.value,
-    outcome.session.cookie.options,
-  );
-  return response;
 }

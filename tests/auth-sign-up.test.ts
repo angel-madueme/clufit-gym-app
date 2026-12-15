@@ -325,7 +325,7 @@ describe("POST /api/auth/sign-up", () => {
 
   it("Matches Nigerian phone formats, stores hashed secrets/code/session, and sends verification then welcome email in after()", async () => {
     const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
-    const plainPassword = "  Strong  Pass1  ";
+    const plainPassword = "  Strong  Pass1!  ";
 
     const response = await POST(
       makeSignUpRequest({
@@ -431,7 +431,7 @@ describe("POST /api/auth/sign-up", () => {
         email: "member1@example.com",
         phone: "2348000000001",
         memberNumber: "100001",
-        password: "StrongPassword1",
+        password: "StrongPassword1!",
       }),
     );
 
@@ -454,7 +454,7 @@ describe("POST /api/auth/sign-up", () => {
         email: "new1@example.com",
         phone: "+2348000000001",
         memberNumber: "999999",
-        password: "StrongPassword1",
+        password: "StrongPassword1!",
       }),
     );
 
@@ -464,7 +464,7 @@ describe("POST /api/auth/sign-up", () => {
         email: "new2@example.com",
         phone: "+2348000000099",
         memberNumber: "100001",
-        password: "StrongPassword1",
+        password: "StrongPassword1!",
       }),
     );
 
@@ -485,7 +485,7 @@ describe("POST /api/auth/sign-up", () => {
         email: "fresh@example.com",
         phone: "+2348000000001",
         memberNumber: "100001",
-        password: "StrongPassword1",
+        password: "StrongPassword1!",
       }),
     );
 
@@ -495,13 +495,16 @@ describe("POST /api/auth/sign-up", () => {
         email: "TAKEN@example.com",
         phone: "+2348000000002",
         memberNumber: "100002",
-        password: "StrongPassword1",
+        password: "StrongPassword1!",
       }),
     );
 
     for (const res of [wrongNumber, wrongPhone, alreadyRegistered, emailTaken]) {
       expect(res.status).toBe(400);
-      expect(await res.json()).toEqual({ error: authCopy.errors.signUpRefusal });
+      expect(await res.json()).toEqual({
+        code: "REFUSAL",
+        error: authCopy.errors.signUpRefusal,
+      });
     }
   });
 
@@ -517,11 +520,12 @@ describe("POST /api/auth/sign-up", () => {
           email: "member1@example.com",
           phone: "+2348000000099",
           memberNumber: "100001",
-          password: "StrongPassword1",
+          password: "StrongPassword1!",
         }),
       );
       expect(refusal.status).toBe(400);
       expect(await refusal.json()).toEqual({
+        code: "REFUSAL",
         error: authCopy.errors.signUpRefusal,
       });
     }
@@ -533,12 +537,15 @@ describe("POST /api/auth/sign-up", () => {
         email: "member1@example.com",
         phone: "+2348000000001",
         memberNumber: "100001",
-        password: "StrongPassword1",
+        password: "StrongPassword1!",
       }),
     );
     expect(blocked.status).toBe(429);
     expect(Number(blocked.headers.get("retry-after"))).toBe(3600);
-    expect(await blocked.json()).toEqual({ error: authCopy.errors.rateLimited });
+    expect(await blocked.json()).toEqual({
+      code: "RATE_LIMITED",
+      error: authCopy.errors.rateLimited,
+    });
     expect(state.afterCallbacks).toHaveLength(0);
 
     // Advance past 1 hour: block resets and a matching sign-up succeeds and clears the attempt row.
@@ -549,7 +556,7 @@ describe("POST /api/auth/sign-up", () => {
         email: "member1@example.com",
         phone: "+2348000000001",
         memberNumber: "100001",
-        password: "StrongPassword1",
+        password: "StrongPassword1!",
       }),
     );
     expect(recovered.status).toBe(201);
@@ -567,7 +574,7 @@ describe("POST /api/auth/sign-up", () => {
             email: `attempt${index}@example.com`,
             phone: "+2348000000099",
             memberNumber: `9900${String(index).padStart(2, "0")}`,
-            password: "StrongPassword1",
+            password: "StrongPassword1!",
           },
           { "x-client-ip": "198.51.100.55" },
         ),
@@ -582,7 +589,7 @@ describe("POST /api/auth/sign-up", () => {
           email: "member1@example.com",
           phone: "+2348000000001",
           memberNumber: "100001",
-          password: "StrongPassword1",
+          password: "StrongPassword1!",
         },
         { "x-client-ip": "198.51.100.55" },
       ),
@@ -590,12 +597,15 @@ describe("POST /api/auth/sign-up", () => {
 
     expect(blocked.status).toBe(429);
     expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0);
-    expect(await blocked.json()).toEqual({ error: authCopy.errors.rateLimited });
+    expect(await blocked.json()).toEqual({
+      code: "RATE_LIMITED",
+      error: authCopy.errors.rateLimited,
+    });
   });
 
   it("Rejects breached passwords and fails open when the Pwned Passwords check fails", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const leakedPass = "Password123";
+    const leakedPass = "Password123!";
     const suffix = createHash("sha1")
       .update(leakedPass, "utf8")
       .digest("hex")
@@ -621,6 +631,7 @@ describe("POST /api/auth/sign-up", () => {
     );
     expect(breachedResponse.status).toBe(400);
     expect(await breachedResponse.json()).toEqual({
+      code: "BREACHED_PASSWORD",
       error: authCopy.errors.breachedPassword,
     });
     expect(state.users).toHaveLength(0);
@@ -631,17 +642,35 @@ describe("POST /api/auth/sign-up", () => {
         email: "member1@example.com",
         phone: "+2348000000001",
         memberNumber: "100001",
-        password: "SafeUniquePassword1",
+        password: "SafeUniquePassword1!",
       }),
     );
     expect(failOpenResponse.status).toBe(201);
     expect(warnSpy).toHaveBeenCalledTimes(1);
     expect(warnSpy.mock.calls.flat().join(" ")).not.toContain(
-      "SafeUniquePassword1",
+      "SafeUniquePassword1!",
     );
   });
 
-  it("Rejects requests with a mismatched Origin header", async () => {
+  it("Rejects old letter-and-number passwords on the server with VALIDATION_ERROR", async () => {
+    const response = await POST(
+      makeSignUpRequest({
+        fullName: "Test Member One",
+        email: "member1@example.com",
+        phone: "+2348000000001",
+        memberNumber: "100001",
+        password: "strongpass8",
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      code: "VALIDATION_ERROR",
+      error: authCopy.errors.passwordRequired,
+    });
+    expect(state.users).toHaveLength(0);
+  });
+
+  it("Rejects requests with a mismatched Origin header using FORBIDDEN code", async () => {
     const response = await POST(
       makeSignUpRequest(
         {
@@ -649,11 +678,15 @@ describe("POST /api/auth/sign-up", () => {
           email: "member1@example.com",
           phone: "+2348000000001",
           memberNumber: "100001",
-          password: "StrongPassword1",
+          password: "StrongPassword1!",
         },
         { Origin: "https://evil.example.test" },
       ),
     );
     expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      code: "FORBIDDEN",
+      error: authCopy.errors.generic,
+    });
   });
 });

@@ -31,6 +31,12 @@ export type SignUpDbClient = Pick<
   "gym" | "member" | "user" | "memberSignupAttempt" | "session" | "$transaction"
 >;
 
+export type SignUpErrorCode =
+  | "REFUSAL"
+  | "BREACHED_PASSWORD"
+  | "RATE_LIMITED"
+  | "VALIDATION_ERROR";
+
 export type SignUpOutcome =
   | {
       kind: "success";
@@ -39,22 +45,26 @@ export type SignUpOutcome =
     }
   | {
       kind: "rate-limited";
+      code: "RATE_LIMITED";
       status: 429;
       message: string;
       retryAfterSeconds: number;
     }
   | {
       kind: "validation-error";
+      code: "VALIDATION_ERROR";
       status: 400;
       message: string;
     }
   | {
       kind: "breached-password";
+      code: "BREACHED_PASSWORD";
       status: 400;
       message: string;
     }
   | {
       kind: "refused";
+      code: "REFUSAL";
       status: 400;
       message: string;
     };
@@ -137,6 +147,7 @@ async function runRefusalPath(
   await recordMemberSignupRefusal(db, gymId, memberNumber, now);
   return {
     kind: "refused",
+    code: "REFUSAL",
     status: 400,
     message: authCopy.errors.signUpRefusal,
   };
@@ -159,6 +170,7 @@ export async function executeMemberSignUp(
   if (!ipDecision.allowed) {
     return {
       kind: "rate-limited",
+      code: "RATE_LIMITED",
       status: 429,
       message: authCopy.errors.rateLimited,
       retryAfterSeconds: ipDecision.retryAfterSeconds,
@@ -170,6 +182,7 @@ export async function executeMemberSignUp(
     recordIpFailedAttempt(clientIp, { nowMs: now.getTime() });
     return {
       kind: "validation-error",
+      code: "VALIDATION_ERROR",
       status: 400,
       message:
         parsed.error.issues[0]?.message ?? authCopy.errors.signUpRefusal,
@@ -183,6 +196,7 @@ export async function executeMemberSignUp(
     recordIpFailedAttempt(clientIp, { nowMs: now.getTime() });
     return {
       kind: "breached-password",
+      code: "BREACHED_PASSWORD",
       status: 400,
       message: authCopy.errors.breachedPassword,
     };
@@ -196,6 +210,7 @@ export async function executeMemberSignUp(
   if (!gym) {
     return {
       kind: "refused",
+      code: "REFUSAL",
       status: 400,
       message: authCopy.errors.signUpRefusal,
     };
@@ -218,6 +233,7 @@ export async function executeMemberSignUp(
     );
     return {
       kind: "rate-limited",
+      code: "RATE_LIMITED",
       status: 429,
       message: authCopy.errors.rateLimited,
       retryAfterSeconds,

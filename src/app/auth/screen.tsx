@@ -2,7 +2,6 @@
 
 import { useMutation } from "@tanstack/react-query";
 import {
-  CircleAlert,
   Hash,
   Lock,
   Mail,
@@ -21,9 +20,13 @@ import {
 import { SiteWordmark } from "@/app/(marketing)/site-wordmark";
 import { authCopy } from "@/content/auth-copy";
 import { AuthField } from "./auth-field";
-import fieldStyles from "./auth-field.module.css";
 import { AuthConsent, AuthSocialButtons, AuthSwapLine } from "./auth-extras";
+import { AuthErrorAlert } from "./error-alert";
 import layoutStyles from "./auth-layout.module.css";
+import {
+  formatPasswordChecklistAnnouncement,
+  PasswordChecklist,
+} from "./password-checklist";
 import {
   emailError,
   fieldError,
@@ -52,6 +55,42 @@ interface SignUpPayload {
   password: string;
 }
 
+export interface SignUpErrorTarget {
+  target: "form" | "password";
+  message: string;
+}
+
+class SignUpRequestError extends Error {
+  readonly target: "form" | "password";
+
+  constructor(error: SignUpErrorTarget) {
+    super(error.message);
+    this.target = error.target;
+  }
+}
+
+/**
+ * Maps sign-up HTTP status and machine error codes to approved UI messages.
+ * Refusal shows only for REFUSAL, 429/RATE_LIMITED shows rate-limit copy,
+ * BREACHED_PASSWORD targets the password field below the checklist,
+ * and every other failure (including 403, 5xx, and network errors) shows generic copy.
+ */
+export function mapSignUpErrorResponse(
+  status: number,
+  body: { code?: unknown } | null,
+): SignUpErrorTarget {
+  if (status === 429 || body?.code === "RATE_LIMITED") {
+    return { target: "form", message: authCopy.errors.rateLimited };
+  }
+  if (body?.code === "BREACHED_PASSWORD") {
+    return { target: "password", message: authCopy.errors.breachedPassword };
+  }
+  if (body?.code === "REFUSAL") {
+    return { target: "form", message: authCopy.errors.signUpRefusal };
+  }
+  return { target: "form", message: authCopy.errors.generic };
+}
+
 export function AuthScreen() {
   const [view, setView] = useState<AuthView>("sign-in");
   const [hashResolved, setHashResolved] = useState(false);
@@ -62,6 +101,11 @@ export function AuthScreen() {
   const [complete, setComplete] = useState(false);
   const [resendCooldown, setResendCooldown] = useState(0);
   const [signUpError, setSignUpError] = useState<string | undefined>(undefined);
+  const [passwordServerError, setPasswordServerError] = useState<string | undefined>(
+    undefined,
+  );
+  const [signUpSubmitAttempted, setSignUpSubmitAttempted] = useState(false);
+  const [checklistAnnouncement, setChecklistAnnouncement] = useState("");
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   const navigateTo = useCallback((nextView: AuthView) => {
@@ -70,29 +114,52 @@ export function AuthScreen() {
 
   const signUpMutation = useMutation({
     mutationFn: async (payload: SignUpPayload) => {
-      const response = await fetch("/api/auth/sign-up", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
+      let response: Response;
+      try {
+        response = await fetch("/api/auth/sign-up", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+      } catch (error: unknown) {
+        void error;
+        throw new SignUpRequestError({
+          target: "form",
+          message: authCopy.errors.generic,
+        });
+      }
 
       const body = (await response.json().catch(() => null)) as
-        | { ok?: boolean; error?: string }
+        | { ok?: boolean; code?: unknown }
         | null;
 
       if (!response.ok) {
-        throw new Error(body?.error ?? authCopy.errors.signUpRefusal);
+        throw new SignUpRequestError(
+          mapSignUpErrorResponse(response.status, body),
+        );
       }
 
       return body;
     },
     onSuccess: () => {
       setSignUpError(undefined);
+      setPasswordServerError(undefined);
       navigateTo("verify-email");
     },
     onError: (error) => {
-      setSignUpError(
-        error instanceof Error ? error.message : authCopy.errors.signUpRefusal,
+      if (error instanceof SignUpRequestError && error.target === "password") {
+        setSignUpError(undefined);
+        setPasswordServerError(error.message);
+      } else {
+        setPasswordServerError(undefined);
+        setSignUpError(
+          error instanceof SignUpRequestError
+            ? error.message
+            : authCopy.errors.generic,
+        );
+      }
+      setChecklistAnnouncement(
+        formatPasswordChecklistAnnouncement(values.password),
       );
     },
   });
@@ -109,6 +176,9 @@ export function AuthScreen() {
     setComplete(false);
     setResendCooldown(0);
     setSignUpError(undefined);
+    setPasswordServerError(undefined);
+    setSignUpSubmitAttempted(false);
+    setChecklistAnnouncement("");
     resetSignUpMutation();
     if (!nextView) {
       window.history.replaceState(null, "", `${window.location.pathname}#sign-in`);
@@ -146,13 +216,28 @@ export function AuthScreen() {
     }
     setValues((current) => ({ ...current, [field]: cleanValue }));
     if (field === "email") setEmailStarted(true);
+    if (field === "password") {
+      setPasswordServerError(undefined);
+      setChecklistAnnouncement("");
+    }
     if (signUpError) {
       setSignUpError(undefined);
     }
   };
 
-  const onBlur = (field: AuthFieldName) => () => {
+  const onFocusField = (field: AuthFieldName) => () => {
+    if (field === "password") {
+      setChecklistAnnouncement("");
+    }
+  };
+
+  const onBlur = (field: AuthFieldName, signUpPassword = false) => () => {
     setTouched((current) => ({ ...current, [field]: true }));
+    if (field === "password" && signUpPassword) {
+      setChecklistAnnouncement(
+        formatPasswordChecklistAnnouncement(values.password),
+      );
+    }
   };
 
   const validate = (field: AuthFieldName, signUpPassword = false) => {
@@ -162,6 +247,9 @@ export function AuthScreen() {
   const errorFor = (field: AuthFieldName, signUpPassword = false) => {
     if (field === "email") {
       return emailStarted || touched.email ? emailError(values.email) : undefined;
+    }
+    if (field === "password" && signUpPassword && passwordServerError) {
+      return passwordServerError;
     }
     if (!touched[field]) return undefined;
     return validate(field, signUpPassword);
@@ -185,8 +273,16 @@ export function AuthScreen() {
 
   const submitSignUp = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!signUpValid || signUpMutation.isPending) return;
+    setSignUpSubmitAttempted(true);
+    if (!signUpValid) {
+      setChecklistAnnouncement(
+        formatPasswordChecklistAnnouncement(values.password),
+      );
+      return;
+    }
+    if (signUpMutation.isPending) return;
     setSignUpError(undefined);
+    setPasswordServerError(undefined);
     signUpMutation.mutate({
       fullName: values.fullName,
       email: values.email,
@@ -225,6 +321,8 @@ export function AuthScreen() {
       inputMode?: "text" | "email" | "tel" | "numeric";
       signUpPassword?: boolean;
       hint?: string;
+      belowInput?: ReactNode;
+      describedByIds?: readonly string[];
       labelAction?: ReactNode;
     } = {},
   ) => (
@@ -240,11 +338,14 @@ export function AuthScreen() {
       error={errorFor(name, options.signUpPassword)}
       getValidationError={() => validate(name, options.signUpPassword)}
       hint={options.hint}
+      belowInput={options.belowInput}
+      describedByIds={options.describedByIds}
       inputMode={options.inputMode}
       maxLength={options.maxLength}
       type={options.type}
       onChange={(value) => updateValue(name, value)}
-      onBlur={onBlur(name)}
+      onFocus={onFocusField(name)}
+      onBlur={onBlur(name, options.signUpPassword)}
       passwordVisible={options.type === "password" ? passwordVisible : undefined}
       onTogglePassword={
         options.type === "password"
@@ -303,27 +404,25 @@ export function AuthScreen() {
               <>
                 <p className={layoutStyles.supporting}>{authCopy.signUp.supporting}</p>
                 <form className={styles.form} onSubmit={submitSignUp} noValidate>
+                  <AuthErrorAlert id="sign-up-form-error" message={signUpError} />
                   {field("fullName", authCopy.signUp.fullNameLabel, authCopy.signUp.fullNamePlaceholder, "name", UserRound)}
                   {field("email", authCopy.signUp.emailLabel, authCopy.signUp.emailPlaceholder, "email", Mail, { type: "email", inputMode: "email" })}
                   {field("phone", authCopy.signUp.phoneLabel, authCopy.signUp.phonePlaceholder, "tel", Phone, { type: "tel", inputMode: "tel" })}
                   {field("memberNumber", authCopy.signUp.memberNumberLabel, authCopy.signUp.memberNumberPlaceholder, "off", Hash, { inputMode: "numeric", maxLength: 6, hint: authCopy.signUp.memberNumberHint })}
-                  {field("password", authCopy.signUp.passwordLabel, authCopy.signUp.passwordPlaceholder, "new-password", Lock, { type: "password", signUpPassword: true, hint: values.password ? authCopy.signUp.passwordHint : undefined })}
-                  <p
-                    id="sign-up-form-error"
-                    className={styles.formError}
-                    role="status"
-                    aria-live="polite"
-                    aria-atomic="true"
-                  >
-                    {signUpError ? (
-                      <>
-                        <span className={fieldStyles.errorIconSlot} aria-hidden="true">
-                          <CircleAlert className={fieldStyles.errorIcon} />
-                        </span>
-                        <span>{signUpError}</span>
-                      </>
-                    ) : null}
-                  </p>
+                  {field("password", authCopy.signUp.passwordLabel, authCopy.signUp.passwordPlaceholder, "new-password", Lock, {
+                    type: "password",
+                    signUpPassword: true,
+                    describedByIds: ["password-checklist"],
+                    belowInput: (
+                      <PasswordChecklist
+                        id="password-checklist"
+                        password={values.password}
+                        showErrors={Boolean(touched.password || signUpSubmitAttempted)}
+                        announcement={checklistAnnouncement}
+                        announcementId="password-checklist-announcement"
+                      />
+                    ),
+                  })}
                   <button
                     className={styles.submitButton}
                     type="submit"
