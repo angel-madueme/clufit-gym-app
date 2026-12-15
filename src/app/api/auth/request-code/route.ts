@@ -13,6 +13,7 @@ import {
  */
 export async function POST(request: Request): Promise<NextResponse> {
   if (!hasValidOrigin(request) || !hasJsonContentType(request)) {
+    console.info("[auth] request-code outcome=FORBIDDEN attempts=0");
     return NextResponse.json(
       { code: "FORBIDDEN", error: authCopy.errors.generic },
       { status: 403 },
@@ -56,7 +57,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   } catch (error: unknown) {
     void error;
-    console.error("[auth] request-code failed code=INTERNAL_ERROR");
+    console.error("[auth] request-code outcome=INTERNAL_ERROR attempts=0");
     return NextResponse.json(
       { code: "INTERNAL_ERROR", error: authCopy.errors.generic },
       { status: 500 },

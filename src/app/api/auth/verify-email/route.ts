@@ -13,6 +13,7 @@ import {
  */
 export async function POST(request: Request): Promise<NextResponse> {
   if (!hasValidOrigin(request) || !hasJsonContentType(request)) {
+    console.info("[auth] verify-email outcome=FORBIDDEN attempts=0");
     return NextResponse.json(
       { code: "FORBIDDEN", error: authCopy.errors.generic },
       { status: 403 },
@@ -27,6 +28,7 @@ export async function POST(request: Request): Promise<NextResponse> {
   } catch (error: unknown) {
     void error;
     recordIpFailedAttempt(clientIp);
+    console.info("[auth] verify-email outcome=INVALID_CODE attempts=0");
     return NextResponse.json(
       { code: "INVALID_CODE", error: authCopy.errors.invalidCode },
       { status: 400 },
@@ -58,7 +60,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     return NextResponse.json({ ok: true }, { status: 200 });
   } catch (error: unknown) {
     void error;
-    console.error("[auth] verify-email failed code=INTERNAL_ERROR");
+    console.error("[auth] verify-email outcome=INTERNAL_ERROR attempts=0");
     return NextResponse.json(
       { code: "INTERNAL_ERROR", error: authCopy.errors.generic },
       { status: 500 },

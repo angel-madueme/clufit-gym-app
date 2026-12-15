@@ -2,9 +2,9 @@ import "server-only";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { authCopy } from "@/content/auth-copy";
 import {
-  compareHashesConstantTime,
   generateVerificationCode,
   hashVerificationCode,
+  verifyVerificationCodeHash,
 } from "@/server/auth/codes";
 import { getCurrentUser, type CurrentUser } from "@/server/auth/get-current-user";
 import {
@@ -90,20 +90,19 @@ export type ResendCodeOutcome =
       retryAfterSeconds: number;
     };
 
-class VerificationRaceError extends Error {
-  readonly reason: "expired" | "exhausted";
-
-  constructor(reason: "expired" | "exhausted") {
-    super(reason);
-    this.reason = reason;
-  }
-}
-
 export interface VerifyEmailDeps {
   db?: VerifyEmailDbClient;
   now?: Date;
   currentUser?: CurrentUser | null;
   sendBackgroundEmail?: typeof sendEmailInBackground;
+}
+
+function logVerifyOutcome(outcome: string, attempts: number): void {
+  console.info(`[auth] verify-email outcome=${outcome} attempts=${attempts}`);
+}
+
+function logRequestCodeOutcome(outcome: string, attempts: number): void {
+  console.info(`[auth] request-code outcome=${outcome} attempts=${attempts}`);
 }
 
 /** Verifies an authenticated member's 6-digit email verification code atomically. */
@@ -117,6 +116,7 @@ export async function executeVerifyEmail(
 
   const ipDecision = checkIpRateLimit(clientIp, { nowMs: now.getTime() });
   if (!ipDecision.allowed) {
+    logVerifyOutcome("RATE_LIMITED", 0);
     return {
       kind: "rate-limited",
       code: "RATE_LIMITED",
@@ -129,6 +129,7 @@ export async function executeVerifyEmail(
   const user =
     deps.currentUser !== undefined ? deps.currentUser : await getCurrentUser({ now });
   if (!user) {
+    logVerifyOutcome("UNAUTHENTICATED", 0);
     return {
       kind: "unauthenticated",
       code: "UNAUTHENTICATED",
@@ -138,6 +139,7 @@ export async function executeVerifyEmail(
   }
 
   if (user.emailVerified) {
+    logVerifyOutcome("OK", 0);
     return { kind: "success", status: 200 };
   }
 
@@ -152,6 +154,7 @@ export async function executeVerifyEmail(
   const parsedCode = verificationCodeSchema.safeParse(rawCode);
   if (!parsedCode.success) {
     recordIpFailedAttempt(clientIp, { nowMs: now.getTime() });
+    logVerifyOutcome("INVALID_CODE", 0);
     return {
       kind: "invalid-code",
       code: "INVALID_CODE",
@@ -173,6 +176,7 @@ export async function executeVerifyEmail(
 
   if (!challenge || challenge.usedAt !== null) {
     recordIpFailedAttempt(clientIp, { nowMs: now.getTime() });
+    logVerifyOutcome("EXPIRED_CODE", challenge?.wrongAttempts ?? 0);
     return {
       kind: "expired-code",
       code: "EXPIRED_CODE",
@@ -183,6 +187,7 @@ export async function executeVerifyEmail(
 
   if (challenge.wrongAttempts >= MAX_VERIFICATION_WRONG_ATTEMPTS) {
     recordIpFailedAttempt(clientIp, { nowMs: now.getTime() });
+    logVerifyOutcome("TOO_MANY_ATTEMPTS", challenge.wrongAttempts);
     return {
       kind: "too-many-attempts",
       code: "TOO_MANY_ATTEMPTS",
@@ -193,6 +198,7 @@ export async function executeVerifyEmail(
 
   if (challenge.expiresAt <= now) {
     recordIpFailedAttempt(clientIp, { nowMs: now.getTime() });
+    logVerifyOutcome("EXPIRED_CODE", challenge.wrongAttempts);
     return {
       kind: "expired-code",
       code: "EXPIRED_CODE",
@@ -201,8 +207,7 @@ export async function executeVerifyEmail(
     };
   }
 
-  const candidateHash = hashVerificationCode(parsedCode.data);
-  if (!compareHashesConstantTime(candidateHash, challenge.codeHash)) {
+  if (!verifyVerificationCodeHash(parsedCode.data, challenge.codeHash)) {
     recordIpFailedAttempt(clientIp, { nowMs: now.getTime() });
     const updated = await db.emailVerificationCode.update({
       where: { id: challenge.id },
@@ -211,6 +216,7 @@ export async function executeVerifyEmail(
     });
 
     if (updated.wrongAttempts >= MAX_VERIFICATION_WRONG_ATTEMPTS) {
+      logVerifyOutcome("TOO_MANY_ATTEMPTS", updated.wrongAttempts);
       return {
         kind: "too-many-attempts",
         code: "TOO_MANY_ATTEMPTS",
@@ -219,6 +225,7 @@ export async function executeVerifyEmail(
       };
     }
 
+    logVerifyOutcome("INVALID_CODE", updated.wrongAttempts);
     return {
       kind: "invalid-code",
       code: "INVALID_CODE",
@@ -227,8 +234,14 @@ export async function executeVerifyEmail(
     };
   }
 
-  try {
-    await db.$transaction(async (tx: Prisma.TransactionClient) => {
+  const txOutcome = await db.$transaction(
+    async (
+      tx: Prisma.TransactionClient,
+    ): Promise<
+      | { kind: "success"; attempts: number }
+      | { kind: "too-many-attempts"; attempts: number }
+      | { kind: "expired-code"; attempts: number }
+    > => {
       const codeUpdate = await tx.emailVerificationCode.updateMany({
         where: {
           id: challenge.id,
@@ -244,38 +257,42 @@ export async function executeVerifyEmail(
           where: { id: challenge.id },
           select: { wrongAttempts: true },
         });
-        throw new VerificationRaceError(
-          latest && latest.wrongAttempts >= MAX_VERIFICATION_WRONG_ATTEMPTS
-            ? "exhausted"
-            : "expired",
-        );
+        const attempts = latest?.wrongAttempts ?? challenge.wrongAttempts;
+        return attempts >= MAX_VERIFICATION_WRONG_ATTEMPTS
+          ? { kind: "too-many-attempts", attempts }
+          : { kind: "expired-code", attempts };
       }
 
       await tx.user.update({
         where: { id: user.userId },
         data: { emailVerifiedAt: now },
       });
-    });
-  } catch (error: unknown) {
-    if (error instanceof VerificationRaceError) {
-      if (error.reason === "exhausted") {
-        return {
-          kind: "too-many-attempts",
-          code: "TOO_MANY_ATTEMPTS",
-          status: 400,
-          message: authCopy.errors.tooManyWrongCodes,
-        };
-      }
-      return {
-        kind: "expired-code",
-        code: "EXPIRED_CODE",
-        status: 400,
-        message: authCopy.errors.expiredCode,
-      };
-    }
-    throw error;
+
+      return { kind: "success", attempts: challenge.wrongAttempts };
+    },
+  );
+
+  if (txOutcome.kind === "too-many-attempts") {
+    logVerifyOutcome("TOO_MANY_ATTEMPTS", txOutcome.attempts);
+    return {
+      kind: "too-many-attempts",
+      code: "TOO_MANY_ATTEMPTS",
+      status: 400,
+      message: authCopy.errors.tooManyWrongCodes,
+    };
   }
 
+  if (txOutcome.kind === "expired-code") {
+    logVerifyOutcome("EXPIRED_CODE", txOutcome.attempts);
+    return {
+      kind: "expired-code",
+      code: "EXPIRED_CODE",
+      status: 400,
+      message: authCopy.errors.expiredCode,
+    };
+  }
+
+  logVerifyOutcome("OK", txOutcome.attempts);
   return { kind: "success", status: 200 };
 }
 
@@ -363,6 +380,7 @@ export async function executeRequestVerificationCode(
 
   const ipDecision = checkIpRateLimit(clientIp, { nowMs: now.getTime() });
   if (!ipDecision.allowed) {
+    logRequestCodeOutcome("RATE_LIMITED", 0);
     return {
       kind: "rate-limited",
       code: "RATE_LIMITED",
@@ -375,6 +393,7 @@ export async function executeRequestVerificationCode(
   const user =
     deps.currentUser !== undefined ? deps.currentUser : await getCurrentUser({ now });
   if (!user) {
+    logRequestCodeOutcome("UNAUTHENTICATED", 0);
     return {
       kind: "unauthenticated",
       code: "UNAUTHENTICATED",
@@ -384,12 +403,14 @@ export async function executeRequestVerificationCode(
   }
 
   if (user.emailVerified) {
+    logRequestCodeOutcome("ALREADY_VERIFIED", 0);
     return { kind: "already-verified", status: 200 };
   }
 
   const existing = await db.emailVerificationCode.findUnique({
     where: { userId: user.userId },
     select: {
+      wrongAttempts: true,
       expiresAt: true,
       usedAt: true,
       resendAfter: true,
@@ -397,6 +418,7 @@ export async function executeRequestVerificationCode(
   });
 
   if (existing && existing.usedAt === null && existing.expiresAt > now) {
+    logRequestCodeOutcome("REUSED", existing.wrongAttempts);
     return {
       kind: "success",
       status: 200,
@@ -404,13 +426,18 @@ export async function executeRequestVerificationCode(
     };
   }
 
-  return issueVerificationCode({
+  const issued = await issueVerificationCode({
     db,
     now,
     userId: user.userId,
     email: user.email,
     sendBackground,
   });
+  logRequestCodeOutcome(
+    issued.kind === "rate-limited" ? "RATE_LIMITED" : "SENT",
+    0,
+  );
+  return issued;
 }
 
 /**
