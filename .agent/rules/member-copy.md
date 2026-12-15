@@ -26,6 +26,20 @@ The approved sign-up supporting line is "Link your gym card to access your membe
 | Password checklist heading | "Your password must contain:" |
 | Password checklist items (in order) | "At least 8 characters", "An uppercase letter", "A lowercase letter", "A number", "A symbol" |
 | Password checklist screen-reader prefixes | "Met" / "Not met" |
+| Verify banner text | "Verify your email to see your membership." |
+| Verify banner button | "Verify email" |
+| Verify pop-up title | "Verify your email" |
+| Verify pop-up text | "Enter the 6-digit code we sent to {email}." |
+| Verify pop-up button | "Verify email" |
+| Countdown label | "Resend code in" |
+| Resend button | "Resend code" |
+| Resend confirmation snack bar | "New code sent." |
+| Verification success snack bar | "Your email has been verified." |
+| Wrong code error | "That code is not right. Check it and try again." |
+| Expired code error | "That code has expired. Request a new one." |
+| Too many wrong codes error | "Too many wrong codes. Request a new one." |
+| Modal and snack bar close button accessibility label | "Close" |
+| Verification code box accessibility labels | "Digit 1 of 6" to "Digit 6 of 6" |
 | Verification email subject | "Your Clufit verification code" |
 | Verification email heading | "Verify your email" |
 | Verification email body text | "Enter this code in Clufit to confirm your email and see your membership." |

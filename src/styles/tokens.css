@@ -380,6 +380,9 @@
   --layout-dot-grid-cta-height-standard: 48px;
   --layout-dot-grid-cta-width-expanded: 216px;
   --layout-dot-grid-cta-height-expanded: 160px;
+  --layout-snackbar-max-width: 420px;
+  --z-modal: 30;
+  --z-snackbar: 40;
   /* breakpoint medium 768px */
   /* breakpoint large 1024px */
 

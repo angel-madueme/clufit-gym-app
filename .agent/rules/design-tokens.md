@@ -36,6 +36,7 @@ Load this file before you write or change any screen, component or style.
 - Use `--space-*` for spacing, `--sizing-*` for sizes, `--layout-*` for page layout, `--shadow-*` for shadows and `--type-<style>-<property>` for type. Never write the number. Why: a raw number drifts from the design.
 - Use `--radius-xs`, `--radius-sm`, `--radius-md`, `--radius-lg` and `--radius-full` for the radius scale, with `--radius-frame` and `--radius-container` for frames and containers. Use `--border-width-thin` for thin borders. Why: corners and borders already have shared tokens.
 - Use `--motion-duration-*` for fast, base, slow and menu timing; `--motion-ease-*` for easing; `--motion-distance-*` for movement distances; and `--motion-stagger-step` for stagger timing. Respect reduced motion when using them. Why: motion already has a shared scale.
+- Every enter, exit and state change has a motion, and nothing appears or disappears instantly. Use the `--motion-*` tokens. Never animate layout properties such as width, height, top, left, margin or padding on large elements. Reduced motion replaces movement with a short fade or none. Motion never blocks input.
 - The `--layout-*` family includes page padding, the default grid gap, container and headline maximum widths, section content spacing, scroll stage length and dot grid CTA dimensions. Reuse these tokens for their named purposes. Why: the current layout values are already defined.
 - Use the font family variables for fonts. Never name a font in a component. Why: one change should move the whole app.
 

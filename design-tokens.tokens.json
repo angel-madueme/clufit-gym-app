@@ -1272,6 +1272,9 @@
       "spacious": 24
     },
     "defaultGridGap": 12,
+    "snackbarMaxWidth": 420,
+    "zModal": 30,
+    "zSnackbar": 40,
     "responsiveNotes": [
       "Responsive web layout; support both narrow and wide viewports without assuming a primary device class.",
       "Apply the padding values by actual available container space, not assumed device types.",
