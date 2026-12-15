@@ -183,4 +183,17 @@ describe("Snackbar", () => {
       window.matchMedia = originalMatchMedia;
     }
   });
+
+  it("uses full mobile width with safe-area bottom offset and smaller mobile padding", () => {
+    const css = readFileSync(
+      resolve(process.cwd(), "src/app/components/snackbar.module.css"),
+      "utf8",
+    );
+    expect(css).toContain("left: var(--layout-page-inline-padding-compact);");
+    expect(css).toContain("right: var(--layout-page-inline-padding-compact);");
+    expect(css).toContain("env(safe-area-inset-bottom, var(--space-00))");
+    expect(css).toContain("justify-content: space-between;");
+    expect(css).toContain("padding: var(--space-08) var(--space-12);");
+    expect(css).toContain("padding: var(--space-12) var(--space-16);");
+  });
 });

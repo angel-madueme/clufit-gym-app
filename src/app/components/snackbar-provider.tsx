@@ -179,16 +179,18 @@ export function SnackbarProvider({ children }: { children: ReactNode }) {
                 }
               }}
             >
-              <span className={styles.badge} aria-hidden="true">
-                <svg className={styles.tickSvg} viewBox="0 0 24 24">
-                  <path
-                    className={styles.tickPath}
-                    pathLength={1}
-                    d="M5 13l4 4L19 7"
-                  />
-                </svg>
+              <span className={styles.leadingGroup}>
+                <span className={styles.badge} aria-hidden="true">
+                  <svg className={styles.tickSvg} viewBox="0 0 24 24">
+                    <path
+                      className={styles.tickPath}
+                      pathLength={1}
+                      d="M5 13l4 4L19 7"
+                    />
+                  </svg>
+                </span>
+                <span className={styles.message}>{snackbar.message}</span>
               </span>
-              <span className={styles.message}>{snackbar.message}</span>
               <button
                 type="button"
                 className={styles.closeButton}
