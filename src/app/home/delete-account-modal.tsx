@@ -1,5 +1,6 @@
 "use client";
 
+import { trapDialogFocus } from "@/app/components/dialog-focus";
 import { useRetryAfter } from "@/app/auth/use-retry-after";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Lock, X } from "lucide-react";
@@ -187,6 +188,7 @@ export function DeleteAccountModal({
   }, [deleteMutation.isPending, onClose]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (isOpen && dialogRef.current) trapDialogFocus(event, dialogRef.current);
     if (event.key === "Escape") {
       event.preventDefault();
       handleRequestClose();

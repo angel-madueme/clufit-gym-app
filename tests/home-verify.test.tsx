@@ -810,3 +810,44 @@ describe("/home verification banner and pop-up", () => {
     );
   });
 });
+
+
+describe("Shared dialog focus behavior", () => {
+  it.each(["delete","verify"])("wraps Tab and Shift+Tab inside the %s dialog", async kind => {
+    vi.stubGlobal("fetch", makeDefaultFetchMock(-1000));
+    renderHomeShell({emailVerified:kind==="delete"});
+    fireEvent.click(screen.getByRole("button",{name:kind==="delete"?authCopy.deleteAccount.button:authCopy.verifyBanner.button}));
+    const dialog=await screen.findByRole("dialog");
+    const first=within(dialog).getByRole("button",{name:"Close"});
+    const last=await within(dialog).findByRole("button",{name:kind==="delete"?"Cancel":"Resend code"});
+    await waitFor(()=>expect(last).toBeEnabled());
+    last.focus();fireEvent.keyDown(last,{key:"Tab"});expect(first).toHaveFocus();
+    first.focus();fireEvent.keyDown(first,{key:"Tab",shiftKey:true});expect(last).toHaveFocus();
+  });
+
+  it("focuses Resend only after an exhausted challenge has committed enabled controls", async () => {
+    const fallback=makeDefaultFetchMock(-1000);
+    vi.stubGlobal("fetch",vi.fn<typeof fetch>(async (input,init)=>String(input)==="/api/auth/verify-email"
+      ? Response.json({code:"EXPIRED_CODE"},{status:400}) : fallback(input,init)));
+    renderHomeShell();
+    fireEvent.click(screen.getByRole("button",{name:authCopy.verifyBanner.button}));
+    const dialog=await screen.findByRole("dialog");
+    await waitFor(()=>expect(within(dialog).getByLabelText(authCopy.verifyModal.digitLabels[0])).toBeEnabled());
+    pasteOrFillCode("123456");
+    fireEvent.click(within(dialog).getByRole("button",{name:authCopy.verifyModal.button}));
+    const resend=within(dialog).getByRole("button",{name:authCopy.verifyModal.resend});
+    await waitFor(()=>expect(resend).toHaveFocus());
+    expect(resend).toBeEnabled();
+  });
+
+  it("moves focus to the Home heading when verification removes its opener", async () => {
+    renderHomeShell();
+    fireEvent.click(screen.getByRole("button",{name:authCopy.verifyBanner.button}));
+    const dialog=await screen.findByRole("dialog");
+    await waitFor(()=>expect(within(dialog).getByLabelText(authCopy.verifyModal.digitLabels[0])).toBeEnabled());
+    pasteOrFillCode("123456");
+    fireEvent.click(within(dialog).getByRole("button",{name:authCopy.verifyModal.button}));
+    await waitFor(()=>expect(screen.getByRole("heading",{name:"Home"})).toHaveFocus());
+    expect(screen.queryByText(authCopy.verifyBanner.text)).toBeNull();
+  });
+});

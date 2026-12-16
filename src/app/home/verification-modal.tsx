@@ -1,5 +1,6 @@
 "use client";
 
+import { trapDialogFocus } from "@/app/components/dialog-focus";
 import { useRetryAfter } from "@/app/auth/use-retry-after";
 import { useMutation } from "@tanstack/react-query";
 import { X } from "lucide-react";
@@ -67,23 +68,6 @@ function formatCountdown(totalSeconds: number): string {
   return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
-function getFocusableElements(container: HTMLElement): HTMLElement[] {
-  const selectors = [
-    "a[href]",
-    "button:not([disabled])",
-    "input:not([disabled])",
-    "select:not([disabled])",
-    "textarea:not([disabled])",
-    '[tabindex]:not([tabindex="-1"])',
-  ].join(", ");
-
-  return Array.from(container.querySelectorAll<HTMLElement>(selectors)).filter(
-    (element) =>
-      element.getAttribute("aria-hidden") !== "true" &&
-      !element.hasAttribute("hidden"),
-  );
-}
-
 async function postCodeAction(
   endpoint: "/api/auth/request-code" | "/api/auth/resend-code",
   observe: (response: Response) => void,
@@ -140,6 +124,8 @@ export function VerificationModal({
   const reducedMotion = useReducedMotion();
 
   const dialogRef = useRef<HTMLDivElement>(null);
+  const resendButtonRef = useRef<HTMLButtonElement>(null);
+  const focusFirstAfterResendRef = useRef(false);
   const snackbarHostRef = useRef<HTMLDivElement>(null);
   const inputRefs = useRef<Array<HTMLInputElement | null>>([]);
   const shakeTimerRef = useRef<number | null>(null);
@@ -385,6 +371,7 @@ export function VerificationModal({
         return;
       }
 
+      focusFirstAfterResendRef.current = true;
       setFormError(undefined);
       setHasCodeError(false);
       setChallengeBlocked(false);
@@ -394,9 +381,6 @@ export function VerificationModal({
         setNowMs(Date.now());
       }
       showSnackbar(authCopy.snackbar.resendSuccess);
-      window.requestAnimationFrame(() => {
-        inputRefs.current[0]?.focus();
-      });
     },
     onError: () => {
       setFormError(authCopy.errors.generic);
@@ -419,28 +403,7 @@ export function VerificationModal({
         return;
       }
 
-      const focusables = getFocusableElements(dialogRef.current);
-      if (focusables.length === 0) {
-        event.preventDefault();
-        return;
-      }
-
-      const first = focusables[0];
-      const last = focusables[focusables.length - 1];
-      const active = document.activeElement as HTMLElement | null;
-
-      if (event.shiftKey) {
-        if (!active || !dialogRef.current.contains(active) || active === first) {
-          event.preventDefault();
-          last?.focus();
-        }
-        return;
-      }
-
-      if (!active || !dialogRef.current.contains(active) || active === last) {
-        event.preventDefault();
-        first?.focus();
-      }
+      trapDialogFocus(event, dialogRef.current);
     }
 
     document.addEventListener("keydown", onKeyDown);
@@ -448,6 +411,18 @@ export function VerificationModal({
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [isOpen, onClose]);
+
+  // Effects run after React has committed the conditional, enabled resend button.
+  useEffect(() => {
+    if (isOpen && focusFirstAfterResendRef.current && !challengeBlocked &&
+        !requestCodeMutation.isPending && !resendMutation.isPending) {
+      focusFirstAfterResendRef.current = false;
+      inputRefs.current[0]?.focus();
+      return;
+    }
+    if (isOpen && challengeBlocked && canResend && !requestCodeMutation.isPending &&
+        !resendMutation.isPending && !codeWait.blocked) resendButtonRef.current?.focus();
+  }, [isOpen, challengeBlocked, canResend, requestCodeMutation.isPending, resendMutation.isPending, codeWait.blocked]);
 
   const inputsDisabled = requestCodeMutation.isPending || challengeBlocked;
   const joinedCode = digits.join("");
@@ -706,6 +681,7 @@ export function VerificationModal({
         <div className={`${authStyles.swapLine} ${styles.resendBar}`}>
           {requestCodeMutation.isPending ? null : canResend ? (
             <button
+              ref={resendButtonRef}
               key="resend-action"
               type="button"
               className={`${styles.resendButton} ${styles.resendEnter}`}

@@ -1,4 +1,5 @@
 export const authCopy = {
+  home: { title: "Home" },
   signIn: {
     title: "Welcome back",
     supporting: "Sign in to see your membership, check in and get answers fast.",

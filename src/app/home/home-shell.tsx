@@ -37,6 +37,7 @@ export function HomeShell({ email, emailVerified }: HomeShellProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const { showSnackbar } = useSnackbar();
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const bannerButtonRef = useRef<HTMLButtonElement>(null);
   const deleteButtonRef = useRef<HTMLButtonElement>(null);
 
@@ -71,8 +72,9 @@ export function HomeShell({ email, emailVerified }: HomeShellProps) {
   const wasDeleteOpenRef = useRef(false);
 
   useEffect(() => {
-    if (wasOpenRef.current && !modalOpen && !backgroundInert && !verified) {
-      bannerButtonRef.current?.focus();
+    if (wasOpenRef.current && !modalOpen && !backgroundInert) {
+      if (verified) headingRef.current?.focus();
+      else bannerButtonRef.current?.focus();
     }
     wasOpenRef.current = modalOpen;
   }, [modalOpen, backgroundInert, verified]);
@@ -132,7 +134,7 @@ export function HomeShell({ email, emailVerified }: HomeShellProps) {
         className={styles.inner}
         inert={backgroundInert || undefined}
       >
-        <h1 className={styles.visuallyHidden}>Home</h1>
+        <h1 ref={headingRef} tabIndex={-1} className={styles.visuallyHidden}>{authCopy.home.title}</h1>
 
         <div className={styles.topBar}>
           <button

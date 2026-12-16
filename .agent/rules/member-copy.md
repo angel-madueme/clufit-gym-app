@@ -131,6 +131,8 @@ The wrong-answer control (FR-57) reads "This is wrong".
 | Membership in grace | Add "It ended on DATE. Premium cards stay on until GRACE_END." |
 | Membership expired | "It ended on DATE." |
 
+The minimal authenticated dashboard shell heading is "Home", stored in `authCopy.home.title` in `src/content/auth-copy.ts`. This does not replace the separate unrouted home-screen copy placeholders.
+
 ## Home screen (FR-10, FR-11)
 
 | When | Exact text |
