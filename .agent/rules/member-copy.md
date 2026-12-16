@@ -22,6 +22,18 @@ The approved sign-up supporting line is "Link your gym card to access your membe
 | Sign-up refusal (no match, member already has an account, or email already used) | "No membership matches these details. The front desk can check your record and get you signed up." |
 | Wrong email or password at sign-in | "Incorrect email or password. Check them and try again." |
 | Sign-out button label | "Sign out" |
+| Delete account button label | "Delete account" |
+| Delete account dialog title | "Delete your account" |
+| Delete account dialog text | "Your account will be deleted in 30 days and you will be signed out everywhere. We will keep your membership and payment records." |
+| Delete account field label | "Password" |
+| Delete account confirm button | "Delete account" |
+| Delete account cancel button | "Cancel" |
+| Delete account wrong password | "That password is not right. Check it and try again." |
+| Delete account scheduled snack bar | "Your account is scheduled for deletion." |
+| Deletion scheduled email subject | "Your Clufit account is scheduled for deletion" |
+| Deletion scheduled email heading | "Account deletion scheduled" |
+| Deletion scheduled email text | "Your Clufit account will be permanently deleted in 30 days. Your gym keeps your membership and payment records. If you did not ask for this, ask at the front desk now." |
+| Deletion scheduled email footer | "Need help? Ask at the front desk." |
 | Breached password | "This password is not safe to use because it has leaked online. Choose a different one to keep your account safe." |
 | Rate limit (and locked account at sign-in) | "Too many attempts. Wait a little while, then try again." |
 | Generic auth error | "Something went wrong on our side. Try again in a moment." |

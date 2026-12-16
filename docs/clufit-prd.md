@@ -164,7 +164,7 @@ These approved authentication decisions replace the former desk activation, four
 
 **FR-4. Sessions.** Every sign-in issues a fresh cryptographically random opaque token. Store only its hash in the database. The cookie is HttpOnly, Secure and SameSite=Lax. A member session expires after thirty days. Multiple signed-in devices are allowed; remove the one-device and browser-device-binding rules. Logout, password reset and account deletion revoke sessions on the server; clearing a cookie alone is not revocation. Logout scope (current session or all sessions), the token hash construction and the use of `SESSION_SECRET` need an implementation decision. Reset and deletion invalidate the account's sessions.
 
-**FR-5. Account deletion.** Soft delete by marking the account scheduled for deletion and revoking its sessions immediately. After a grace period of thirty days, configured by `ACCOUNT_DELETION_GRACE_DAYS`, hard delete only the login account, sessions, verification/reset tokens and Google links. Keep the gym's `Member` record, payments, receipts and other gym records under FR-83. Record the request and due times; this grace period is separate from membership grace in FR-79. A daily purge is approved; build its function and protected route first and schedule it only after hosting is decided. The request UI/endpoint, restoration during grace and re-registration policy still need decisions.
+**FR-5. Account deletion.** Soft delete by marking the account scheduled for deletion and revoking its sessions immediately. After a grace period of thirty days, configured by `ACCOUNT_DELETION_GRACE_DAYS`, hard delete only the login account, sessions, verification/reset tokens and Google links. Keep the gym's `Member` record, payments, receipts and other gym records under FR-83. Record the request and due times; this grace period is separate from membership grace in FR-79. A daily purge is approved; build its function and protected route first and schedule it only after hosting is decided. Signed-in members schedule deletion from `/home` via `POST /api/auth/delete-account` after password verification (refusing missing-password accounts and counting wrong passwords toward the per-account lock without sending a lock email); restoration during grace and re-registration policy still need decisions.
 
 **FR-6. Server authentication boundary.** `src/proxy.ts` only checks that the member session cookie exists and redirects a missing cookie to `/auth#sign-in`. Cookie presence is not authorization. Pages and API routes use `getCurrentUser()` in `src/server/auth/get-current-user.ts`: it looks up the hashed session, rejects expired/revoked tokens, confirms the account exists and rejects locked, banned or deletion-scheduled accounts. The member data access layer additionally requires verified email before returning member data. Member IDs come only from the resulting server account/session, never the client. Staff and owner sessions remain separate under FR-76.
 
@@ -1649,11 +1649,13 @@ The earlier version named only paths under `src/server/`. This section fixes the
 | `src/app/api/payments/initiate/route.ts` | `POST /api/payments/initiate` |
 | `src/app/api/payments/webhook/route.ts` | Flutterwave webhook. Raw body read before any parsing |
 | src/app/api/cron/nightly/route.ts | Existing nightly maintenance duties (8.1) |
+| src/app/api/auth/delete-account/route.ts | Password-verified soft account deletion and session revocation |
 | src/app/api/cron/purge-accounts/route.ts | Protected POST /api/cron/purge-accounts; schedule after Q-3 |
 | `src/proxy.ts` | Cookie-presence routing only, never authorization; missing member cookie goes to `/auth#sign-in` |
 | `src/server/db/client.ts` | The database client. Importable only under `src/server/` (8.3) |
 | src/server/auth/session.ts | Server cookie/token hashing and lookup boundary; proxy checks presence only |
 | src/server/auth/get-current-user.ts | Real session/account validation for pages and API routes |
+| src/server/auth/delete-account.ts | Account deletion scheduling logic and confirmation email dispatch |
 | src/server/auth/purge-accounts.ts | Account-only hard deletion after configured grace |
 | src/server/email/ and src/server/email/theme.ts | nodemailer, templates and copied email color values checked against tokens.css |
 | src/validation/auth.ts | Shared client/server Zod validation and normalization |

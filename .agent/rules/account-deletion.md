@@ -18,10 +18,10 @@ Account deletion is not gym membership cancellation (PRD FR-5, FR-83). It must n
 
 - Documented locations: `src/server/auth/purge-accounts.ts` and `src/app/api/cron/purge-accounts/route.ts` (`POST /api/cron/purge-accounts`). These names are the repository convention for this decision.
 - Build the function and protected route before scheduling. Hosting is undecided; add no Vercel cron, other scheduler config or schedule assumption now.
-- Authenticate the route with the `CRON_SECRET` header before any work. Never accept or log the secret in a URL. Missing/invalid credentials change nothing.
+- Authenticate the route with `Authorization: Bearer <CRON_SECRET>` using constant-time comparison before any work. Never accept or log the secret in a URL. Missing/invalid credentials change nothing.
 - Restrict each purge to accounts whose recorded grace period has ended. It must be safe to run again and affect no gym records. Use a transaction for each account's credential cleanup. Log counts/outcomes, not credentials or member data.
 - Database execution restrictions still apply: the agent documents/writes future code and tests but never connects to a database, runs a purge or generates/runs a migration.
-- Restoration/cancellation during grace, how deletion is requested and re-registration policy need approval before implementing those flows. Do not invent a recovery UI, email or deletion endpoint beyond the protected purge route.
+- Signed-in members request soft deletion via `POST /api/auth/delete-account` with password verification, which revokes all sessions, clears the session cookie and sends a confirmation email via `after()`. Restoration/cancellation during grace and re-registration policy still need approval before implementing recovery flows.
 
 ## Required implementation tests
 
