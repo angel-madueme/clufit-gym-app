@@ -41,6 +41,15 @@ export const authCopy = {
   signOut: {
     button: "Sign out",
   },
+  deleteAccount: {
+    button: "Delete account",
+    dialogTitle: "Delete your account",
+    dialogText: "Your account will be deleted in 30 days and you will be signed out everywhere. We will keep your membership and payment records.",
+    passwordLabel: "Password",
+    passwordPlaceholder: "Enter your password",
+    confirmButton: "Delete account",
+    cancelButton: "Cancel",
+  },
   verifyModal: {
     title: "Verify your email",
     textTemplate: "Enter the 6-digit code we sent to {email}.",
@@ -61,6 +70,7 @@ export const authCopy = {
     resendSuccess: "New code sent.",
     verifySuccess: "Your email has been verified.",
     passwordResetSuccess: "Your password has been updated. Sign in to continue.",
+    accountDeletionScheduled: "Your account is scheduled for deletion.",
     closeLabel: "Close",
   },
   resetPassword: {
@@ -116,6 +126,7 @@ export const authCopy = {
     expiredCode: "That code has expired. Request a new one.",
     tooManyWrongCodes: "Too many wrong codes. Request a new one.",
     invalidCredentials: "Incorrect email or password. Check them and try again.",
+    invalidPassword: "That password is not right. Check it and try again.",
     invalidResetToken: "This reset link has expired or was already used. Request a new one.",
   },
   verificationEmail: {
@@ -151,6 +162,13 @@ export const authCopy = {
     heading: "Password changed",
     text: "Your Clufit password was just changed, and you were signed out on every device. If it was not you, reset it again now.",
     button: "Reset password",
+    footer: "Need help? Ask at the front desk.",
+  },
+  deletionScheduledEmail: {
+    subject: "Your Clufit account is scheduled for deletion",
+    heading: "Account deletion scheduled",
+    formatText: (graceDays: number) =>
+      `Your Clufit account will be permanently deleted in ${graceDays} days. Your gym keeps your membership and payment records. If you did not ask for this, ask at the front desk now.`,
     footer: "Need help? Ask at the front desk.",
   },
 } as const;

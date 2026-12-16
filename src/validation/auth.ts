@@ -173,6 +173,10 @@ export const signInInputSchema = z.object({
   password: signInPasswordSchema,
 });
 
+export const deleteAccountInputSchema = z.object({
+  password: signInPasswordSchema,
+});
+
 export type SignInInput = z.infer<typeof signInInputSchema>;
 
 export const forgotPasswordInputSchema = z.object({
@@ -223,6 +227,10 @@ export const authActionSchema = z.discriminatedUnion("action", [
     action: z.literal("reset-password"),
     token: z.string().min(1),
     password: signUpPasswordSchema,
+  }),
+  z.object({
+    action: z.literal("delete-account"),
+    password: signInPasswordSchema,
   }),
 ]);
 

@@ -10,6 +10,7 @@ import { buildWelcomeEmail } from "@/server/email/templates/welcome-email";
 import { buildAccountLockEmail } from "@/server/email/templates/account-lock-email";
 import { buildResetEmail } from "@/server/email/templates/reset-email";
 import { buildPasswordChangedEmail } from "@/server/email/templates/password-changed-email";
+import { buildAccountDeletionEmail } from "@/server/email/templates/account-deletion-email";
 import {
   EMAIL_THEME_COLORS,
   EMAIL_THEME_FONTS,
@@ -401,5 +402,23 @@ describe("Nodemailer transport, background sender, layout, and email theme", () 
     expect(buttonLink?.textContent).toBe(authCopy.passwordChangedEmail.button);
     expect(buttonLink?.style.backgroundColor).toBe("rgb(49, 91, 234)");
     expect(buttonLink?.style.color).toBe("rgb(255, 255, 255)");
+  });
+
+  it("Builds the account deletion scheduled email with dynamic grace days and no button", () => {
+    const email = buildAccountDeletionEmail(30);
+
+    expect(email.subject).toBe(authCopy.deletionScheduledEmail.subject);
+    expect(email.text).toContain(authCopy.deletionScheduledEmail.heading);
+    expect(email.text).toContain(
+      authCopy.deletionScheduledEmail.formatText(30),
+    );
+    expect(email.text).toContain(authCopy.deletionScheduledEmail.footer);
+
+    const customEmail = buildAccountDeletionEmail(14);
+    expect(customEmail.text).toContain("14 days");
+    expect(customEmail.html).toContain("14 days");
+
+    const parsed = new DOMParser().parseFromString(email.html, "text/html");
+    expect(parsed.querySelectorAll("a")).toHaveLength(0);
   });
 });
