@@ -11,6 +11,7 @@ import axe from "axe-core";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { consumePendingAuthSnackbar } from "@/app/components/pending-auth-snackbar";
 import { HomeShell } from "@/app/home/home-shell";
 import { HomeProviders } from "@/app/home/providers";
 import modalStyles from "@/app/home/verification-modal.module.css";
@@ -667,5 +668,126 @@ describe("/home verification banner and pop-up", () => {
       expect(mocks.pushMock).toHaveBeenCalledWith("/auth#sign-in"),
     );
     expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("opens Delete account dialog, handles errors and focus, schedules deletion with snackbar handoff, and passes axe", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const url = String(input);
+      if (url === "/api/auth/delete-account") {
+        const parsed = JSON.parse(String(init?.body ?? "{}")) as {
+          password?: string;
+        };
+        if (parsed.password === "wrong-pass") {
+          return new Response(
+            JSON.stringify({
+              code: "INVALID_PASSWORD",
+              error: authCopy.errors.invalidPassword,
+            }),
+            { status: 401, headers: { "Content-Type": "application/json" } },
+          );
+        }
+        if (parsed.password === "rate-pass") {
+          return new Response(
+            JSON.stringify({
+              code: "RATE_LIMITED",
+              error: authCopy.errors.rateLimited,
+            }),
+            {
+              status: 429,
+              headers: {
+                "Content-Type": "application/json",
+                "Retry-After": "60",
+              },
+            },
+          );
+        }
+        if (parsed.password === "err-pass") {
+          return new Response("Server error", { status: 500 });
+        }
+        return new Response(JSON.stringify({ ok: true }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ ok: true }), { status: 200 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderHomeShell({ emailVerified: true });
+    const deleteTrigger = screen.getByRole("button", {
+      name: authCopy.deleteAccount.button,
+    });
+    const mainEl = document.querySelector("main")!;
+
+    fireEvent.click(deleteTrigger);
+    const dialog = await screen.findByRole("dialog", {
+      name: authCopy.deleteAccount.dialogTitle,
+    });
+    expect(dialog).toHaveTextContent(authCopy.deleteAccount.dialogText);
+
+    const passwordInput = within(dialog).getByLabelText(
+      authCopy.deleteAccount.passwordLabel,
+    );
+    await waitFor(() => expect(passwordInput).toHaveFocus());
+    await waitFor(() => expect(mainEl).toHaveAttribute("inert"));
+
+    const confirmBtn = within(dialog).getByRole("button", {
+      name: authCopy.deleteAccount.confirmButton,
+    });
+    expect(confirmBtn).toBeDisabled();
+
+    const dialogScan = await axe.run(document, {
+      rules: { "color-contrast": { enabled: false } },
+    });
+    expect(dialogScan.violations).toEqual([]);
+
+    fireEvent.click(
+      within(dialog).getByRole("button", {
+        name: authCopy.deleteAccount.cancelButton,
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(mainEl).not.toHaveAttribute("inert");
+    await waitFor(() => expect(deleteTrigger).toHaveFocus());
+
+    fireEvent.click(deleteTrigger);
+    const dialog2 = await screen.findByRole("dialog", {
+      name: authCopy.deleteAccount.dialogTitle,
+    });
+    const passwordInput2 = within(dialog2).getByLabelText(
+      authCopy.deleteAccount.passwordLabel,
+    );
+    const confirmBtn2 = within(dialog2).getByRole("button", {
+      name: authCopy.deleteAccount.confirmButton,
+    });
+
+    fireEvent.change(passwordInput2, { target: { value: "wrong-pass" } });
+    expect(confirmBtn2).toBeEnabled();
+    fireEvent.click(confirmBtn2);
+    expect(await within(dialog2).findByRole("alert")).toHaveTextContent(
+      authCopy.errors.invalidPassword,
+    );
+    expect(passwordInput2).toHaveFocus();
+
+    fireEvent.change(passwordInput2, { target: { value: "rate-pass" } });
+    fireEvent.click(confirmBtn2);
+    expect(await within(dialog2).findByRole("alert")).toHaveTextContent(
+      authCopy.errors.rateLimited,
+    );
+
+    fireEvent.change(passwordInput2, { target: { value: "err-pass" } });
+    fireEvent.click(confirmBtn2);
+    expect(await within(dialog2).findByRole("alert")).toHaveTextContent(
+      authCopy.errors.generic,
+    );
+
+    fireEvent.change(passwordInput2, { target: { value: "GoodPass1!" } });
+    fireEvent.click(confirmBtn2);
+    await waitFor(() =>
+      expect(mocks.pushMock).toHaveBeenCalledWith("/auth#sign-in"),
+    );
+    expect(consumePendingAuthSnackbar()).toBe(
+      authCopy.snackbar.accountDeletionScheduled,
+    );
   });
 });

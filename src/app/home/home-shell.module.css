@@ -27,10 +27,12 @@
 .topBar {
   display: flex;
   justify-content: flex-end;
+  gap: var(--space-08);
   animation: bannerEnter var(--motion-duration-base) var(--motion-ease-out) both;
 }
 
-.signOutButton {
+.signOutButton,
+.deleteAccountButton {
   min-height: var(--sizing-target-minimum-preferred);
   display: inline-flex;
   align-items: center;
@@ -49,20 +51,28 @@
     transform var(--motion-duration-fast) var(--motion-ease-out);
 }
 
-.signOutButton:hover {
+.deleteAccountButton {
+  color: var(--color-error);
+}
+
+.signOutButton:hover,
+.deleteAccountButton:hover {
   opacity: var(--opacity-dot-grid-hover);
 }
 
-.signOutButton:active {
+.signOutButton:active,
+.deleteAccountButton:active {
   transform: translateY(var(--space-02));
 }
 
-.signOutButton:disabled {
+.signOutButton:disabled,
+.deleteAccountButton:disabled {
   opacity: var(--opacity-disabled);
   cursor: not-allowed;
 }
 
-.signOutButton:focus-visible {
+.signOutButton:focus-visible,
+.deleteAccountButton:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
 }
@@ -161,17 +171,20 @@
     animation: none;
   }
 
-  .signOutButton {
+  .signOutButton,
+  .deleteAccountButton {
     transition: opacity var(--motion-duration-fast) var(--motion-ease-standard);
   }
 
-  .signOutButton:active {
+  .signOutButton:active,
+  .deleteAccountButton:active {
     transform: none;
   }
 }
 
 @media (forced-colors: active) {
-  .signOutButton {
+  .signOutButton,
+  .deleteAccountButton {
     border: var(--border-width-thin) solid ButtonText;
     color: ButtonText;
   }

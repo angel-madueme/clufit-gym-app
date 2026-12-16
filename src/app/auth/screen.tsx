@@ -13,6 +13,7 @@ import {
   useState,
 } from "react";
 import { SiteWordmark } from "@/app/(marketing)/site-wordmark";
+import { consumePendingAuthSnackbar } from "@/app/components/pending-auth-snackbar";
 import { useSnackbar } from "@/app/components/snackbar-provider";
 import { authCopy } from "@/content/auth-copy";
 import { AuthField } from "./auth-field";
@@ -401,6 +402,10 @@ export function AuthScreen() {
       setTokenStatus("idle");
       window.history.replaceState(null, "", `${window.location.pathname}#sign-in`);
       setView("sign-in");
+      const pending = consumePendingAuthSnackbar();
+      if (pending) {
+        showSnackbar(pending);
+      }
       return;
     }
 
@@ -455,11 +460,18 @@ export function AuthScreen() {
     setSetPasswordToken(null);
     setTokenStatus("idle");
     setView(nextView);
+    if (nextView === "sign-in") {
+      const pending = consumePendingAuthSnackbar();
+      if (pending) {
+        showSnackbar(pending);
+      }
+    }
   }, [
     resetForgotPasswordMutation,
     resetSetPasswordMutation,
     resetSignInMutation,
     resetSignUpMutation,
+    showSnackbar,
   ]);
 
   useEffect(() => {

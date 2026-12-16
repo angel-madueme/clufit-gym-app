@@ -16,6 +16,14 @@ const VerificationModal = dynamic(
   { ssr: false },
 );
 
+const DeleteAccountModal = dynamic(
+  () =>
+    import("./delete-account-modal").then(
+      (module) => module.DeleteAccountModal,
+    ),
+  { ssr: false },
+);
+
 interface HomeShellProps {
   email: string;
   emailVerified: boolean;
@@ -30,6 +38,7 @@ export function HomeShell({ email, emailVerified }: HomeShellProps) {
   const queryClient = useQueryClient();
   const { showSnackbar } = useSnackbar();
   const bannerButtonRef = useRef<HTMLButtonElement>(null);
+  const deleteButtonRef = useRef<HTMLButtonElement>(null);
 
   const signOutMutation = useMutation({
     mutationFn: async () => {
@@ -55,8 +64,11 @@ export function HomeShell({ email, emailVerified }: HomeShellProps) {
   const verified = emailVerified || verifiedLocally;
   const [modalMounted, setModalMounted] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
+  const [deleteModalMounted, setDeleteModalMounted] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
   const [backgroundInert, setBackgroundInert] = useState(false);
   const wasOpenRef = useRef(false);
+  const wasDeleteOpenRef = useRef(false);
 
   useEffect(() => {
     if (wasOpenRef.current && !modalOpen && !backgroundInert && !verified) {
@@ -65,9 +77,21 @@ export function HomeShell({ email, emailVerified }: HomeShellProps) {
     wasOpenRef.current = modalOpen;
   }, [modalOpen, backgroundInert, verified]);
 
+  useEffect(() => {
+    if (wasDeleteOpenRef.current && !deleteModalOpen && !backgroundInert) {
+      deleteButtonRef.current?.focus();
+    }
+    wasDeleteOpenRef.current = deleteModalOpen;
+  }, [deleteModalOpen, backgroundInert]);
+
   const handleOpenModal = useCallback(() => {
     setModalMounted(true);
     setModalOpen(true);
+  }, []);
+
+  const handleOpenDeleteModal = useCallback(() => {
+    setDeleteModalMounted(true);
+    setDeleteModalOpen(true);
   }, []);
 
   const handleDialogFocusEntered = useCallback(() => {
@@ -79,9 +103,19 @@ export function HomeShell({ email, emailVerified }: HomeShellProps) {
     setModalOpen(false);
   }, []);
 
+  const handleCloseDeleteModal = useCallback(() => {
+    setBackgroundInert(false);
+    setDeleteModalOpen(false);
+  }, []);
+
   const handleModalClosed = useCallback(() => {
     setBackgroundInert(false);
     setModalMounted(false);
+  }, []);
+
+  const handleDeleteModalClosed = useCallback(() => {
+    setBackgroundInert(false);
+    setDeleteModalMounted(false);
   }, []);
 
   const handleVerified = useCallback(() => {
@@ -101,6 +135,15 @@ export function HomeShell({ email, emailVerified }: HomeShellProps) {
         <h1 className={styles.visuallyHidden}>Home</h1>
 
         <div className={styles.topBar}>
+          <button
+            ref={deleteButtonRef}
+            type="button"
+            className={styles.deleteAccountButton}
+            disabled={signOutMutation.isPending}
+            onClick={handleOpenDeleteModal}
+          >
+            {authCopy.deleteAccount.button}
+          </button>
           <button
             type="button"
             className={styles.signOutButton}
@@ -135,6 +178,15 @@ export function HomeShell({ email, emailVerified }: HomeShellProps) {
           onClose={handleCloseModal}
           onClosed={handleModalClosed}
           onVerified={handleVerified}
+        />
+      ) : null}
+
+      {deleteModalMounted ? (
+        <DeleteAccountModal
+          isOpen={deleteModalOpen}
+          onFocusEntered={handleDialogFocusEntered}
+          onClose={handleCloseDeleteModal}
+          onClosed={handleDeleteModalClosed}
         />
       ) : null}
     </div>
