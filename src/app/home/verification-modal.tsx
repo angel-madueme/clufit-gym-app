@@ -646,7 +646,7 @@ export function VerificationModal({
             {supportingText}
           </p>
 
-          <form className={styles.modalForm} noValidate onSubmit={handleSubmit}>
+          <form className={authStyles.form} noValidate onSubmit={handleSubmit}>
             <AuthErrorAlert id={errorId} message={formError} />
 
             <div
@@ -681,18 +681,20 @@ export function VerificationModal({
               ))}
             </div>
 
-            <button
-              type="submit"
-              className={authStyles.submitButton}
-              disabled={
-                inputsDisabled ||
-                joinedCode.length !== CODE_LENGTH ||
-                verifyMutation.isPending
-              }
-              aria-busy={verifyMutation.isPending || undefined}
-            >
-              {authCopy.verifyModal.button}
-            </button>
+            <div className={authStyles.formActions}>
+              <button
+                type="submit"
+                className={authStyles.submitButton}
+                disabled={
+                  inputsDisabled ||
+                  joinedCode.length !== CODE_LENGTH ||
+                  verifyMutation.isPending
+                }
+                aria-busy={verifyMutation.isPending || undefined}
+              >
+                {authCopy.verifyModal.button}
+              </button>
+            </div>
           </form>
         </div>
 

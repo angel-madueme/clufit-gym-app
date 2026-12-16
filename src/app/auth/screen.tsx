@@ -751,14 +751,16 @@ export function AuthScreen() {
                       </a>
                     ),
                   })}
-                  <button
-                    className={styles.submitButton}
-                    type="submit"
-                    disabled={!signInValid || signInMutation.isPending}
-                    aria-busy={signInMutation.isPending || undefined}
-                  >
-                    {authCopy.signIn.submit}
-                  </button>
+                  <div className={styles.formActions}>
+                    <button
+                      className={styles.submitButton}
+                      type="submit"
+                      disabled={!signInValid || signInMutation.isPending}
+                      aria-busy={signInMutation.isPending || undefined}
+                    >
+                      {authCopy.signIn.submit}
+                    </button>
+                  </div>
                 </form>
                 <AuthSocialButtons />
               </>
@@ -791,18 +793,20 @@ export function AuthScreen() {
                       />
                     ),
                   })}
-                  <button
-                    className={styles.submitButton}
-                    type="submit"
-                    disabled={
-                      !signUpValid ||
-                      signUpMutation.isPending ||
-                      signUpPasswordBreached
-                    }
-                    aria-busy={signUpMutation.isPending || undefined}
-                  >
-                    {authCopy.signUp.submit}
-                  </button>
+                  <div className={styles.formActions}>
+                    <button
+                      className={styles.submitButton}
+                      type="submit"
+                      disabled={
+                        !signUpValid ||
+                        signUpMutation.isPending ||
+                        signUpPasswordBreached
+                      }
+                      aria-busy={signUpMutation.isPending || undefined}
+                    >
+                      {authCopy.signUp.submit}
+                    </button>
+                  </div>
                 </form>
                 <AuthConsent />
                 <AuthSocialButtons />
@@ -826,14 +830,16 @@ export function AuthScreen() {
                     />
                   )}
                   {field("email", authCopy.resetPassword.emailLabel, authCopy.resetPassword.emailPlaceholder, "email", Mail, { type: "email", inputMode: "email" })}
-                  <button
-                    className={styles.submitButton}
-                    type="submit"
-                    disabled={!resetValid || forgotPasswordMutation.isPending}
-                    aria-busy={forgotPasswordMutation.isPending || undefined}
-                  >
-                    {authCopy.resetPassword.submit}
-                  </button>
+                  <div className={styles.formActions}>
+                    <button
+                      className={styles.submitButton}
+                      type="submit"
+                      disabled={!resetValid || forgotPasswordMutation.isPending}
+                      aria-busy={forgotPasswordMutation.isPending || undefined}
+                    >
+                      {authCopy.resetPassword.submit}
+                    </button>
+                  </div>
                 </form>
               </div>
             ) : null}
@@ -841,14 +847,16 @@ export function AuthScreen() {
             {view === "set-password" ? (
               <div key="set-password" className={styles.viewEnter}>
                 {tokenStatus === "invalid" ? (
-                  <div className={styles.expiredActions}>
+                  <div className={styles.form}>
                     <AuthErrorAlert
                       id="set-password-expired-error"
                       message={authCopy.errors.invalidResetToken}
                     />
-                    <a className={styles.secondaryButton} href="#reset-password">
-                      {authCopy.setPassword.requestNewLink}
-                    </a>
+                    <div className={styles.formActions}>
+                      <a className={styles.secondaryButton} href="#reset-password">
+                        {authCopy.setPassword.requestNewLink}
+                      </a>
+                    </div>
                   </div>
                 ) : tokenStatus === "valid" ? (
                   <>
@@ -887,18 +895,20 @@ export function AuthScreen() {
                           ),
                         },
                       )}
-                      <button
-                        className={styles.submitButton}
-                        type="submit"
-                        disabled={
-                          !setPasswordValid ||
-                          setPasswordMutation.isPending ||
-                          setPasswordBreached
-                        }
-                        aria-busy={setPasswordMutation.isPending || undefined}
-                      >
-                        {authCopy.setPassword.submit}
-                      </button>
+                      <div className={styles.formActions}>
+                        <button
+                          className={styles.submitButton}
+                          type="submit"
+                          disabled={
+                            !setPasswordValid ||
+                            setPasswordMutation.isPending ||
+                            setPasswordBreached
+                          }
+                          aria-busy={setPasswordMutation.isPending || undefined}
+                        >
+                          {authCopy.setPassword.submit}
+                        </button>
+                      </div>
                     </form>
                   </>
                 ) : (

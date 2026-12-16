@@ -15,6 +15,7 @@ import { consumePendingAuthSnackbar } from "@/app/components/pending-auth-snackb
 import { HomeShell } from "@/app/home/home-shell";
 import { HomeProviders } from "@/app/home/providers";
 import modalStyles from "@/app/home/verification-modal.module.css";
+import authStyles from "@/app/auth/auth.module.css";
 import { authCopy } from "@/content/auth-copy";
 
 const mocks = vi.hoisted(() => ({
@@ -195,6 +196,9 @@ describe("/home verification banner and pop-up", () => {
     const submit = within(dialog).getByRole("button", {
       name: authCopy.verifyModal.button,
     });
+    expect(submit.parentElement).toHaveClass(authStyles.formActions);
+    expect(submit.parentElement?.parentElement).toHaveClass(authStyles.form);
+    expect(submit.parentElement?.previousElementSibling).toHaveClass(modalStyles.otpRow);
     expect(submit).toBeDisabled();
 
     // Typing ignores non-digits and auto-advances.
@@ -734,6 +738,9 @@ describe("/home verification banner and pop-up", () => {
     const confirmBtn = within(dialog).getByRole("button", {
       name: authCopy.deleteAccount.confirmButton,
     });
+    expect(confirmBtn.parentElement).toHaveClass(authStyles.formActions);
+    expect(confirmBtn.parentElement?.parentElement).toHaveClass(authStyles.form);
+    expect(within(dialog).getByRole("button", { name: authCopy.deleteAccount.cancelButton }).parentElement).toBe(confirmBtn.parentElement);
     expect(confirmBtn).toBeDisabled();
 
     const dialogScan = await axe.run(document, {

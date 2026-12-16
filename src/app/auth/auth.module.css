@@ -4,6 +4,14 @@
   gap: var(--space-20);
 }
 
+/* The form gap plus this margin gives one action boundary on every screen. */
+.formActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  margin-block-start: calc(var(--space-32) - var(--space-20));
+}
+
 .assistiveText {
   position: absolute;
   width: var(--border-width-thin);
@@ -46,7 +54,6 @@
 }
 
 .submitButton {
-  margin-block-start: var(--space-12);
   width: 100%;
   min-height: var(--sizing-target-minimum-preferred);
   display: inline-flex;
@@ -177,12 +184,6 @@
 
 .textLink[aria-disabled="true"] {
   pointer-events: none;
-}
-
-.expiredActions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-16);
 }
 
 .secondaryButton {

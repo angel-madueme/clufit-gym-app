@@ -108,6 +108,30 @@ describe("Authentication views", () => {
     expect(screen.getByText("Link your gym card to access your membership and get answers anytime.")).toBeVisible();
   });
   it.each([
+    ["sign-in", "Sign in"],
+    ["sign-up", "Create account"],
+    ["reset-password", "Send reset link"],
+  ])("uses the shared form action spacing on #%s", async (hash, label) => {
+    setHash(hash);
+    renderAuth();
+    const button = await screen.findByRole("button", { name: label });
+    expect(button.parentElement).toHaveClass(fieldStyles.formActions);
+    expect(button.parentElement?.parentElement).toHaveClass(fieldStyles.form);
+    expect(button.parentElement?.previousElementSibling).toHaveClass(inputStyles.fieldGroup);
+  });
+
+  it("defines one responsive-independent action gap without extra submit margins", () => {
+    const css = readFileSync(resolve("src/app/auth/auth.module.css"), "utf8");
+    const form = css.match(/\.form\s*\{([^}]*)\}/)?.[1];
+    const actions = css.match(/\.formActions\s*\{([^}]*)\}/)?.[1];
+    const submit = css.match(/\.submitButton\s*\{([^}]*)\}/)?.[1];
+    expect(form).toContain("gap: var(--space-20)");
+    expect(actions).toContain("gap: var(--space-16)");
+    expect(actions).toContain("margin-block-start: calc(var(--space-32) - var(--space-20))");
+    expect(submit).not.toMatch(/margin/);
+    expect(css.slice(css.indexOf("@media"))).not.toContain(".formActions");
+  });
+  it.each([
     ["sign-up", "Create your account"],
     ["reset-password", "Reset your password"],
   ])("never displays sign-in while hydrating a direct #%s link", async (hash, title) => {
@@ -879,6 +903,9 @@ describe("Authentication views", () => {
     });
     expect(requestNewLink).toHaveAttribute("href", "#reset-password");
     expect(requestNewLink.className).toContain("secondaryButton");
+    expect(requestNewLink.parentElement).toHaveClass(fieldStyles.formActions);
+    expect(requestNewLink.parentElement?.parentElement).toHaveClass(fieldStyles.form);
+    expect(requestNewLink.parentElement?.previousElementSibling).toHaveAttribute("role", "alert");
 
     const authCss = readFileSync(resolve("src/app/auth/auth.module.css"), "utf8");
     expect(authCss).toMatch(
@@ -919,6 +946,9 @@ describe("Authentication views", () => {
     const saveButton = screen.getByRole("button", {
       name: authCopy.setPassword.submit,
     });
+    expect(saveButton.parentElement).toHaveClass(fieldStyles.formActions);
+    expect(saveButton.parentElement?.parentElement).toHaveClass(fieldStyles.form);
+    expect(saveButton.parentElement?.previousElementSibling?.querySelector('[id="set-password-checklist"]')).not.toBeNull();
     expect(saveButton).toBeDisabled();
 
     change(passwordInput, "ValidPass1!");

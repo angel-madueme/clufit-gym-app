@@ -248,7 +248,7 @@ export function DeleteAccountModal({
             {authCopy.deleteAccount.dialogText}
           </p>
 
-          <form className={styles.form} onSubmit={handleSubmit} noValidate>
+          <form className={authStyles.form} onSubmit={handleSubmit} noValidate>
             <AuthErrorAlert id={errorId} message={formError} />
             <AuthField
               name="password"
@@ -273,7 +273,7 @@ export function DeleteAccountModal({
               onTogglePassword={() => setPasswordVisible((visible) => !visible)}
             />
 
-            <div className={styles.actions}>
+            <div className={authStyles.formActions}>
               <button
                 type="submit"
                 className={styles.dangerButton}
