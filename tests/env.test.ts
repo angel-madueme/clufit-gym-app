@@ -1,6 +1,6 @@
 // no database
 import { afterEach, describe, expect, it } from "vitest";
-import { EnvConfigError, getServerEnv, parseServerEnv } from "@/server/env";
+import { EnvConfigError, getCronSecret, getServerEnv, parseServerEnv } from "@/server/env";
 
 const VALID_TEST_ENV = {
   APP_URL: "http://localhost:3000",
@@ -138,5 +138,15 @@ describe("Server environment config validation", () => {
     const loaded = getServerEnv();
     expect(loaded.ACCOUNT_DELETION_GRACE_DAYS).toBe(30);
     expect(loaded.SMTP_PORT).toBe(587);
+  });
+
+  it("Validates CRON_SECRET in getCronSecret without leaking values", () => {
+    expect(getCronSecret({ CRON_SECRET: "cron-test-secret" })).toBe(
+      "cron-test-secret",
+    );
+    expect(() => getCronSecret({})).toThrowError(EnvConfigError);
+    expect(() => getCronSecret({ CRON_SECRET: "   " })).toThrowError(
+      /CRON_SECRET/,
+    );
   });
 });

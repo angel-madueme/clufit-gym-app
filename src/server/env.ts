@@ -21,9 +21,11 @@ export class EnvConfigError extends Error {
   }
 }
 
+export type ServerEnvKey = keyof ServerEnv | "CRON_SECRET";
+
 function readRequiredString(
   source: Record<string, string | undefined>,
-  name: keyof ServerEnv,
+  name: ServerEnvKey,
   options: { trim: boolean } = { trim: true },
 ): string {
   const raw = source[name];
@@ -131,4 +133,11 @@ export function parseServerEnv(
 /** Reads and validates required server environment variables from process.env. */
 export function getServerEnv(): ServerEnv {
   return parseServerEnv(process.env);
+}
+
+/** Reads and validates the CRON_SECRET used to protect cron/purge endpoints. */
+export function getCronSecret(
+  source: Record<string, string | undefined> = process.env,
+): string {
+  return readRequiredString(source, "CRON_SECRET", { trim: false });
 }
