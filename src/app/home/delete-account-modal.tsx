@@ -284,7 +284,7 @@ export function DeleteAccountModal({
               </button>
               <button
                 type="button"
-                className={authStyles.secondaryButton}
+                className={authStyles.tertiaryButton}
                 disabled={deleteMutation.isPending}
                 onClick={handleRequestClose}
               >

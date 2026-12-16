@@ -738,6 +738,7 @@ describe("/home verification banner and pop-up", () => {
     const confirmBtn = within(dialog).getByRole("button", {
       name: authCopy.deleteAccount.confirmButton,
     });
+    expect(within(dialog).getByRole("button", { name: authCopy.deleteAccount.cancelButton })).toHaveClass(authStyles.tertiaryButton);
     expect(confirmBtn.parentElement).toHaveClass(authStyles.formActions);
     expect(confirmBtn.parentElement?.parentElement).toHaveClass(authStyles.form);
     expect(within(dialog).getByRole("button", { name: authCopy.deleteAccount.cancelButton }).parentElement).toBe(confirmBtn.parentElement);

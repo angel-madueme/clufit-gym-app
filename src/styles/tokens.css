@@ -258,6 +258,10 @@
   --color-inverse-on-surface: var(--primitive-primary-100);
   --color-scrim: var(--primitive-unmapped-10172b);
 
+  --color-button-tertiary-background: var(--primitive-neutral-variant-80);
+  --color-button-tertiary-hover-background: var(--primitive-neutral-variant-70);
+  --color-button-tertiary-text: var(--primitive-neutral-variant-10);
+
   /* Marketing Gradient Frame */
   --gradient-frame-base: color-mix(in srgb, var(--color-primary) 7%, var(--color-secondary) 2%);
   --gradient-frame-stop-1: color-mix(in srgb, var(--color-primary) 78%, var(--color-secondary) 22%);
@@ -627,6 +631,10 @@
     --color-inverse-surface: var(--primitive-neutral-90);
     --color-inverse-on-surface: var(--primitive-neutral-source);
     --color-scrim: var(--primitive-primary-0);
+
+    --color-button-tertiary-background: var(--primitive-neutral-variant-80);
+    --color-button-tertiary-hover-background: var(--primitive-neutral-variant-90);
+    --color-button-tertiary-text: var(--primitive-neutral-variant-10);
 
     /* Marketing Gradient Frame (Dark) */
     --gradient-frame-base: color-mix(in srgb, var(--primitive-primary-50) 24%, var(--primitive-secondary-50) 8%);

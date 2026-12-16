@@ -1,5 +1,19 @@
 {
   "name": "Clufit Design System",
+  "buttons": {
+    "tertiary": {
+      "tokens": {
+        "--color-button-tertiary-background": "var(--primitive-neutral-variant-80)",
+        "--color-button-tertiary-hover-background": "var(--primitive-neutral-variant-70)",
+        "--color-button-tertiary-text": "var(--primitive-neutral-variant-10)"
+      },
+      "darkTokens": {
+        "--color-button-tertiary-background": "var(--primitive-neutral-variant-80)",
+        "--color-button-tertiary-hover-background": "var(--primitive-neutral-variant-90)",
+        "--color-button-tertiary-text": "var(--primitive-neutral-variant-10)"
+      }
+    }
+  },
   "auth": {
     "tokens": {
       "--color-brand-auth-frame": "var(--primitive-primary-90)",

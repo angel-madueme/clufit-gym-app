@@ -225,6 +225,72 @@
   outline-offset: var(--focus-ring-offset);
 }
 
+/* Match the secondary button's box height without painting a border. */
+.tertiaryButton {
+  width: 100%;
+  min-height: calc(var(--sizing-target-minimum-preferred) + var(--border-width-thin) + var(--border-width-thin));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-08);
+  padding: var(--button-secondary-padding-block) var(--space-20);
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-button-tertiary-background);
+  color: var(--color-button-tertiary-text);
+  text-decoration: none;
+  cursor: pointer;
+  font-family: var(--type-label-large-emphasized-font-family);
+  font-size: var(--type-label-large-emphasized-font-size);
+  font-weight: var(--type-label-large-emphasized-font-weight);
+  line-height: var(--type-label-large-emphasized-line-height);
+  letter-spacing: var(--type-label-large-emphasized-letter-spacing);
+  transition:
+    transform var(--motion-duration-fast) var(--motion-ease-standard),
+    opacity var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.tertiaryButton:hover:not(:disabled),
+.tertiaryButton:focus-visible:not(:disabled) {
+  background-color: var(--color-button-tertiary-hover-background);
+}
+
+.tertiaryButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.tertiaryButton:active:not(:disabled) {
+  transform: translateY(var(--space-02));
+}
+
+.tertiaryButton:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+@media (min-width: 768px) {
+  .tertiaryButton { min-height: var(--sizing-button-primary-height); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tertiaryButton,
+  .tertiaryButton:active:not(:disabled) {
+    transition: none;
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .tertiaryButton,
+  .tertiaryButton:hover:not(:disabled),
+  .tertiaryButton:focus-visible:not(:disabled) {
+    background-color: ButtonFace;
+    color: ButtonText;
+  }
+  .tertiaryButton:disabled { color: GrayText; }
+}
+
 @keyframes authViewEnter {
   from {
     opacity: 0;
