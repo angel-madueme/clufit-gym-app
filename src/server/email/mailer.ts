@@ -72,8 +72,8 @@ async function deliverEmail(
       text: input.text,
       html: input.html,
     });
-    // Log only outcome and messageId; never log recipient, subject, body, or credentials.
-    console.info("[email] outcome=sent messageId=%s", info.messageId);
+    // SMTP identifiers can contain address information; log only the fixed outcome.
+    console.info("[email] outcome=sent");
     return { messageId: info.messageId };
   } catch (error: unknown) {
     const safeCode = extractSafeMailErrorCode(error);

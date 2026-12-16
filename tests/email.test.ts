@@ -148,7 +148,7 @@ describe("Nodemailer transport, background sender, layout, and email theme", () 
     );
   });
 
-  it("Sends email and logs only outcome and messageId without sensitive content", async () => {
+  it("Sends email and logs only the fixed outcome without SMTP identifiers", async () => {
     Object.assign(process.env, TEST_ENV);
     createTransportMock.mockReturnValue({ sendMail: sendMailMock });
     sendMailMock.mockResolvedValue({ messageId: "<msg-123@example.test>" });
@@ -172,7 +172,8 @@ describe("Nodemailer transport, background sender, layout, and email theme", () 
 
     const logged = infoSpy.mock.calls.flat().join(" ");
     expect(logged).toContain("outcome=sent");
-    expect(logged).toContain("<msg-123@example.test>");
+    expect(logged).not.toContain("<msg-123@example.test>");
+    expect(infoSpy).toHaveBeenCalledWith("[email] outcome=sent");
     expect(logged).not.toContain("member.person@example.test");
     expect(logged).not.toContain("123456");
     expect(logged).not.toContain("Verify your address");

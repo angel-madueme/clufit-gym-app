@@ -21,7 +21,7 @@ export class EnvConfigError extends Error {
   }
 }
 
-export type ServerEnvKey = keyof ServerEnv | "CRON_SECRET";
+export type ServerEnvKey = keyof ServerEnv | "CRON_SECRET" | "DATABASE_URL";
 
 function readRequiredString(
   source: Record<string, string | undefined>,
@@ -140,4 +140,18 @@ export function getCronSecret(
   source: Record<string, string | undefined> = process.env,
 ): string {
   return readRequiredString(source, "CRON_SECRET", { trim: false });
+}
+
+/** Runtime database settings are validated here without exposing connection details. */
+export function getDatabaseUrl(source: Record<string, string | undefined> = process.env): string {
+  const value = readRequiredString(source, "DATABASE_URL", {trim:false});
+  try {
+    const parsed = new URL(value);
+    if (!["postgres:", "postgresql:"].includes(parsed.protocol) || !parsed.hostname || parsed.pathname.length <= 1) {
+      throw new Error("Invalid connection URL");
+    }
+  } catch {
+    throw new EnvConfigError("Invalid DATABASE_URL environment variable");
+  }
+  return value;
 }

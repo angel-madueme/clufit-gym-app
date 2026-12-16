@@ -188,7 +188,7 @@ async function main(): Promise<void> {
   }
 }
 
-main().catch((error: unknown) => {
-  console.error(error instanceof Error ? error.message : "Seed failed.");
+main().catch(() => {
+  console.error("Seed failed.");
   process.exit(1);
 });
