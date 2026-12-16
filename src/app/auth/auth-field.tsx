@@ -4,6 +4,7 @@ import type {
   ComponentType,
   FocusEvent,
   InputHTMLAttributes,
+  Ref,
   SVGProps,
   ReactNode,
 } from "react";
@@ -23,13 +24,18 @@ interface AuthFieldProps {
   icon: ComponentType<SVGProps<SVGSVGElement>>;
   autoComplete: InputHTMLAttributes<HTMLInputElement>["autoComplete"];
   error?: string;
+  hasExternalError?: boolean;
+  inputRef?: Ref<HTMLInputElement>;
   getValidationError: () => string | undefined;
   hint?: string;
+  belowInput?: ReactNode;
+  describedByIds?: readonly string[];
   inputMode?: InputHTMLAttributes<HTMLInputElement>["inputMode"];
   maxLength?: number;
   type?: string;
   required?: boolean;
   onChange: (value: string) => void;
+  onFocus?: () => void;
   onBlur: (event: FocusEvent<HTMLInputElement>) => void;
   passwordVisible?: boolean;
   onTogglePassword?: () => void;
@@ -44,13 +50,18 @@ export function AuthField({
   icon: Icon,
   autoComplete,
   error,
+  hasExternalError = false,
+  inputRef,
   getValidationError,
   hint,
+  belowInput,
+  describedByIds,
   inputMode,
   maxLength,
   type = "text",
   required = true,
   onChange,
+  onFocus,
   onBlur,
   passwordVisible,
   onTogglePassword,
@@ -58,7 +69,11 @@ export function AuthField({
   const [announcement, setAnnouncement] = useState("");
   const errorId = `${name}-error`;
   const hintId = `${name}-hint`;
-  const description = [error ? errorId : undefined, hint ? hintId : undefined]
+  const description = [
+    ...(describedByIds ?? []),
+    error ? errorId : undefined,
+    hint ? hintId : undefined,
+  ]
     .filter(Boolean)
     .join(" ");
 
@@ -68,9 +83,10 @@ export function AuthField({
         <label className={styles.fieldLabel} htmlFor={name}>{label}</label>
         {labelAction}
       </div>
-      <div className={`${styles.inputShell} ${error ? styles.inputError : ""}`}>
+      <div className={`${styles.inputShell} ${error || hasExternalError ? styles.inputError : ""}`}>
         <Icon className={styles.fieldIcon} aria-hidden="true" />
         <input
+          ref={inputRef}
           id={name}
           name={name}
           className={styles.input}
@@ -81,10 +97,13 @@ export function AuthField({
           inputMode={inputMode}
           maxLength={maxLength}
           required={required}
-          aria-invalid={Boolean(error)}
+          aria-invalid={Boolean(error || hasExternalError)}
           aria-describedby={description || undefined}
           onChange={(event) => onChange(event.currentTarget.value)}
-          onFocus={() => setAnnouncement("")}
+          onFocus={() => {
+            setAnnouncement("");
+            onFocus?.();
+          }}
           onBlur={(event) => {
             onBlur(event);
             setAnnouncement(getValidationError() ?? "");
@@ -109,6 +128,7 @@ export function AuthField({
       <span id={`${name}-announcement`} className={sharedStyles.assistiveText} aria-live="polite" aria-atomic="true">
         {announcement}
       </span>
+      {belowInput}
       <p id={errorId} className={styles.fieldMessage}>
         {error ? (
           <>

@@ -127,6 +127,63 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
     expect(contrastRatio(color("--color-brand-button-hover-label"), frame)).toBeGreaterThanOrEqual(3);
   });
 
+  it.each([
+    ["light", []],
+    ["dark", ["(prefers-color-scheme: dark)"]],
+    ["light high contrast", ["(prefers-contrast: more)"]],
+    ["dark high contrast", ["(prefers-color-scheme: dark)", "(prefers-color-scheme: dark) and (prefers-contrast: more)"]],
+  ] as const)("keeps tertiary resting, hover and focus text above seven to one in %s", (_mode, queries) => {
+    const css = readFileSync(tokensPath, "utf8");
+    const reference = JSON.parse(readFileSync(jsonPath, "utf8")).buttons.tertiary as {
+      tokens: Record<string, string>;
+      darkTokens: Record<string, string>;
+    };
+    const root = extractCssDeclarations(css.match(/:root\s*\{([\s\S]*?)\n\}/)?.[1] ?? "");
+    const dark = extractCssDeclarations(findMediaBlock(css, "(prefers-color-scheme: dark)"));
+    for (const [expected, declarations] of [[reference.tokens, root], [reference.darkTokens, dark]] as const) {
+      for (const [name, value] of Object.entries(expected)) {
+        expect(declarations.get(name), name).toBe(value);
+        expect(value).toMatch(/^var\(--primitive-neutral-variant-\d+\)$/);
+      }
+    }
+    const declarations = new Map(root);
+    for (const query of queries) {
+      for (const [key, value] of extractCssDeclarations(findMediaBlock(css, query))) declarations.set(key, value);
+    }
+    const color = (name: string) => resolveCssVar(`var(${name})`, declarations);
+    const text = color("--color-button-tertiary-text");
+    const resting = contrastRatio(text, color("--color-button-tertiary-background"));
+    expect(resting).toBeGreaterThanOrEqual(7);
+    expect(color("--color-button-tertiary-background")).toBe(color("--primitive-neutral-variant-95"));
+    expect(contrastRatio(text, color("--color-button-tertiary-hover-background"))).toBeGreaterThanOrEqual(7);
+  });
+
+  it("shares secondary typography and padding with the reusable borderless tertiary button and guards disabled hover", () => {
+    const css = readFileSync(resolve("src/app/auth/auth.module.css"), "utf8");
+    const block = (name: string) => css.match(new RegExp(`\\.${name}\\s*\\{([^}]*)\\}`))?.[1] ?? "";
+    const secondary = block("secondaryButton");
+    const tertiary = block("tertiaryButton");
+    for (const property of ["padding", "border-radius", "font-family", "font-size", "font-weight", "line-height", "letter-spacing"]) {
+      const declaration = (body: string) => body.match(new RegExp(`(?:^|;)\\s*${property}:\\s*([^;]+);`))?.[1];
+      expect(declaration(tertiary), property).toBe(declaration(secondary));
+    }
+    expect(tertiary).toContain("border: none");
+    expect(tertiary).toContain("background-color: var(--color-button-tertiary-background)");
+    expect(tertiary).toContain("color: var(--color-button-tertiary-text)");
+    expect(css).toMatch(/\.tertiaryButton:hover:not\(:disabled\),\s*\.tertiaryButton:focus-visible:not\(:disabled\)\s*\{\s*background-color: var\(--color-button-tertiary-hover-background\)/);
+    expect(css).toMatch(/\.tertiaryButton:disabled\s*\{[^}]*opacity: var\(--opacity-disabled\);[^}]*cursor: not-allowed;/);
+    expect(css).toMatch(/\.tertiaryButton:focus-visible\s*\{[^}]*outline: var\(--focus-ring-width\) solid var\(--focus-ring-color\);[^}]*outline-offset: var\(--focus-ring-offset\);/);
+    const reducedMotion = findMediaBlock(css, "(prefers-reduced-motion: reduce)");
+    expect(reducedMotion).toContain(".tertiaryButton");
+    expect(reducedMotion).toContain("transition: none");
+    expect(reducedMotion).toContain("transform: none");
+    const forced = findMediaBlock(css, "(forced-colors: active)");
+    // The tertiary class has its own system-color block before the existing auth overrides.
+    expect(forced).toContain(".tertiaryButton");
+    expect(forced).toContain("background-color: ButtonFace");
+    expect(forced).toContain("color: ButtonText");
+  });
+
   it("Keeps the auth token additions and their device overrides in sync with JSON", () => {
     const css = readFileSync(tokensPath, "utf8");
     const reference = JSON.parse(readFileSync(jsonPath, "utf8")).auth as {
@@ -416,10 +473,11 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
     expect(forcedColors).toContain("--focus-ring-color:");
   });
 
-  it("Uses no hardcoded hex or rgb/hsl color literals in CSS or TSX/TS files outside tokens.css", () => {
+  it("Uses no hardcoded hex or rgb/hsl color literals in CSS or TSX/TS files outside tokens.css and email theme", () => {
     const srcRoot = resolve(process.cwd(), "src");
+    const emailThemePath = resolve(process.cwd(), "src/server/email/theme.ts");
     const files = collectSourceFiles(srcRoot).filter(
-      (filePath) => filePath !== tokensPath
+      (filePath) => filePath !== tokensPath && filePath !== emailThemePath
     );
 
     const violations: string[] = [];
@@ -434,5 +492,29 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
     }
 
     expect(violations).toEqual([]);
+  });
+});
+
+
+describe("Complete reference for the updated type families", () => {
+  it("syncs typography, frame spacing, radius and motion references with CSS", () => {
+    const css=readFileSync(resolve("src/styles/tokens.css"),"utf8");
+    const root=extractCssDeclarations(css.split("@media")[0]!);
+    const reference=JSON.parse(readFileSync(resolve("design-tokens.tokens.json"),"utf8"));
+    for(const [styles,keys] of [[reference.typography.styles,["displayLarge","headlineSmall"]],[reference.typography.emphasizedStyles,["headlineMediumEmphasized","headlineSmallEmphasized"]]] as const) {
+      for(const key of keys) {
+        const prefix="--type-"+key.replace(/[A-Z]/g,character=>"-"+character.toLowerCase());
+        const value=(suffix:string)=>parseFloat(resolveCssVar(root.get(prefix+suffix)!,root));
+        expect(styles[key].fontSize).toBe(value("-font-size")*16);
+        expect(styles[key].fontWeight).toBe(value("-font-weight"));
+        expect(styles[key].lineHeight).toBeCloseTo(value("-font-size")*16*value("-line-height"),3);
+      }
+    }
+    expect(reference.spacing.semantic["space/frame/padding"]).toBe(20);
+    expect(reference.spacing.semantic["space/frame/padding-large"]).toBe(40);
+    for(const family of ["borderRadius","motion"]) {
+      expect(reference.pending[family].status).toBe("implemented");
+      for(const [name,value] of Object.entries(reference.pending[family].tokens)) expect(root.get(name)).toBe(value);
+    }
   });
 });

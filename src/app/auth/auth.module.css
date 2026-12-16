@@ -4,6 +4,14 @@
   gap: var(--space-20);
 }
 
+/* The form gap plus this margin gives one action boundary on every screen. */
+.formActions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-16);
+  margin-block-start: calc(var(--space-32) - var(--space-20));
+}
+
 .assistiveText {
   position: absolute;
   width: var(--border-width-thin);
@@ -40,13 +48,7 @@
   color: var(--color-primary);
 }
 
-.linkDisabled {
-  color: var(--color-on-surface-variant);
-  cursor: not-allowed;
-}
-
 .submitButton {
-  margin-block-start: var(--space-12);
   width: 100%;
   min-height: var(--sizing-target-minimum-preferred);
   display: inline-flex;
@@ -95,12 +97,12 @@
 
 .socialButtons {
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   gap: var(--space-12);
 }
 
 .socialButton {
-  flex: var(--layout-flex-equal);
+  width: 100%;
   min-width: var(--space-00);
   gap: var(--space-08);
   min-height: var(--sizing-target-minimum-preferred);
@@ -164,24 +166,142 @@
   letter-spacing: var(--type-body-small-letter-spacing);
 }
 
-.confirmation {
-  padding-block: var(--space-24);
-  color: var(--color-success);
-  text-align: center;
-  font-family: var(--type-title-medium-emphasized-font-family);
-  font-size: var(--type-title-medium-emphasized-font-size);
-  font-weight: var(--type-title-medium-emphasized-font-weight);
-  line-height: var(--type-title-medium-emphasized-line-height);
-  letter-spacing: var(--type-title-medium-emphasized-letter-spacing);
+.secondaryButton {
+  width: 100%;
+  min-height: var(--sizing-target-minimum-preferred);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-08);
+  padding: var(--button-secondary-padding-block) var(--space-20);
+  border: var(--border-width-thin) solid var(--color-border-control);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-surface);
+  color: var(--color-primary);
+  text-decoration: none;
+  cursor: pointer;
+  font-family: var(--type-label-large-emphasized-font-family);
+  font-size: var(--type-label-large-emphasized-font-size);
+  font-weight: var(--type-label-large-emphasized-font-weight);
+  line-height: var(--type-label-large-emphasized-line-height);
+  letter-spacing: var(--type-label-large-emphasized-letter-spacing);
+  transition:
+    transform var(--motion-duration-fast) var(--motion-ease-standard),
+    opacity var(--motion-duration-fast) var(--motion-ease-standard);
 }
 
-.textLink[aria-disabled="true"] {
-  pointer-events: none;
+.secondaryButton:hover,
+.secondaryButton:focus-visible {
+  transform: translateY(calc(var(--motion-distance-sm) * -0.25));
+  background-color: var(--color-surface-container-low);
+}
+
+.secondaryButton:active {
+  transform: translateY(var(--space-00));
+}
+
+.secondaryButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* Match the secondary button's box height without painting a border. */
+.tertiaryButton {
+  width: 100%;
+  min-height: calc(var(--sizing-target-minimum-preferred) + var(--border-width-thin) + var(--border-width-thin));
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-08);
+  padding: var(--button-secondary-padding-block) var(--space-20);
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-button-tertiary-background);
+  color: var(--color-button-tertiary-text);
+  text-decoration: none;
+  cursor: pointer;
+  font-family: var(--type-label-large-emphasized-font-family);
+  font-size: var(--type-label-large-emphasized-font-size);
+  font-weight: var(--type-label-large-emphasized-font-weight);
+  line-height: var(--type-label-large-emphasized-line-height);
+  letter-spacing: var(--type-label-large-emphasized-letter-spacing);
+  transition:
+    transform var(--motion-duration-fast) var(--motion-ease-standard),
+    opacity var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.tertiaryButton:hover:not(:disabled),
+.tertiaryButton:focus-visible:not(:disabled) {
+  background-color: var(--color-button-tertiary-hover-background);
+}
+
+.tertiaryButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.tertiaryButton:active:not(:disabled) {
+  transform: translateY(var(--space-02));
+}
+
+.tertiaryButton:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+@media (min-width: 768px) {
+  .tertiaryButton { min-height: var(--sizing-button-primary-height); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tertiaryButton,
+  .tertiaryButton:active:not(:disabled) {
+    transition: none;
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .tertiaryButton,
+  .tertiaryButton:hover:not(:disabled),
+  .tertiaryButton:focus-visible:not(:disabled) {
+    background-color: ButtonFace;
+    color: ButtonText;
+  }
+  .tertiaryButton:disabled { color: GrayText; }
+}
+
+@keyframes authViewEnter {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-distance-sm));
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.viewEnter {
+  animation: authViewEnter var(--motion-duration-base) var(--motion-ease-out);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewEnter {
+    animation: none;
+  }
+  .secondaryButton,
+  .secondaryButton:hover,
+  .secondaryButton:focus-visible,
+  .secondaryButton:active {
+    transition: none;
+    transform: none;
+  }
 }
 
 @media (forced-colors: active) {
   .divider, .consent, .swapLine { color: CanvasText; }
-  .submitButton, .submitButton:disabled, .socialButton {
+  .submitButton, .submitButton:disabled, .socialButton, .secondaryButton {
     border: var(--border-width-thin) solid ButtonText;
     background-color: ButtonFace;
     color: ButtonText;
@@ -189,12 +309,20 @@
   }
   .submitButton:disabled { color: GrayText; }
   .swapLine a { color: LinkText; }
-  .swapLine a:focus-visible { outline-color: Highlight; }
+  .swapLine a:focus-visible, .secondaryButton:focus-visible { outline-color: Highlight; }
   .divider::before, .divider::after { background-color: CanvasText; }
 }
 
 @media (min-width: 768px) {
-  .submitButton, .socialButton { min-height: var(--sizing-button-primary-height); }
+  .socialButtons {
+    flex-direction: row;
+    justify-content: center;
+  }
+  .socialButton {
+    flex: var(--layout-flex-equal);
+    width: auto;
+  }
+  .submitButton, .socialButton, .secondaryButton { min-height: var(--sizing-button-primary-height); }
   .swapLine {
     margin-block-start: var(--space-16);
     font-family: var(--type-body-medium-font-family);

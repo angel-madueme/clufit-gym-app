@@ -3,6 +3,8 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 
+vi.mock("server-only", () => ({}));
+
 function createMockCanvasContext(): Partial<CanvasRenderingContext2D> {
   return {
     fillStyle: "",

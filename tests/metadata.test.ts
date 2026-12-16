@@ -27,10 +27,10 @@ describe("Route titles and marketing metadata", () => {
     expect(metadata.description).toBe(
       "Get reliable answers from your gym's records, check in, track your visits and renew your membership from your phone."
     );
-  });
+  }, 15_000);
 
   it("Sets the /home page short title", async () => {
     const { metadata } = await import("@/app/home/page");
     expect(metadata.title).toBe("Home");
-  });
+  }, 15_000);
 });

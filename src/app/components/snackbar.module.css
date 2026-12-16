@@ -1,0 +1,265 @@
+.viewport {
+  position: fixed;
+  z-index: var(--z-snackbar);
+  left: var(--layout-page-inline-padding-compact);
+  right: var(--layout-page-inline-padding-compact);
+  bottom: calc(var(--space-12) + env(safe-area-inset-bottom, var(--space-00)));
+  margin-inline: var(--space-00);
+  width: auto;
+  max-width: none;
+  pointer-events: none;
+}
+
+.snackbar {
+  pointer-events: auto;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-08);
+  padding: var(--space-08) var(--space-12);
+  border-radius: var(--radius-sm);
+  background-color: var(--color-success-container);
+  color: var(--color-on-success-container);
+  box-shadow: var(--shadow-3);
+  font-family: var(--type-body-small-font-family);
+  font-size: var(--type-body-small-font-size);
+  font-weight: var(--type-body-small-font-weight);
+  line-height: var(--type-body-small-line-height);
+  letter-spacing: var(--type-body-small-letter-spacing);
+}
+
+.leadingGroup {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  min-width: var(--space-00);
+  flex: 1 1 auto;
+}
+
+.snackbarEntering {
+  animation: snackbarEnter var(--motion-duration-base) var(--motion-ease-out) both;
+}
+
+.snackbarClosing {
+  pointer-events: none;
+  animation: snackbarExit var(--motion-duration-base) var(--motion-ease-standard) both;
+}
+
+.badge {
+  width: var(--sizing-icon-default);
+  height: var(--sizing-icon-default);
+  border-radius: var(--radius-xs);
+  background-color: var(--color-success);
+  color: var(--color-on-success);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  animation: badgePop var(--motion-duration-fast) var(--motion-ease-out) both;
+}
+
+.tickSvg {
+  width: var(--sizing-icon-xsmall);
+  height: var(--sizing-icon-xsmall);
+  display: block;
+}
+
+.tickPath {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--iconography-stroke-width);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: tickDraw var(--motion-duration-base) var(--motion-ease-out)
+    var(--motion-duration-fast) both;
+}
+
+.message {
+  flex: 1 1 auto;
+  min-width: var(--space-00);
+  animation: textFade var(--motion-duration-fast) var(--motion-ease-out)
+    var(--motion-duration-base) both;
+}
+
+.closeButton {
+  flex: none;
+  min-width: var(--sizing-icon-button-target);
+  min-height: var(--sizing-icon-button-target);
+  margin: calc(var(--space-08) * -1);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--color-on-success-container);
+  cursor: pointer;
+}
+
+.closeButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.closeIcon {
+  width: var(--sizing-icon-small);
+  height: var(--sizing-icon-small);
+  stroke-width: var(--sizing-icon-stroke);
+}
+
+@keyframes snackbarEnter {
+  from {
+    opacity: var(--opacity-legal-view-hidden);
+    transform: translateY(var(--motion-distance-md));
+  }
+  to {
+    opacity: var(--opacity-legal-view-visible);
+    transform: translateY(var(--space-00));
+  }
+}
+
+@keyframes snackbarExit {
+  from {
+    opacity: var(--opacity-legal-view-visible);
+    transform: translateY(var(--space-00));
+  }
+  to {
+    opacity: var(--opacity-legal-view-hidden);
+    transform: translateY(var(--motion-distance-md));
+  }
+}
+
+@keyframes badgePop {
+  from {
+    opacity: var(--opacity-legal-view-hidden);
+    transform: scale(var(--opacity-disabled));
+  }
+  to {
+    opacity: var(--opacity-legal-view-visible);
+    transform: scale(var(--opacity-legal-view-visible));
+  }
+}
+
+@keyframes tickDraw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes textFade {
+  from {
+    opacity: var(--opacity-legal-view-hidden);
+  }
+  to {
+    opacity: var(--opacity-legal-view-visible);
+  }
+}
+
+@keyframes fadeOnlyIn {
+  from {
+    opacity: var(--opacity-legal-view-hidden);
+  }
+  to {
+    opacity: var(--opacity-legal-view-visible);
+  }
+}
+
+@keyframes fadeOnlyOut {
+  from {
+    opacity: var(--opacity-legal-view-visible);
+  }
+  to {
+    opacity: var(--opacity-legal-view-hidden);
+  }
+}
+
+.reducedMotion .snackbarEntering {
+  animation: fadeOnlyIn var(--motion-duration-fast) var(--motion-ease-out) both;
+}
+
+.reducedMotion .snackbarClosing {
+  animation: fadeOnlyOut var(--motion-duration-fast) var(--motion-ease-standard) both;
+}
+
+.reducedMotion .badge,
+.reducedMotion .message {
+  animation: none;
+  transform: none;
+  opacity: var(--opacity-legal-view-visible);
+}
+
+.reducedMotion .tickPath {
+  animation: none;
+  stroke-dashoffset: 0;
+}
+
+@media (min-width: 768px) {
+  .viewport {
+    left: auto;
+    right: var(--space-24);
+    bottom: var(--space-24);
+    width: fit-content;
+    max-width: var(--layout-snackbar-max-width);
+    margin-inline: var(--space-00);
+  }
+
+  .snackbar {
+    width: auto;
+    gap: var(--space-12);
+    padding: var(--space-12) var(--space-16);
+    font-family: var(--type-body-compact-font-family);
+    font-size: var(--type-body-compact-font-size);
+    font-weight: var(--type-body-compact-font-weight);
+    line-height: var(--type-body-compact-line-height);
+    letter-spacing: var(--type-body-compact-letter-spacing);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .snackbarEntering {
+    animation: fadeOnlyIn var(--motion-duration-fast) var(--motion-ease-out) both;
+  }
+
+  .snackbarClosing {
+    animation: fadeOnlyOut var(--motion-duration-fast) var(--motion-ease-standard) both;
+  }
+
+  .badge,
+  .message {
+    animation: none;
+    transform: none;
+    opacity: var(--opacity-legal-view-visible);
+  }
+
+  .tickPath {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+}
+
+@media (forced-colors: active) {
+  .snackbar {
+    border: var(--border-width-thin) solid CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+
+  .badge {
+    border: var(--border-width-thin) solid CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+  }
+
+  .closeButton {
+    color: CanvasText;
+  }
+
+  .closeButton:focus-visible {
+    outline-color: Highlight;
+  }
+}

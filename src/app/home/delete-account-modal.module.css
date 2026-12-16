@@ -1,0 +1,183 @@
+.overlay {
+  position: fixed;
+  inset: var(--space-00);
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--layout-page-inline-padding-compact);
+  overflow-y: auto;
+  background-color: var(--shadow-modal-scrim);
+  opacity: var(--opacity-legal-view-hidden);
+  transition: opacity var(--motion-duration-base) var(--motion-ease-out);
+}
+
+.overlay:focus {
+  outline: none;
+}
+
+.overlayOpen {
+  opacity: var(--opacity-legal-view-visible);
+}
+
+.overlayClosing {
+  opacity: var(--opacity-legal-view-hidden);
+}
+
+.modalContainer {
+  width: 100%;
+  max-width: var(--layout-headline-max-width);
+  margin: auto;
+  transform: translateY(var(--motion-distance-sm)) scale(var(--opacity-dot-grid-hover));
+  opacity: var(--opacity-legal-view-hidden);
+  transition:
+    transform var(--motion-duration-base) var(--motion-ease-out),
+    opacity var(--motion-duration-base) var(--motion-ease-out);
+}
+
+.modalContainerOpen {
+  transform: translateY(var(--space-00)) scale(var(--opacity-legal-view-visible));
+  opacity: var(--opacity-legal-view-visible);
+}
+
+.modalContainerClosing {
+  transform: translateY(var(--motion-distance-sm)) scale(var(--opacity-dot-grid-hover));
+  opacity: var(--opacity-legal-view-hidden);
+}
+
+.modalCard {
+  position: relative;
+  text-align: left;
+}
+
+.closeButton {
+  position: absolute;
+  top: var(--space-08);
+  right: var(--space-08);
+  min-width: var(--sizing-icon-button-target);
+  min-height: var(--sizing-icon-button-target);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  color: var(--color-on-surface-variant);
+  cursor: pointer;
+}
+
+.closeButton:hover {
+  color: var(--color-on-surface);
+}
+
+.closeButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.closeIcon {
+  width: var(--sizing-icon-small);
+  height: var(--sizing-icon-small);
+  stroke-width: var(--sizing-icon-stroke);
+}
+
+.modalTitle {
+  text-align: left;
+  padding-inline-end: var(--sizing-icon-button-target);
+}
+
+.modalSupporting {
+  text-align: left;
+}
+
+.dangerButton {
+  width: 100%;
+  min-height: var(--sizing-target-minimum-preferred);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--button-primary-padding-block) var(--space-20);
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-error);
+  color: var(--color-on-error);
+  box-shadow: var(--shadow-1);
+  cursor: pointer;
+  font-family: var(--type-label-large-emphasized-font-family);
+  font-size: var(--type-label-large-emphasized-font-size);
+  font-weight: var(--type-label-large-emphasized-font-weight);
+  line-height: var(--type-label-large-emphasized-line-height);
+  letter-spacing: var(--type-label-large-emphasized-letter-spacing);
+  transition:
+    opacity var(--motion-duration-fast) var(--motion-ease-standard),
+    transform var(--motion-duration-fast) var(--motion-ease-standard);
+}
+
+.dangerButton:hover:not(:disabled) {
+  opacity: var(--opacity-dot-grid-hover);
+}
+
+.dangerButton:active:not(:disabled) {
+  transform: translateY(var(--space-02));
+}
+
+.dangerButton:disabled {
+  opacity: var(--opacity-disabled);
+  cursor: not-allowed;
+}
+
+.dangerButton:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@media (min-width: 768px) {
+  .dangerButton {
+    min-height: var(--sizing-button-primary-height);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .modalContainer,
+  .dangerButton {
+    transition: none;
+  }
+
+  .modalContainer,
+  .modalContainerClosing {
+    transform: none;
+  }
+
+  .dangerButton:active:not(:disabled) {
+    transform: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .modalCard {
+    border: var(--border-width-thin) solid CanvasText;
+    background-color: Canvas;
+    color: CanvasText;
+    box-shadow: none;
+  }
+
+  .dangerButton,
+  .dangerButton:disabled {
+    border: var(--border-width-thin) solid ButtonText;
+    background-color: ButtonFace;
+    color: ButtonText;
+    box-shadow: none;
+  }
+
+  .dangerButton:disabled {
+    color: GrayText;
+  }
+
+  .closeButton {
+    color: CanvasText;
+  }
+
+  .closeButton:focus-visible,
+  .dangerButton:focus-visible {
+    outline-color: Highlight;
+  }
+}

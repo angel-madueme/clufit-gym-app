@@ -8,13 +8,24 @@ description: "Use when changing the service worker, the home screen cache or any
 
 Load this file for the service worker and for any screen that shows cached data.
 
+## Authentication client
+
+- `/auth` contains hash-addressed sign-in, sign-up, reset-password and set-password views. Read the hash after mount and synchronize Back/Forward without a hydration mismatch. The retired `#verify-email` view is not supported; verification belongs to the `/home` pop-up. Reset links load `?token=` on `#set-password`, strip it after mount and use the `/auth` no-referrer policy. `/activate` is a 308 redirect to `/auth`.
+- Use TanStack Query for auth server state and the one shared, action-aware Zod schema from `src/validation/auth.ts` for every form. The server always validates again. Normalize ordinary text spaces/email case, preserve name capitalization, and trim only password ends without changing internal characters. Sign-up/reset require 8 to 128 characters with at least one uppercase letter, one lowercase letter, one number and one symbol (non-letter, non-digit, non-whitespace; internal spaces allowed); sign-in only trims and rejects empty input. Opaque tokens/codes are not prose to normalize. Breach checks and rate limits run on the server; clients display the same approved limit message and respect `Retry-After`.
+- Sign-up collects a six-digit member number and a Nigerian phone number, canonicalized by the shared schema from local `0...`, `234...` or `+234...` to E.164 `+234...`, but only the server may decide whether they match one existing gym record or an account already exists. Google sign-in is deferred and Apple waits for an Apple Developer account.
+- Implemented reset flow: request a link with a generic confirmation, validate its single-use one-hour token, and save a new password without automatically signing in. The server revokes all sessions and clears account locks. Implemented sign-out revokes the current `Session` only and clears its cookie. Future provider links use `OAuthIdentity`; social sign-in remains deferred.
+- An unverified account can open the dashboard shell, with a banner opening a pop-up containing six code boxes, a one-minute countdown, resend and close. The server enforces code expiry/attempt/resend limits; closing the pop-up does not grant access.
+- No member data may be rendered, hydrated or returned to queries for an unverified account. Use only minimal auth state for its shell. The server data access verification guard is mandatory even when the client hides content.
+- Do not reuse cached member status for a different account or an unverified account. Clear auth/member queries and private device caches on logout, reset or account deletion; never let stale query data bypass verification/revocation. Offline cached rendering remains only for the same previously authorized, verified account, subject to existing retention and balance rules.
+- Never persist form credentials, verification codes, raw session tokens or auth query state to localStorage, service-worker caches or other browser stores. Session credentials live in HttpOnly cookies only.
+
 ## What the service worker may cache
 
 - Cache only three things: the app shell, the suggested questions and the last home status payload (PRD 8.4). Why: anything else risks showing stale or private data.
 - Never cache an answer, anywhere. Why: a stale answer about a price is the failure the product exists to prevent (PRD 8.4).
 - The home status payload may sit on the member's own device only (FR-10). It holds effective tier, expiry date, days trained this month and balance. Never put it in a shared cache. See `.agent/rules/privacy.md`. Why: the home screen must open fast, and nobody else may read it.
 - Cache no other private data: no attendance rows, payment history or ledger entries. Why: those never leave the database layer.
-- If the PRD does not say when the cached status clears, such as on sign out, stop and ask. Why: a shared phone could show one member's status to another.
+- Auth lifecycle clearing is mandatory as described above. Any other cache lifetime or offline authorization behavior not specified by the PRD needs approval. A shared phone must not show a previous account's records.
 
 ## The home screen
 

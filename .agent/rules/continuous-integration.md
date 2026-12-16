@@ -24,12 +24,14 @@ On every push and pull request, in this order:
 - Never loosen a check, skip a step or add a bypass flag (such as `--no-verify`) without the developer's yes. Why: it removes the protection.
 - The pipeline uses fake keys and a test database only, never production values. Secrets sit in the CI secret store. Why: a pipeline log is widely visible.
 
+The build script runs lint before Next.js compilation, so the import restrictions also block `npm run build`. Standalone `next build` does not run ESLint.
+
 ## Checks that enforce Clufit rules
 
 | Rule | Check and what it looks for | Status |
 |------|-----------------------------|--------|
-| Only code under `src/server/` imports the Prisma client | ESLint `no-restricted-imports` on `@prisma/client`, `@/server/db/client*`, and `**/server/db/client*` outside `src/server/` (PRD 8.3). ASSUMPTION: these module patterns | Pending setup (add to `eslint.config.mjs` before `prisma/` or `src/server/`) |
-| Retrieval code cannot reach private data | ESLint ban on any import of `src/server/private/` (`@/server/private*` or relative) and any private model name inside `src/server/retrieval/`. The names are in `.agent/rules/privacy.md` (PRD 8.3, 9.3) | Pending setup (add to `eslint.config.mjs` before `src/server/retrieval/`) |
+| Only code under `src/server/` imports the Prisma client | ESLint `no-restricted-imports` on `@prisma/client`, `@/server/db/client*`, and `**/server/db/client*` outside `src/server/` (PRD 8.3). ASSUMPTION: these module patterns | Implemented in `eslint.config.mjs`; checked by `tests/lint-boundaries.test.ts` |
+| Retrieval code cannot reach private data | ESLint ban on any import of `src/server/private/` (`@/server/private*` or relative) and any private model name inside `src/server/retrieval/`. The names are in `.agent/rules/privacy.md` (PRD 8.3, 9.3) | Implemented in `eslint.config.mjs`; checked by `tests/lint-boundaries.test.ts` |
 | No `cardChunk.create` or `cardChunk.update` | ESLint ban on those two calls. A database CHECK constraint also blocks them (PRD 8.3, 10.1) | Pending setup (add to `eslint.config.mjs` before `src/server/retrieval/`) |
 | One member never sees another member's rows | Two member leak test: seed two members, call every exported function in `src/server/private/` as member A, assert no row of member B returns (FR-86) | Automatic once a test database exists |
 | Words like Sunday and Grace do not trigger refusals | Sunday test: seed members named Sunday and Grace. "what time is the Sunday class" and "how long is the grace period" must reach retrieval (FR-86) | Automatic once a test database exists |

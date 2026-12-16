@@ -5,7 +5,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { formatClufitDate, formatClufitTime } from "@/app/home/format-date";
 import { HomeScreen, type HomeStatusData } from "@/app/home/home-screen";
-import HomePage, { metadata as homeMetadata } from "@/app/home/page";
+import { metadata as homeMetadata } from "@/app/home/page";
 
 const BASE_SAMPLE: HomeStatusData = {
   state: "success",
@@ -42,7 +42,7 @@ describe("Home screen (PRD 6.2, FR-10 to FR-13)", () => {
   it("Tapping Days I trained this month makes no Gemini call", () => {
     const fetchSpy = vi.spyOn(globalThis, "fetch");
 
-    render(<HomePage />);
+    render(<HomeScreen data={BASE_SAMPLE} />);
     fireEvent.click(
       screen.getByRole("button", { name: "Days I trained this month" })
     );
@@ -52,7 +52,7 @@ describe("Home screen (PRD 6.2, FR-10 to FR-13)", () => {
   });
 
   it("Names the status cards and suggested question controls from their visible labels", () => {
-    render(<HomePage />);
+    render(<HomeScreen data={BASE_SAMPLE} />);
 
     expect(
       screen.getByRole("article", {
@@ -119,7 +119,7 @@ describe("Home screen (PRD 6.2, FR-10 to FR-13)", () => {
   });
 
   it("Renders tier, expiry date, and days trained this month from fixed sample object", () => {
-    render(<HomePage />);
+    render(<HomeScreen data={BASE_SAMPLE} />);
 
     expect(
       screen.getByText("Your tier is Basic. Your membership runs to 15 Jan 2026.")
@@ -128,7 +128,7 @@ describe("Home screen (PRD 6.2, FR-10 to FR-13)", () => {
   });
 
   it("Shows no balance before the PRD 5.4 balance launch condition is met", () => {
-    render(<HomePage />);
+    render(<HomeScreen data={BASE_SAMPLE} />);
 
     expect(screen.queryByText(/outstanding/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/credit/i)).not.toBeInTheDocument();

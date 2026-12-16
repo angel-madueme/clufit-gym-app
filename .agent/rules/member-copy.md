@@ -11,8 +11,82 @@ Load this file when you write or change any text a member, staff officer or owne
 
 The fixed Privacy Policy and Terms of Service text lives in `src/content/legal-copy.ts`. Preserve its wording, punctuation and order exactly.
 The fixed authentication screen text lives in `src/content/auth-copy.ts`. Preserve its wording and punctuation exactly.
+The approved auth behavior in PRD 6.1 supersedes the legacy activation/no-session/identity-tick rows below; those exact strings are retained for historical reference, not for the new auth flow. The fixed legal and auth content also needs a later copy review for retired PIN, desk-code, one-device and email statements. Do not rewrite those strings in a documents-only task. New match-refusal, email, verification-banner and pop-up strings require approval before implementation.
 The auth consent links use the screen reader description "Opens in a new tab." The password toggle keeps the accessible name "Show password" and exposes its state with `aria-pressed`.
 The approved sign-up supporting line is "Link your gym card to access your membership and get answers anytime." The social buttons show "Google" and "Apple", retaining their existing accessible names.
+
+### Approved sign-up messages and authentication emails (FR-1, FR-2, FR-7, FR-8a, FR-8b)
+
+| Where | Exact text |
+|-------|-----------|
+| Sign-up refusal (no match, member already has an account, or email already used) | "No membership matches these details. The front desk can check your record and get you signed up." |
+| Wrong email or password at sign-in | "Incorrect email or password. Check them and try again." |
+| Sign-out button label | "Sign out" |
+| Delete account button label | "Delete account" |
+| Delete account dialog title | "Delete your account" |
+| Delete account dialog text | "Your account will be deleted in 30 days and you will be signed out everywhere. We will keep your membership and payment records." |
+| Delete account field label | "Password" |
+| Delete account confirm button | "Delete account" |
+| Delete account cancel button | "Cancel" |
+| Delete account wrong password | "That password is not right. Check it and try again." |
+| Delete account scheduled snack bar | "Your account is scheduled for deletion." |
+| Deletion scheduled email subject | "Your Clufit account is scheduled for deletion" |
+| Deletion scheduled email heading | "Account deletion scheduled" |
+| Deletion scheduled email text | "Your Clufit account will be permanently deleted in 30 days. Your gym keeps your membership and payment records. If you did not ask for this, ask at the front desk now." |
+| Deletion scheduled email footer | "Need help? Ask at the front desk." |
+| Breached password | "This password is not safe to use because it has leaked online. Choose a different one to keep your account safe." |
+| Rate limit (and locked account at sign-in) | "Too many attempts. Wait a little while, then try again." |
+| Generic auth error | "Something went wrong on our side. Try again in a moment." |
+| Password checklist heading | "Your password must contain:" |
+| Password checklist items (in order) | "At least 8 characters", "An uppercase letter", "A lowercase letter", "A number", "A symbol" |
+| Password checklist screen-reader prefixes | "Met" / "Not met" |
+| Verify banner text | "Verify your email to see your membership." |
+| Verify banner button | "Verify email" |
+| Verify pop-up title | "Verify your email" |
+| Verify pop-up text | "Enter the 6-digit code we sent to {email}." |
+| Verify pop-up button | "Verify email" |
+| Countdown label | "Resend code in" |
+| Resend button | "Resend code" |
+| Resend confirmation snack bar | "New code sent." |
+| Verification success snack bar | "Your email has been verified." |
+| Wrong code error | "That code is not right. Check it and try again." |
+| Expired code error | "That code has expired. Request a new one." |
+| Too many wrong codes error | "Too many wrong codes. Request a new one." |
+| Modal and snack bar close button accessibility label | "Close" |
+| Verification code box accessibility labels | "Digit 1 of 6" to "Digit 6 of 6" |
+| Verification email subject | "Your Clufit verification code" |
+| Verification email heading | "Verify your email" |
+| Verification email body text | "Enter this code in Clufit to confirm your email and see your membership." |
+| Verification email expiry text | "This code expires in 10 minutes." |
+| Verification email footer | "Did not sign up? Ignore this email and nothing will change." |
+| Welcome email subject | "Welcome to Clufit" |
+| Welcome email heading | "Welcome to Clufit" |
+| Welcome email body text | "Your account is ready. See your membership, check in and get answers from your gym anytime." |
+| Welcome email button | "Open Clufit" |
+| Welcome email footer | "Need help? Ask at the front desk." |
+| Lock email subject | "Someone tried to sign in to your Clufit account" |
+| Lock email heading | "Your Clufit sign-in is paused" |
+| Lock email body text | "Too many wrong passwords were entered on your account, so Clufit paused sign-in to keep it safe. If it was you, try again later. If not, reset your password now." |
+| Lock email button | "Reset password" |
+| Lock email footer | "Need help? Ask at the front desk." |
+| Forgot password confirmation | "Check your inbox. If an account exists for that email, we sent a reset link." |
+| Set new password title | "Set a new password" |
+| Set new password text | "You will be signed out on every device, so you can sign in fresh." |
+| New password field label | "New password" |
+| Save password button | "Save password" |
+| Expired/used reset link error | "This reset link has expired or was already used. Request a new one." |
+| Request new reset link | "Request a new link" |
+| Password updated snack bar | "Your password has been updated. Sign in to continue." |
+| Reset email subject | "Reset your Clufit password" |
+| Reset email heading | "Reset your password" |
+| Reset email body text | "Choose a new password using the button below. This link works once and expires in 1 hour." |
+| Reset email button | "Reset password" |
+| Reset email footer | "Did not ask for this? Ignore this email and your password stays the same." |
+| Password changed email subject | "Your Clufit password was changed" |
+| Password changed email heading | "Password changed" |
+| Password changed email body text | "Your Clufit password was just changed, and you were signed out on every device. If it was not you, reset it again now." |
+| Password changed email button | "Reset password" |
+| Password changed email footer | "Need help? Ask at the front desk." |
 
 - The strings below are fixed. Never reword them, shorten them or add to them. Why: wording on money and refusals has trust and legal weight, and the owner approved this wording.
 - Words in capitals are filled in by code: NAME, DATE, AMOUNT, PERIOD, TIER, GRACE_END. AMOUNT reads like "15,000 naira" (FR-26). PERIOD is a month name such as "July". DATE and time follow the format rule below. Why: a guessed format may confuse members.
@@ -56,6 +130,8 @@ The wrong-answer control (FR-57) reads "This is wrong".
 | Membership | "Your tier is TIER. Your membership runs to DATE." |
 | Membership in grace | Add "It ended on DATE. Premium cards stay on until GRACE_END." |
 | Membership expired | "It ended on DATE." |
+
+The minimal authenticated dashboard shell heading is "Home", stored in `authCopy.home.title` in `src/content/auth-copy.ts`. This does not replace the separate unrouted home-screen copy placeholders.
 
 ## Home screen (FR-10, FR-11)
 

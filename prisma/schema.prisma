@@ -1,0 +1,157 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- enums ----------
+
+enum Tier {
+  BASIC
+  PREMIUM
+}
+
+enum UserStatus {
+  ACTIVE
+  BANNED
+}
+
+enum OAuthProvider {
+  GOOGLE
+  APPLE
+}
+
+// ---------- gym ----------
+
+model Gym {
+  id             String   @id @default(cuid())
+  name           String
+  timezone       String   @default("Africa/Lagos")
+  graceDays      Int      @default(3)
+  opensMinute    Int      @default(360)
+  closesMinute   Int      @default(1320)
+  sharedWhatsapp String?
+  createdAt      DateTime @default(now())
+
+  members        Member[]
+  signupAttempts MemberSignupAttempt[]
+}
+
+// ---------- member records and login accounts: PRIVATE ----------
+
+model Member {
+  id           String    @id @default(cuid())
+  gymId        String
+  gym          Gym       @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  memberNumber String
+  firstName    String
+  lastName     String
+  phone        String
+  tier         Tier      @default(BASIC)
+  expiryDate   DateTime  @db.Date
+  cancelledAt  DateTime? @db.Date
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  account User?
+
+  @@unique([gymId, memberNumber])
+  @@index([gymId, expiryDate])
+}
+
+model User {
+  id                  String     @id @default(cuid())
+  memberId            String     @unique
+  member              Member     @relation(fields: [memberId], references: [id], onDelete: Restrict)
+  email               String     @unique
+  fullName            String
+  passwordHash        String?
+  emailVerifiedAt     DateTime?
+  privacyAcceptedAt   DateTime
+  status              UserStatus @default(ACTIVE)
+  failedLogins        Int        @default(0)
+  lockedUntil         DateTime?
+  deletionScheduledAt DateTime?
+  deleteAfter         DateTime?
+  createdAt           DateTime   @default(now())
+  updatedAt           DateTime   @updatedAt
+
+  sessions         Session[]
+  verificationCode EmailVerificationCode?
+  resetTokens      PasswordResetToken[]
+  oauthIdentities  OAuthIdentity[]
+
+  @@index([deleteAfter])
+  @@index([deletionScheduledAt, deleteAfter])
+}
+
+model OAuthIdentity {
+  id        String        @id @default(cuid())
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider  OAuthProvider
+  subject   String
+  createdAt DateTime      @default(now())
+
+  @@unique([provider, subject])
+  @@unique([userId, provider])
+  @@index([userId])
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  @@index([userId, revokedAt])
+  @@index([expiresAt])
+}
+
+model EmailVerificationCode {
+  id            String    @id @default(cuid())
+  userId        String    @unique
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash      String
+  wrongAttempts Int       @default(0)
+  expiresAt     DateTime
+  resendAfter   DateTime
+  usedAt        DateTime?
+  createdAt     DateTime  @default(now())
+
+  @@index([codeHash])
+  @@index([expiresAt])
+}
+
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, usedAt])
+  @@index([expiresAt])
+}
+
+model MemberSignupAttempt {
+  id             String    @id @default(cuid())
+  gymId          String
+  gym            Gym       @relation(fields: [gymId], references: [id], onDelete: Restrict)
+  memberNumber   String
+  failedAttempts Int       @default(0)
+  lockedUntil    DateTime?
+  windowStart    DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([gymId, memberNumber])
+  @@index([lockedUntil])
+}

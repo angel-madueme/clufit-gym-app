@@ -10,7 +10,7 @@ It serves one gym in version one, and the owner and staff supply the records thr
  
 - Member. The only user of the member app. She checks in, asks questions, reads her own attendance and balance, and pays.
 - Owner. Supplies records. Approves cards, maintains the member list, plan prices and suggested questions, reads the daily payment list and the weekly review, and reconciles payments each week. Has separate screens and a separate login. Never opens the member app.
-- Staff (desk officers). Supply records. Draft cards, show the daily check in code, issue activation codes in person, record manual check ins and cash and transfer payments, and confirm the end of shift closeout. Have separate screens and a separate login. Never open the member app. Members see them only as the named fallback.
+- Staff (desk officers). Supply records. Draft cards, show the daily check in code, record manual check ins and cash and transfer payments, and confirm the end of shift closeout. Have separate screens and a separate login. Never open the member app. Members see them only as the named fallback.
  
 ## One thing the agent must do well
  
@@ -19,6 +19,8 @@ Keep each member's private records visible to that member only, and answer only 
 - The member ID comes from the server session. Ignore any member ID sent by the client.
 - Private records are fetched by exact member ID. They are never embedded, never put in the vector index, never searched by meaning and never searched across members.
 - Private reads live in `src/server/private/`. Every function there takes the member ID as its first argument.
+- Pages and API routes use `getCurrentUser()` to validate the hashed session, account existence, lock, ban and scheduled deletion. Every member data entry point also enforces email verification in the server data access layer. An unverified account may open the dashboard shell but receives no member data.
+- Credential, membership-match and token lookups are confined to `src/server/auth/`; this permits the narrowly scoped pre-authentication lookups needed to establish identity, not member data responses or cross-member searches.
 - Numbers in private answers are rendered by application code. The language model never sees private rows.
 - Answer shared questions only from approved cards the member's effective tier allows. Answer private questions only from that member's own records.
 - Every shared answer must pass the grounding check in PRD 7.7.
@@ -36,23 +38,23 @@ Five member features ship. Nothing else ships, except the items under "Also ship
 4. Pay. The member pays her renewal or outstanding balance through the payment gateway. A confirmed renewal extends her membership with no staff action. She gets a receipt in the app.
 5. Ask the desk. When the records hold no answer, or the question is on the never answer list, Clufit says so in one sentence, names the officer on duty and opens WhatsApp with her question typed in.
  
-Also ships: activation and PIN login (PRD 6.1), the home screen (PRD 6.2), receipts (FR-49) the "this is wrong" control (PRD 6.8) and the public marketing page at `/` for gym members (PRD 6.13). These are not features.
+Also ships: email and password accounts, email verification, sessions and account deletion (PRD 6.1), the home screen (PRD 6.2), receipts (FR-49), the "this is wrong" control (PRD 6.8) and the public marketing page at `/` for gym members (PRD 6.13). These are not features. Sign-up requires a six-digit member number and a phone number matching the same existing gym member record on the server. One member record can have only one account. Google sign-in is deferred; Apple waits for an Apple Developer account. PINs, desk activation codes and the one-device rule are retired. `/activate` redirects to `/auth` with HTTP 308.
 Balance answers and arrears payments go live only after the balance launch condition in PRD 5.4. Ask how that gate is switched before building it.
 Build only the staff and owner screens listed in PRD 6.9 and 6.10.
-The home screen renders cached status first, with tappable questions below it. Typing is optional (PRD FR-10 and FR-12).
+The home screen renders cached status first only for the same previously authorized, verified account, with tappable questions below it. Unverified accounts receive the dashboard shell only. Typing is optional (PRD FR-3, FR-10 and FR-12).
 Until the PRD's minimum count of approved cards is reached, the app refuses all member questions at runtime (FR-20).
  
 ## Not in scope for the MVP
  
 - Class booking and capacity.
-- Push notifications, reminders and nudges. Version one sends no messages and has no agents.
+- Push notifications, reminders and nudges. Authentication email is the exception: verification, password recovery, account-lock alerts and a welcome email immediately after account creation. No marketing messages or autonomous agents.
 - Trainer chat or member to staff messaging in the app.
 - Progress tracking, weight logs and body metrics.
 - Referrals, streaks and leaderboards.
 - Door access control.
 - More than one gym.
 - A native Android app.
-- Remote device re link over WhatsApp. Re linking happens at the desk.
+- Account recovery or credential delivery over WhatsApp. Members sign in on multiple devices with email and password.
 - Partial payments in the app.
 - Tier upgrades in the app.
 - Accounting.
@@ -70,6 +72,7 @@ Until the PRD's minimum count of approved cards is reached, the app refuses all 
 - Gemini API, paid tier, for AI
 - Flutterwave for payments
 - ESLint, with the import bans in PRD 8.3
+- Argon2id for passwords; shared Zod validation; TanStack Query for auth server state; nodemailer only for email, dispatched through Next.js `after()`.
 - Ships as a web app with a service worker cache (PRD 8.4). A native Android app is out of scope.
  
 Before any payment code, ask the developer whether PRD Q-11 is answered. If not, write no code under `src/server/payments/` or `src/app/api/payments/`.
@@ -83,11 +86,16 @@ Paths from PRD section 8.8. Use these paths. If one blocks the work, stop and as
 - `docs/clufit-prd.md`. The PRD.
 - `AGENTS.md`. This file, at the repository root.
 - `prisma/schema.prisma` and `prisma/migrations/`.
-- `src/app/`. Pages and route handlers. The marketing page at `/`. Member screens at `/home` and `/activate`. Staff screens under `/staff`. Owner screens under `/owner`.
-- `src/middleware.ts`. Separate guards for `/staff` and `/owner`.
+- `src/app/`. Pages and route handlers. Marketing at `/`, auth views on `/auth`, dashboard at `/home`, and a 308 redirect from `/activate` to `/auth`. Staff screens under `/staff`. Owner screens under `/owner`.
+- `src/proxy.ts`. Cookie-presence routing only; missing member cookie redirects to `/auth#sign-in`. Staff and owner cookies remain separate. The proxy is never proof of authentication or authorization.
 - `src/server/`. The only place allowed to import the database client.
 - `src/server/db/client.ts`. The database client.
-- `src/server/auth/session.ts`. The only place the session cookie is read.
+- `src/server/auth/session.ts`. Reads and hashes the session token for server validation; the proxy may check cookie presence only.
+- `src/server/auth/get-current-user.ts`. `getCurrentUser()` validates sessions and account state. Member data access also requires a verified email.
+- `src/validation/auth.ts`. The one shared, action-aware Zod schema and normalization for every form on client and server; the server always validates again.
+- `src/server/email/`. The nodemailer boundary, email templates and a small copied-color theme checked against `tokens.css` by a test.
+- `src/server/auth/purge-accounts.ts`. Account-only deletion after the configured grace period.
+- `src/app/api/cron/purge-accounts/route.ts`. Protected daily purge entry point; scheduling waits for the hosting decision.
 - `src/server/private/`. Private record reads. Runs through one wrapper that checks every returned row belongs to the session member.
 - `src/server/retrieval/search.ts`. Shared card search.
 - `src/server/retrieval/index-card.ts`. Writes card chunks with bound raw queries only. Never call `cardChunk.create` or `cardChunk.update`.
@@ -100,7 +108,7 @@ Paths from PRD section 8.8. Use these paths. If one blocks the work, stop and as
 - `.agent/skills/`. Skills for repeated tasks.
  
 Routes: `POST /api/ask`, `POST /api/checkin`, `POST /api/payments/initiate`, the Flutterwave webhook at `src/app/api/payments/webhook/route.ts`, and the nightly job at `src/app/api/cron/nightly/route.ts`.
-The nightly job is the only scheduled job. It does the duties listed in PRD 8.1. Add no other job.
+The nightly maintenance duties remain in PRD 8.1. A daily account purge is also approved. Build its function and protected route first; configure its schedule only after hosting is decided. No other scheduled work is approved. Email sent through `after()` is request-triggered work, not another scheduled job.
  
 An ESLint rule fails the build if any file under `src/server/retrieval/` imports `src/server/private/` or names a private model (PRD 8.3 and 9.3). Write that rule.
  
@@ -133,7 +141,7 @@ Money and data rules (detail in `.agent/rules/payments.md` and `.agent/rules/led
 The PRD is the file `docs/clufit-prd.md`. The rules files sit in `.agent/rules/`. Open the ones for your task before you write code. Skills sit in `.agent/skills/`. Use `build-screen-from-requirement-block` when you build, change or fix a screen. Do not create other context files, or add other skills, without asking. `src/server/router/rules.ts` is application code and is allowed.
  
 Every project: `security-and-secrets.md`, `database-safety.md`, `code-conventions.md`, `testing.md`, `git.md`, `commands.md`, `continuous-integration.md`.
-Clufit only: `privacy.md`, `ai-pipeline.md`, `retrieval-and-vectors.md`, `payments.md`, `ledger-and-membership.md`, `check-in.md`, `identity-and-sessions.md`, `member-copy.md`, `jobs.md`, `schema.md`, `client.md`, `design-tokens.md`.
+Clufit only: `privacy.md`, `ai-pipeline.md`, `retrieval-and-vectors.md`, `payments.md`, `ledger-and-membership.md`, `check-in.md`, `identity-and-sessions.md`, `email.md`, `account-deletion.md`, `member-copy.md`, `jobs.md`, `schema.md`, `client.md`, `design-tokens.md`.
 When a rules file and the PRD disagree, stop and ask.
  
 | Topic | Where in the PRD |
@@ -168,11 +176,14 @@ When a rules file and the PRD disagree, stop and ask.
 - Never answer list. Anything about another member. Anything medical. Whether the door will open right now. Refunds, waivers, discounts and cancellation decisions. Staff conduct and complaints about staff.
 - Handoff. Opening WhatsApp to the named officer on duty with the member's question typed in.
 - Check in code. The four digit code written on the desk whiteboard each day.
-- Activation code. A one time code the desk issues in person after an identity check (FR-1). The member enters it once, accepts the privacy notice, then sets a four digit PIN.
+- Account (`User`). The email and password login linked uniquely to one gym `Member` record. Deleting it does not delete that record or its payment history.
+- Email verification code. Six digits generated with `crypto.randomInt`, stored only as an HMAC hash with `OTP_PEPPER`; valid for ten minutes, resend after sixty seconds, at most five wrong attempts.
+- Member session. A random opaque token in an HttpOnly, Secure, SameSite=Lax cookie; only its hash is stored in the database. It lasts thirty days; every sign-in issues a fresh token and multiple devices are allowed.
+- Scheduled account deletion. Immediate server access refusal and session revocation, followed by account-only hard deletion after `ACCOUNT_DELETION_GRACE_DAYS` (thirty days). This is separate from membership cancellation and membership grace.
 - Closeout. The desk's end of shift confirmation that all cash and transfers are entered.
 - Gate. A condition that must be met before launch. PRD 5.4 lists gates one to four. PRD 14.1 lists blocking gates A to D.
 - Two member leak test. Seeds two members, calls every function in `src/server/private/` as member A, and asserts no row of member B returns.
 - Sunday test. The questions "what time is the Sunday class" and "how long is the grace period" must reach retrieval.
 - Webhook tests. The acceptance criteria under FR-48.
 - Tier filter test. A Basic session never receives a PREMIUM chunk.
-- Version one and version two. Version one collects data and sends nothing. Version two builds reminders and agents on that data.
+- Version one and version two. Version one collects data and sends authentication email only. Version two builds reminders and agents on that data.
