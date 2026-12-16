@@ -18,9 +18,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const clientIp = getClientIp(request.headers);
-
   try {
+    const clientIp = getClientIp(request.headers);
     const outcome = await executeResendVerificationCode(clientIp);
 
     if (outcome.kind === "rate-limited") {

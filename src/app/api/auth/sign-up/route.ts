@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
 import { authCopy } from "@/content/auth-copy";
 import { executeMemberSignUp } from "@/server/auth/sign-up";
-import { getClientIp } from "@/server/security/client-ip";
+import { checkPreBodyRateLimit } from "@/server/security/pre-body-rate-limit";
 import {
-  checkIpRateLimit,
   recordIpFailedAttempt,
 } from "@/server/security/rate-limit";
 import {
@@ -24,19 +23,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const clientIp = getClientIp(request.headers);
-  const ipDecision = checkIpRateLimit(clientIp);
-  if (!ipDecision.allowed) {
-    return NextResponse.json(
-      { code: "RATE_LIMITED", error: authCopy.errors.rateLimited },
-      {
-        status: 429,
-        headers: {
-          "Retry-After": String(ipDecision.retryAfterSeconds),
-        },
-      },
-    );
-  }
+  const guard = checkPreBodyRateLimit(request);
+  if (guard.response) return guard.response;
+  const { clientIp } = guard;
 
   let rawBody: unknown;
   try {

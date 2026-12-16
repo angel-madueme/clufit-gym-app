@@ -5,7 +5,7 @@ import {
   buildClearedMemberSessionCookieOptions,
   MEMBER_SESSION_COOKIE_NAME,
 } from "@/server/auth/session";
-import { getClientIp } from "@/server/security/client-ip";
+import { checkPreBodyRateLimit } from "@/server/security/pre-body-rate-limit";
 import { recordIpFailedAttempt } from "@/server/security/rate-limit";
 import {
   hasJsonContentType,
@@ -25,7 +25,9 @@ export async function POST(request: Request): Promise<NextResponse> {
     );
   }
 
-  const clientIp = getClientIp(request.headers);
+  const guard = checkPreBodyRateLimit(request);
+  if (guard.response) return guard.response;
+  const { clientIp } = guard;
 
   let rawBody: unknown;
   try {
