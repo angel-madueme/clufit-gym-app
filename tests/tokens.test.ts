@@ -154,7 +154,7 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
     const text = color("--color-button-tertiary-text");
     const resting = contrastRatio(text, color("--color-button-tertiary-background"));
     expect(resting).toBeGreaterThanOrEqual(7);
-    expect(Math.abs(resting - 10)).toBeLessThan(0.1);
+    expect(color("--color-button-tertiary-background")).toBe(color("--primitive-neutral-variant-95"));
     expect(contrastRatio(text, color("--color-button-tertiary-hover-background"))).toBeGreaterThanOrEqual(7);
   });
 
