@@ -10,6 +10,8 @@ import { prisma } from "@/server/db/client";
 import { sendEmailInBackground } from "@/server/email/mailer";
 import { buildWelcomeEmail } from "@/server/email/templates/welcome-email";
 import {
+  ACCOUNT_FAILURE_LIMIT,
+  ACCOUNT_LOCK_MS,
   checkIpRateLimit,
   recordIpFailedAttempt,
 } from "@/server/security/rate-limit";
@@ -18,8 +20,8 @@ import { authCopy } from "@/content/auth-copy";
 
 export const VERIFICATION_CODE_TTL_MS = 10 * 60 * 1000;
 export const VERIFICATION_RESEND_COOLDOWN_MS = 60 * 1000;
-export const MEMBER_SIGNUP_MAX_ATTEMPTS = 5;
-export const MEMBER_SIGNUP_LOCK_MS = 60 * 60 * 1000;
+export const MEMBER_SIGNUP_MAX_ATTEMPTS = ACCOUNT_FAILURE_LIMIT;
+export const MEMBER_SIGNUP_LOCK_MS = ACCOUNT_LOCK_MS;
 
 export type SignUpDbClient = Pick<
   PrismaClient,
@@ -85,49 +87,30 @@ async function recordMemberSignupRefusal(
   gymId: string,
   memberNumber: string,
   now: Date,
-): Promise<{ blockedNow: boolean }> {
-  const existing = await db.memberSignupAttempt.findUnique({
-    where: {
-      gymId_memberNumber: { gymId, memberNumber },
-    },
-    select: {
-      failedAttempts: true,
-      lockedUntil: true,
-      windowStart: true,
-    },
+): Promise<{ blockedNow: boolean; retryAfterSeconds: number }> {
+  return db.$transaction(async (tx: Prisma.TransactionClient) => {
+    // An atomic upsert write locks this unique member-number row for the transaction.
+    const key = { gymId_memberNumber: { gymId, memberNumber } };
+    const existing = await tx.memberSignupAttempt.upsert({
+      where: key,
+      create: { gymId, memberNumber, failedAttempts: 0, lockedUntil: null, windowStart: now },
+      update: { failedAttempts: { increment: 0 } },
+    });
+    if (existing.lockedUntil && existing.lockedUntil > now) {
+      return { blockedNow: true, retryAfterSeconds: Math.ceil((existing.lockedUntil.getTime() - now.getTime()) / 1000) };
+    }
+    const expired = (existing.lockedUntil !== null && existing.lockedUntil <= now) ||
+      now.getTime() - existing.windowStart.getTime() >= MEMBER_SIGNUP_LOCK_MS;
+    const updated = await tx.memberSignupAttempt.update({
+      where: key,
+      data: expired ? { failedAttempts: 1, windowStart: now, lockedUntil: null }
+        : { failedAttempts: { increment: 1 } },
+    });
+    if (updated.failedAttempts < MEMBER_SIGNUP_MAX_ATTEMPTS) return { blockedNow: false, retryAfterSeconds: 0 };
+    await tx.memberSignupAttempt.update({ where: key,
+      data: { lockedUntil: new Date(now.getTime() + MEMBER_SIGNUP_LOCK_MS) } });
+    return { blockedNow: true, retryAfterSeconds: MEMBER_SIGNUP_LOCK_MS / 1000 };
   });
-
-  const windowExpired =
-    !existing ||
-    (existing.lockedUntil !== null && existing.lockedUntil <= now) ||
-    now.getTime() - existing.windowStart.getTime() >= MEMBER_SIGNUP_LOCK_MS;
-
-  const nextAttempts = windowExpired ? 1 : existing.failedAttempts + 1;
-  const nextWindowStart = windowExpired ? now : existing.windowStart;
-  const nextLockedUntil =
-    nextAttempts >= MEMBER_SIGNUP_MAX_ATTEMPTS
-      ? new Date(now.getTime() + MEMBER_SIGNUP_LOCK_MS)
-      : null;
-
-  await db.memberSignupAttempt.upsert({
-    where: {
-      gymId_memberNumber: { gymId, memberNumber },
-    },
-    create: {
-      gymId,
-      memberNumber,
-      failedAttempts: nextAttempts,
-      lockedUntil: nextLockedUntil,
-      windowStart: nextWindowStart,
-    },
-    update: {
-      failedAttempts: nextAttempts,
-      lockedUntil: nextLockedUntil,
-      windowStart: nextWindowStart,
-    },
-  });
-
-  return { blockedNow: nextLockedUntil !== null };
 }
 
 async function runRefusalPath(
@@ -139,7 +122,9 @@ async function runRefusalPath(
 ): Promise<SignUpOutcome> {
   // Record both the IP failure and member-number refusal; never send lock email in this step.
   recordIpFailedAttempt(clientIp, { nowMs: now.getTime() });
-  await recordMemberSignupRefusal(db, gymId, memberNumber, now);
+  const refusal = await recordMemberSignupRefusal(db, gymId, memberNumber, now);
+  if (refusal.blockedNow) return { kind: "rate-limited", code: "RATE_LIMITED", status: 429,
+    message: authCopy.errors.rateLimited, retryAfterSeconds: refusal.retryAfterSeconds };
   return {
     kind: "refused",
     code: "REFUSAL",
@@ -268,7 +253,7 @@ export async function executeMemberSignUp(
   // Hash password before opening the transaction. Verification code is requested when opening /home pop-up.
   const passwordHash = await hashPassword(input.password);
 
-  let createdUserId: string;
+  let session: CreatedMemberSession;
   try {
     const result = await db.$transaction(
       async (tx: Prisma.TransactionClient) => {
@@ -291,18 +276,16 @@ export async function executeMemberSignUp(
           },
         });
 
-        return user;
+        return createMemberSession(user.id, { db: tx, now });
       },
     );
-    createdUserId = result.id;
+    session = result;
   } catch (error: unknown) {
     if (isUniqueConstraintError(error)) {
       return runRefusalPath(db, clientIp, gym.id, input.memberNumber, now);
     }
     throw error;
   }
-
-  const session = await createMemberSession(createdUserId, { db, now });
 
   // Send only the welcome email on account creation (FR-7); verification code sends on pop-up request.
   const welcomeEmail = buildWelcomeEmail();

@@ -1,5 +1,6 @@
 // no database
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { prisma } from "@/server/db/client";
 import { authCopy } from "@/content/auth-copy";
 import * as passwordHelpers from "@/server/auth/passwords";
 import {
@@ -10,6 +11,7 @@ import {
   MEMBER_SIGNIN_LOCK_MS,
   MEMBER_SIGNIN_MAX_ATTEMPTS,
 } from "@/server/auth/sign-in";
+import { resetSignInThrottle } from "@/server/security/sign-in-throttle";
 import { hashSessionToken } from "@/server/auth/tokens";
 import {
   IP_RATE_LIMIT_MAX_ATTEMPTS,
@@ -71,11 +73,19 @@ function matchesUserWhere(
   where: {
     id?: string;
     email?: string;
+    passwordHash?: string | null;
+    status?: string;
+    deletionScheduledAt?: Date | null;
+    lockedUntil?: {lte: Date};
     OR?: Array<{ lockedUntil?: null | { lte?: Date } }>;
   },
 ): boolean {
   if (where.id !== undefined && row.id !== where.id) return false;
   if (where.email !== undefined && row.email !== where.email) return false;
+  if (where.passwordHash !== undefined && row.passwordHash !== where.passwordHash) return false;
+  if (where.status !== undefined && row.status !== where.status) return false;
+  if ("deletionScheduledAt" in where && row.deletionScheduledAt !== where.deletionScheduledAt) return false;
+  if (where.lockedUntil && (!row.lockedUntil || row.lockedUntil > where.lockedUntil.lte)) return false;
   if (where.OR) {
     const anyMatch = where.OR.some((clause) => {
       if ("lockedUntil" in clause) {
@@ -113,6 +123,7 @@ vi.mock("next/headers", () => ({
 }));
 
 vi.mock("@/server/db/client", () => {
+  let queue: Promise<void> = Promise.resolve();
   const userDelegate = {
     findUnique: vi.fn(
       async ({ where }: { where: { email?: string; id?: string } }) => {
@@ -227,6 +238,10 @@ vi.mock("@/server/db/client", () => {
       session: sessionDelegate,
       $transaction: vi.fn(
         async <T,>(callback: (client: typeof txClient) => Promise<T>): Promise<T> => {
+          const previous = queue;
+          let release!: () => void;
+          queue = new Promise<void>(resolve => { release = resolve; });
+          await previous;
           const usersSnapshot = state.users.map(cloneUser);
           const sessionsSnapshot = state.sessions.map(cloneSession);
           try {
@@ -235,7 +250,7 @@ vi.mock("@/server/db/client", () => {
             state.users = usersSnapshot;
             state.sessions = sessionsSnapshot;
             throw error;
-          }
+          } finally { release(); }
         },
       ),
     },
@@ -293,6 +308,7 @@ describe("POST /api/auth/sign-in and POST /api/auth/sign-out", () => {
     vi.setSystemTime(new Date("2026-12-15T12:00:00.000Z"));
     Object.assign(process.env, TEST_ENV);
     delete process.env.TRUSTED_IP_HEADER;
+    resetSignInThrottle();
     resetIpRateLimitStore();
 
     if (!validPasswordHash) {
@@ -591,4 +607,61 @@ describe("POST /api/auth/sign-in and POST /api/auth/sign-out", () => {
     expect(ipBlocked.status).toBe(429);
     expect(Number(ipBlocked.headers.get("retry-after"))).toBeGreaterThan(0);
   });
+  it("returns identical status, body and header shapes for known and unknown failure sequences", async () => {
+    for(let attempt=0;attempt<7;attempt++) {
+      const results=[];
+      for(const email of ["amy@example.com","missing@example.com"]) {
+        const response=await signInPost(makePost("/api/auth/sign-in",{email,password:"wrong-password"}));
+        results.push({status:response.status,body:await response.json(),retry:response.headers.get("retry-after"),keys:[...response.headers.keys()]});
+      }
+      expect(results[0]).toEqual(results[1]);
+      expect(results[0]!.status).toBe(attempt<4?401:429);
+    }
+    expect(state.afterCallbacks).toHaveLength(1);
+  });
+
+  it.each(["ban","deletion","lock","password"])("rechecks account eligibility when a concurrent %s happens before session creation", async change => {
+    const delegate=vi.mocked(prisma.user.updateMany);
+    const original=delegate.getMockImplementation()!;
+    delegate.mockImplementationOnce(args=> {
+      const user=state.users[0]!;
+      if(change==="ban") user.status="BANNED";
+      if(change==="deletion") user.deletionScheduledAt=new Date();
+      if(change==="lock") user.lockedUntil=new Date(Date.now()+3600_000);
+      if(change==="password") user.passwordHash="changed-hash";
+      return original(args);
+    });
+    const response=await signInPost(makePost("/api/auth/sign-in",{email:"amy@example.com",password:"weak"}));
+    expect(response.status).toBe(401);
+    expect(state.sessions).toHaveLength(0);
+  });
+
+  it("keeps public throttle parity after memory reset while a real account stays locked", async () => {
+    state.users[0]!.lockedUntil = new Date(Date.now() + MEMBER_SIGNIN_LOCK_MS);
+    resetSignInThrottle();
+    const dummy = vi.spyOn(passwordHelpers,"verifyDummyPassword");
+    for(let attempt=0;attempt<5;attempt++) {
+      const responses=[];
+      for(const email of ["amy@example.com","missing@example.com"]) {
+        const response=await signInPost(makePost("/api/auth/sign-in",{email,password:"weak"}));
+        responses.push({status:response.status,body:await response.json(),retry:response.headers.get("retry-after")});
+      }
+      expect(responses[0]).toEqual(responses[1]);
+      expect(responses[0]!.status).toBe(attempt<4?401:429);
+    }
+    expect(dummy).toHaveBeenCalledTimes(10);
+    expect(state.sessions).toHaveLength(0);
+    expect(state.afterCallbacks).toHaveLength(0);
+  });
+
+  it("rolls back cleared sign-in counters if the session write fails", async () => {
+    state.users[0]!.failedLogins=3;
+    vi.mocked(prisma.session.create).mockRejectedValueOnce(new Error("Session write failed"));
+    vi.spyOn(console,"error").mockImplementation(()=>{});
+    const response=await signInPost(makePost("/api/auth/sign-in",{email:"amy@example.com",password:"weak"}));
+    expect(response.status).toBe(500);
+    expect(state.users[0]!.failedLogins).toBe(3);
+    expect(state.sessions).toHaveLength(0);
+  });
+
 });

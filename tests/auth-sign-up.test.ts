@@ -1,6 +1,7 @@
 // no database
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { prisma } from "@/server/db/client";
 import { authCopy } from "@/content/auth-copy";
 import {
   MEMBER_SESSION_COOKIE_NAME,
@@ -84,6 +85,7 @@ function resetFakeDatabase() {
 }
 
 vi.mock("@/server/db/client", () => {
+  let queue: Promise<void> = Promise.resolve();
   const tx = {
     user: {
       create: vi.fn(async ({ data }: { data: Omit<FakeUserRecord, "id"> }) => {
@@ -103,7 +105,10 @@ vi.mock("@/server/db/client", () => {
         return { id: record.id };
       }),
     },
+    session: {create: null as unknown as (args: {data: {userId: string;tokenHash: string;expiresAt: Date}}) => Promise<{id: string;expiresAt: Date}>},
     memberSignupAttempt: {
+      upsert: null as unknown as (args: {where: {gymId_memberNumber: {gymId: string;memberNumber: string}};create: FakeAttemptRecord;update: Partial<Omit<FakeAttemptRecord,"failedAttempts">> & {failedAttempts?: number | {increment:number}}}) => Promise<FakeAttemptRecord>,
+      update: null as unknown as (typeof updateAttempt),
       deleteMany: vi.fn(
         async ({ where }: { where: { gymId: string; memberNumber: string } }) => {
           state.attempts = state.attempts.filter(
@@ -119,7 +124,14 @@ vi.mock("@/server/db/client", () => {
     },
   };
 
-  return {
+  const updateAttempt = async ({where,data}: {where: {gymId_memberNumber: {gymId:string;memberNumber:string}};data: Partial<Omit<FakeAttemptRecord,"failedAttempts">> & {failedAttempts?: number | {increment:number}}}) => {
+    const row=state.attempts.find(a=>a.gymId===where.gymId_memberNumber.gymId && a.memberNumber===where.gymId_memberNumber.memberNumber)!;
+    const {failedAttempts,...rest}=data;Object.assign(row,rest);
+    if(typeof failedAttempts === "object") row.failedAttempts+=failedAttempts.increment;
+    else if(failedAttempts!==undefined) row.failedAttempts=failedAttempts;
+    return {...row};
+  };
+  const db = {
     prisma: {
       gym: {
         findFirst: vi.fn(async () => state.gyms[0] ?? null),
@@ -176,7 +188,7 @@ vi.mock("@/server/db/client", () => {
           }: {
             where: { gymId_memberNumber: { gymId: string; memberNumber: string } };
             create: FakeAttemptRecord;
-            update: Omit<FakeAttemptRecord, "gymId" | "memberNumber">;
+            update: Partial<Omit<FakeAttemptRecord, "gymId" | "memberNumber" | "failedAttempts">> & {failedAttempts?: number | {increment: number}};
           }) => {
             const index = state.attempts.findIndex(
               (a) =>
@@ -187,6 +199,7 @@ vi.mock("@/server/db/client", () => {
               state.attempts[index] = {
                 ...state.attempts[index],
                 ...update,
+                failedAttempts: typeof update.failedAttempts === "object" ? state.attempts[index]!.failedAttempts + update.failedAttempts.increment : update.failedAttempts ?? state.attempts[index]!.failedAttempts,
               };
               return state.attempts[index];
             }
@@ -212,20 +225,30 @@ vi.mock("@/server/db/client", () => {
         ),
       },
       $transaction: vi.fn(
-        async (callback: (client: typeof tx) => Promise<{ id: string }>) => {
-          const usersSnapshot = [...state.users];
-          const attemptsSnapshot = [...state.attempts];
+        async <T,>(callback: (client: typeof tx) => Promise<T>): Promise<T> => {
+          const previous = queue;
+          let release!: () => void;
+          queue = new Promise<void>(resolve => { release = resolve; });
+          await previous;
+          const usersSnapshot = state.users.map(r=>({...r}));
+          const sessionsSnapshot = state.sessions.map(r=>({...r}));
+          const attemptsSnapshot = state.attempts.map(r=>({...r}));
           try {
             return await callback(tx);
           } catch (error) {
+            state.sessions = sessionsSnapshot;
             state.users = usersSnapshot;
             state.attempts = attemptsSnapshot;
             throw error;
-          }
+          } finally { release(); }
         },
       ),
     },
   };
+  tx.session.create = db.prisma.session.create;
+  tx.memberSignupAttempt.upsert = db.prisma.memberSignupAttempt.upsert;
+  tx.memberSignupAttempt.update = updateAttempt;
+  return db;
 });
 
 vi.mock("nodemailer", () => ({
@@ -484,11 +507,13 @@ describe("POST /api/auth/sign-up", () => {
           password: "StrongPassword1!",
         }),
       );
-      expect(refusal.status).toBe(400);
+      const blockedNow = index === MEMBER_SIGNUP_MAX_ATTEMPTS - 1;
+      expect(refusal.status).toBe(blockedNow ? 429 : 400);
       expect(await refusal.json()).toEqual({
-        code: "REFUSAL",
-        error: authCopy.errors.signUpRefusal,
+        code: blockedNow ? "RATE_LIMITED" : "REFUSAL",
+        error: blockedNow ? authCopy.errors.rateLimited : authCopy.errors.signUpRefusal,
       });
+      if (blockedNow) expect(refusal.headers.get("retry-after")).toBe("3600");
     }
 
     // 6th attempt is blocked for 1 hour even with the real matching phone, and sends no email.
@@ -650,4 +675,25 @@ describe("POST /api/auth/sign-up", () => {
       error: authCopy.errors.generic,
     });
   });
+  it("rolls back the account if session creation fails and sends no welcome email", async () => {
+    vi.mocked(prisma.session.create).mockRejectedValueOnce(new Error("Session write failed"));
+    const response = await POST(makeSignUpRequest({
+      fullName:"Test Member", email:"test@example.test", phone:"+2348000000001", memberNumber:"100001", password:"SafePassword123!"
+    }));
+    expect(response.status).toBe(500);
+    expect(state.users).toHaveLength(0);
+    expect(state.sessions).toHaveLength(0);
+    expect(state.afterCallbacks).toHaveLength(0);
+  });
+
+  it("atomically counts concurrent member-number refusals and returns 429 on the fifth", async () => {
+    const responses = await Promise.all(Array.from({length:5},()=>POST(makeSignUpRequest({
+      fullName:"Test Member", email:"test@example.test", phone:"+2348000000009", memberNumber:"100001", password:"SafePassword123!"
+    }))));
+    expect(responses.map(r=>r.status).sort()).toEqual([400,400,400,400,429]);
+    expect(state.attempts[0]!.failedAttempts).toBe(5);
+    expect(state.attempts[0]!.lockedUntil).not.toBeNull();
+    expect(state.users).toHaveLength(0);
+  });
+
 });

@@ -59,12 +59,12 @@ Load this file for any change that touches keys, env files, auth, cookies, webho
 - Per IP: twenty failed attempts per fifteen minutes. Keep counters in process memory behind one small function, with the approved numbers defined as constants in one place. The store must be replaceable with a shared store such as Redis when hosting is decided; do not install it now or silently use the existing database `RateLimit` table for IP counts.
 - In-memory counts are local to the running process and reset on restart; several instances do not share a global count. Record this limitation when choosing hosting and moving to a shared store.
 - Per `User`: five wrong passwords block the account for one hour. Persist `failedLogins` and `lockedUntil` in the database, update atomically and enforce the lock server-side, including `getCurrentUser()`. Do not put this account lock solely in the IP memory store.
-- Count failed sign-up membership matches by the submitted member number with the same five-attempt, one-hour policy. Storage/notification for a number with no `User` is an unresolved design gap: the no-match/no-account rule forbids creating a login just to hold a counter. Do not invent a table or write to gym member records without approval.
+- Count failed sign-up membership matches atomically in the existing `MemberSignupAttempt` row for the submitted gym/member number, with the same five-attempt, one-hour policy. Never create a login or change the gym member record to hold a refusal counter. A refused sign-up sends no lock email.
 - When any limit is hit, return HTTP 429 with a `Retry-After` header reflecting the applicable remaining wait. Use the same plain message for every limit, including code resend cooldowns, without revealing account existence. Its exact wording needs approval.
 - Obtain IP addresses through one server helper only, using the header set by the chosen host. The helper must contain a clear trust-boundary comment identifying the header and the host's overwrite/forwarding guarantees. Hosting/header choice is pending: do not assume an arbitrary caller-supplied forwarded header is trustworthy.
 - Email the member when their account enters the locked state, using the existing nodemailer/`after()` boundary and stored account email. Do not email an untrusted address from a refused sign-up. Lock-email subject/body need copy approval.
 - Wrong-code attempt limits are challenge limits, not wrong-password account locks. Keep the existing OTP policy alongside the IP and account limits. The separate Staff/FR-76 lock policy is not silently replaced by the member `User` policy.
-- Success/lock-expiry counter-reset semantics and the pre-account member-number counter location still need decisions before implementation; do not revive retired PIN/activation limits.
+- Keep the existing counter reset on successful authentication and after lock expiry; do not revive retired PIN/activation limits.
 
 ## Email and account lifecycle
 
@@ -76,3 +76,8 @@ Load this file for any change that touches keys, env files, auth, cookies, webho
 
 - Log IDs and outcomes. Never log request bodies that may hold passwords, PINs, codes, tokens or card data. Why: logs are copied around and kept for a long time.
 - Error responses show a fixed message. They never show stack traces, query text or raw error messages. Why: details help attackers and confuse users.
+
+## Public throttle parity
+
+- Sign-in also counts failures for every normalized email in a bounded in-memory store keyed only by its SHA-256 digest. Five failures within one hour start a one-hour public cooldown; known and unknown addresses receive identical status, body and Retry-After behavior. Persistent account locks still refuse access, including after a process restart; they never independently reveal account existence through a different public response. Unknown addresses receive dummy password verification and no lock email.
+- Sign-up atomically counts refusals in the existing MemberSignupAttempt row. The refusal that reaches five returns the existing generic rate-limit response with HTTP 429 and Retry-After; other matching failures keep the generic refusal.

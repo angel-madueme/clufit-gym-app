@@ -51,7 +51,7 @@ Approved authentication decisions replace the former PIN and desk activation des
 - Return HTTP 429 and `Retry-After` when a limit is hit. The same plain, copy-approved message is used for every kind of limit; responses must not reveal whether an account exists.
 - Only one helper reads the IP from the host-set header. Document its exact trusted header and proxy guarantees in a comment once hosting is decided; never trust arbitrary forwarded headers by default.
 - Send an account-lock email through nodemailer and Next.js `after()` to the member's stored account email. Never log passwords, codes, tokens or the full email body.
-- Unresolved: a sign-up number may not yet have a `User` row or trusted account email. The decisions approve its limit, but not where its counter/lock lives or how to notify an unclaimed member. Do not create an account on failed matching or invent those missing rules. Counter reset on success/after lock expiry also needs a decision.
+- Sign-up refusal counts live in the existing `MemberSignupAttempt` row, not a fabricated account or the gym member record. A refused sign-up sends no lock email. Keep the existing counter reset on successful authentication and after lock expiry.
 
 ## Staff and owner (FR-76)
 
@@ -73,3 +73,8 @@ Approved authentication decisions replace the former PIN and desk activation des
 
 Copy for refusals, email, the verification banner and pop-up needs approval. Existing typed copy files are not changed by this decision record.
 New copy approval is also required for breached-password refusal, the shared limit message, revised password requirements and the account-lock email subject/body.
+
+## Public throttle parity
+
+- Sign-in also counts failures for every normalized email in a bounded in-memory store keyed only by its SHA-256 digest. Five failures within one hour start a one-hour public cooldown; known and unknown addresses receive identical status, body and Retry-After behavior. Persistent account locks still refuse access, including after a process restart; they never independently reveal account existence through a different public response. Unknown addresses receive dummy password verification and no lock email.
+- Sign-up atomically counts refusals in the existing MemberSignupAttempt row. The refusal that reaches five returns the existing generic rate-limit response with HTTP 429 and Retry-After; other matching failures keep the generic refusal.
