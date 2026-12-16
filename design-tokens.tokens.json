@@ -540,11 +540,11 @@
         "displayName": "Display Large",
         "figmaStyleName": "Clufit / Typography / Display / Large",
         "fontFamily": "Space Grotesk",
-        "fontSize": 72,
-        "lineHeight": 80,
-        "fontWeight": 400,
+        "fontSize": 64,
+        "lineHeight": 76.8,
+        "fontWeight": 600,
         "letterSpacing": -1.5,
-        "lineHeightRatio": 1.111
+        "lineHeightRatio": 1.2
       },
       "displayMedium": {
         "displayName": "Display Medium",
@@ -590,8 +590,8 @@
         "displayName": "Headline Small",
         "figmaStyleName": "Clufit / Typography / Headline / Small",
         "fontFamily": "Space Grotesk",
-        "fontSize": 24,
-        "lineHeight": 32,
+        "fontSize": 28,
+        "lineHeight": 37.324,
         "fontWeight": 400,
         "letterSpacing": -0.2,
         "lineHeightRatio": 1.333
@@ -732,7 +732,7 @@
         "baseStyle": "headlineMedium",
         "fontFamily": "Space Grotesk",
         "fontSize": 32,
-        "lineHeight": 40,
+        "lineHeight": 38.4,
         "fontWeight": 600,
         "letterSpacing": -0.3,
         "figmaStyleName": "Clufit / Typography / Headline / Medium / Emphasized",
@@ -741,8 +741,8 @@
       "headlineSmallEmphasized": {
         "baseStyle": "headlineSmall",
         "fontFamily": "Space Grotesk",
-        "fontSize": 24,
-        "lineHeight": 32,
+        "fontSize": 28,
+        "lineHeight": 37.324,
         "fontWeight": 600,
         "letterSpacing": -0.2,
         "figmaStyleName": "Clufit / Typography / Headline / Small / Emphasized",
@@ -1238,7 +1238,9 @@
       "space/icon-label": 8,
       "space/field/horizontal": 16,
       "space/modal/content": 24,
-      "space/grid/gutter": 12
+      "space/grid/gutter": 12,
+      "space/frame/padding": 20,
+      "space/frame/padding-large": 40
     },
     "rules": [
       "Prefer the 4px spacing rhythm; 2px and 6px are fine adjustments",
@@ -1360,9 +1362,17 @@
   },
   "pending": {
     "borderRadius": {
-      "status": "pending",
-      "tokens": null,
-      "instruction": "Choose radius scale and component assignments with the designer before implementing a canonical token set."
+      "status": "implemented",
+      "tokens": {
+        "--radius-xs": "4px",
+        "--radius-sm": "8px",
+        "--radius-md": "16px",
+        "--radius-lg": "24px",
+        "--radius-full": "9999px",
+        "--radius-frame": "8px",
+        "--radius-container": "12px"
+      },
+      "instruction": "Implemented radius assignments follow src/styles/tokens.css."
     },
     "responsiveGrid": {
       "status": "pending",
@@ -1375,8 +1385,21 @@
       "instruction": "Button variants and action spacing are documented in .agent/rules/design-tokens.md under Buttons. Fields, cards, chips, navigation, dialogs and their variants/states still need detailed specifications."
     },
     "motion": {
-      "status": "pending",
-      "tokens": null
+      "status": "implemented",
+      "tokens": {
+        "--motion-duration-fast": "150ms",
+        "--motion-duration-link": "200ms",
+        "--motion-duration-base": "280ms",
+        "--motion-duration-slow": "450ms",
+        "--motion-duration-menu": "500ms",
+        "--motion-ease-standard": "cubic-bezier(0.2, 0, 0, 1)",
+        "--motion-ease-out": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "--motion-ease-menu": "var(--motion-ease-out)",
+        "--motion-distance-sm": "8px",
+        "--motion-distance-md": "16px",
+        "--motion-stagger-step": "80ms"
+      },
+      "instruction": "Implemented values follow src/styles/tokens.css. Reduced motion removes transitions and animations."
     },
     "feedbackAndEmptyStates": {
       "status": "pending",

@@ -63,7 +63,7 @@ The existing gym-record periods remain assumptions for accountant/legal confirma
 | `User` login account | While retained as an account; hard delete after scheduled deletion plus `ACCOUNT_DELETION_GRACE_DAYS` (approved thirty days) |
 | `Session` token hashes | Thirty-day validity maximum; revoke on logout/reset/deletion and remove at revocation/expiry or account purge |
 | `EmailVerificationCode` hashes | At most ten minutes of validity, or until use/replacement/five wrong attempts; remove the challenge when no longer needed and at account purge |
-| `PasswordResetToken` hashes | Until use/expiry or account purge; token lifetime needs approval before implementation |
+| `PasswordResetToken` hashes | One-hour validity, until use/expiry or account purge |
 | `OAuthIdentity` links | Until provider unlink or account purge |
 | `MemberSignupAttempt` counters | One-hour lock/attempt window keyed by submitted member number; cleared/reset when expired |
 
@@ -81,7 +81,7 @@ Welcome email goes to every account immediately after creation; verification, re
 - Do not persist or log the password, its range digest/prefix/suffix, range response or full email body. SHA-1 here is a transient lookup protocol, not the stored password hash; passwords remain argon2id hashes.
 - The lookup has a two-second timeout. On failure/timeout, permit an otherwise valid password and log only a generic warning with no password information. A breach match refuses the password; its message and any notice update need copy approval. No breach lookup occurs at sign-in.
 - Per-IP failed-attempt counters stay in memory behind one helper for the twenty-per-fifteen-minute policy; expire counters with their limiting window and do not turn them into permanent IP logs. In-memory state is per process, not a cross-instance global limit.
-- Account locks use `User.failedLogins` and `lockedUntil` in the database (five wrong passwords, one hour). They follow the existing account deletion lifecycle and are not new gym membership status fields. Sign-up match attempts are keyed by member number with the same limit; storage/notifications before a `User` exists remain unresolved, not an excuse to create an unmatched account.
+- Account locks use `User.failedLogins` and `lockedUntil` in the database (five wrong passwords, one hour). They follow the existing account deletion lifecycle and are not new gym membership status fields. Sign-up match attempts use the existing `MemberSignupAttempt` row keyed by gym/member number with the same limit. A refused sign-up creates no account and sends no lock email.
 - Every form action is server-limited and all limit responses use HTTP 429, `Retry-After` and the same plain message. Neither the message nor a response payload may reveal whether an account exists. IP headers must come through one helper with a documented host trust boundary; no host/header is selected yet.
 
 ## Exit

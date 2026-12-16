@@ -162,7 +162,7 @@ These approved authentication decisions replace the former desk activation, four
 
 **FR-3. Unverified dashboard.** After sign-up, a newly created account is signed in and lands on `/home` before email verification. Until verification succeeds, the server returns no gym member data. Enforce this in the server data access layer, including direct API calls and private reads, not only in the screen. Return only the minimal account/verification state needed to use auth. `/home` shows a banner opening a pop-up that requests/reuses the member's verification code on open and renders six digit boxes, a one-minute countdown, a resend control and a close control, replacing any separate `#verify-email` view on `/auth`. Closing the pop-up does not enable member access. No cached member data may be exposed to an unverified account.
 
-**FR-4. Sessions.** Every sign-in issues a fresh cryptographically random opaque token. Store only its hash in the database. The cookie is HttpOnly, Secure and SameSite=Lax. A member session expires after thirty days. Multiple signed-in devices are allowed; remove the one-device and browser-device-binding rules. Logout, password reset and account deletion revoke sessions on the server; clearing a cookie alone is not revocation. Logout scope (current session or all sessions), the token hash construction and the use of `SESSION_SECRET` need an implementation decision. Reset and deletion invalidate the account's sessions.
+**FR-4. Sessions.** Every sign-in issues a fresh cryptographically random opaque token. Store only its hash in the database. The cookie is HttpOnly, Secure and SameSite=Lax. A member session expires after thirty days. Multiple signed-in devices are allowed; remove the one-device and browser-device-binding rules. Logout, password reset and account deletion revoke sessions on the server; clearing a cookie alone is not revocation. Sign-out revokes the current session only. Tokens are 32 random bytes encoded as base64url and stored as HMAC-SHA256 hashes with `SESSION_SECRET`. Reset and deletion invalidate the account's sessions.
 
 **FR-5. Account deletion.** Soft delete by marking the account scheduled for deletion and revoking its sessions immediately. After a grace period of thirty days, configured by `ACCOUNT_DELETION_GRACE_DAYS`, hard delete only the login account, sessions, verification/reset tokens and Google links. Keep the gym's `Member` record, payments, receipts and other gym records under FR-83. Record the request and due times; this grace period is separate from membership grace in FR-79. A daily purge is approved; build its function and protected route first and schedule it only after hosting is decided. Signed-in members schedule deletion from `/home` via `POST /api/auth/delete-account` after password verification (refusing missing-password accounts and counting wrong passwords toward the per-account lock without sending a lock email); restoration during grace and re-registration policy still need decisions.
 
@@ -170,7 +170,7 @@ These approved authentication decisions replace the former desk activation, four
 
 **FR-7. Authentication email.** Always use nodemailer through `src/server/email/`; never add another email library. Send mail in the background with Next.js `after()`, using SMTP environment settings. Every new account receives a welcome email immediately after creation, before verification; refused sign-ups send no welcome email. Verification email sends when the unverified member opens the verification pop-up (when no active code exists) or requests a resend; password reset and password-changed notification emails use the same boundary. Never log a code, token or email body. A small email theme may copy role color values because email cannot read CSS variables; a test must compare every copied value to `tokens.css`. This exception does not apply to app screens. Delivery failure/retry policy remains undecided; `after()` is not a durable queue.
 
-**FR-8. Validation and client state.** Use Zod schemas shared by client and server, with server validation mandatory. Trim surrounding text spaces, collapse repeated spaces and lowercase emails. Preserve name capitalization. Passwords, codes and opaque tokens are not prose to trim or recase. Auth screens use TanStack Query for server state, never as an authorization guard or credential store. Rate limit sign-in, sign-up, verification, resend and reset endpoints. New rate-limit thresholds, phone canonicalization beyond these text rules and password-reset token lifetime need approval; retired activation/PIN limits are not substitutes.
+**FR-8. Validation and client state.** Use Zod schemas shared by client and server, with server validation mandatory. Trim surrounding text spaces, collapse repeated spaces and lowercase emails. Preserve name capitalization. Passwords, codes and opaque tokens are not prose to trim or recase. Auth screens use TanStack Query for server state, never as an authorization guard or credential store. Rate limit sign-in, sign-up, verification, resend and reset endpoints. Limits follow FR-8b. The shared schema canonicalizes Nigerian phone input to E.164 `+234...` for membership matching, and password-reset tokens are single-use with one-hour validity. Password normalization follows FR-8a; retired activation/PIN limits are not substitutes.
 
 **FR-8a. Approved password validation and breach check, superseding conflicting FR-8 text.** One shared, action-aware Zod schema validates every form on client and server; the server always validates again. Trim password ends identically everywhere, preserving internal characters; sign-up/reset require 8 to 128 characters with at least one uppercase letter, one lowercase letter, one number and one symbol (any character that is not a letter, a digit or whitespace; internal spaces are allowed), while sign-in only trims and requires nonempty input. At sign-up/reset only, use the Pwned Passwords range API: send only the first five SHA-1 characters with `Add-Padding: true`; reject a breach match. On failure or a two-second timeout, allow an otherwise valid password and log a warning with no password information. Never log passwords, codes, tokens or full email bodies.
 
@@ -533,10 +533,10 @@ Auth retention is separate from the existing gym-record periods:
 | Auth data | Retention |
 |-----------|-----------|
 | `User` login account | While retained as an account; hard delete after scheduling plus `ACCOUNT_DELETION_GRACE_DAYS`, approved thirty days |
-| `MemberSession` token hashes | Thirty-day validity maximum; revoke on logout/reset/deletion and remove at revocation/expiry or account purge |
+| `Session` token hashes | Thirty-day validity maximum; revoke on logout/reset/deletion and remove at revocation/expiry or account purge |
 | `EmailVerificationCode` hashes | At most ten minutes of validity, or until use/replacement/five wrong attempts; remove challenges when no longer needed and at account purge |
-| `PasswordResetToken` hashes | Until use/expiry or account purge; token lifetime needs approval before implementation |
-| `GoogleAccount` links (future) | Until unlink/account purge; Google sign-in remains deferred |
+| `PasswordResetToken` hashes | One-hour validity, until use/expiry or account purge |
+| `OAuthIdentity` links (future) | Until unlink/account purge; Google sign-in remains deferred |
 
 Account hard deletion removes only login/credential rows. It must preserve the gym's member record, attendance/access records, ledger, payments, attempts and receipts under their own retention rules. It is not membership cancellation. The thirty-day account deletion period is an approved decision; the earlier gym-record periods remain subject to Q-6.
  
@@ -1612,9 +1612,9 @@ model Handoff {
 |-------|------|-------------------------------|-------------|
 | Member | Private gym root | 400 total | By verified server session member ID |
 | User | Private login account | At most one per linked member | Auth lookup or validated session; no member data before verification |
-| MemberSession | Private auth | Multiple per account, thirty-day validity | By token hash, then account checks |
+| Session | Private auth | Multiple per account, thirty-day validity | By token hash, then account checks |
 | EmailVerificationCode, PasswordResetToken | Private auth credentials | Bounded by use/expiry and account purge | Auth-only account/token lookup |
-| GoogleAccount (future) | Private provider link | Deferred | Provider subject/account lookup only |
+| OAuthIdentity (future) | Private provider link | Deferred | Provider subject/account lookup only |
 | CheckIn | Private | About 6,400 | By member ID and date range |
 | LedgerEntry | Private | About 1,600 | By member ID |
 | Payment | Private | About 400 | By member ID |
@@ -1693,7 +1693,7 @@ Nothing private. No attendance, payment, ledger entry, balance, expiry date, mem
  
 Meaning search over a private corpus is a system where one member's row can surface for another member's question. No filter is careful enough, because the failure is one forgotten WHERE clause away and the blast radius is four hundred people in one city. So private data never enters the index. Safety comes from the shape of the system, not from the care of whoever writes the query. If a future feature asks for semantic search over private records, the answer is no.
  
-That paragraph is a position. Here is the enforcement. An ESLint rule fails the build if any private model name appears in any file under `src/server/retrieval/`. The list is `Member`, `CheckIn`, `LedgerEntry`, `Payment`, `PaymentAttempt`, `MembershipChange`, `User`, `MemberSession`, `EmailVerificationCode`, `PasswordResetToken`, `GoogleAccount` (future), `QuestionLog`, `PrivateAccessLog`, `WrongAnswerReport` and `Handoff`. Adding a private model to the schema means adding it to that list. The schema review checklist says so.
+That paragraph is a position. Here is the enforcement. An ESLint rule fails the build if any private model name appears in any file under `src/server/retrieval/`. The list is `Member`, `CheckIn`, `LedgerEntry`, `Payment`, `PaymentAttempt`, `MembershipChange`, `User`, `Session`, `EmailVerificationCode`, `PasswordResetToken`, `OAuthIdentity` (future provider links), `MemberSignupAttempt`, `QuestionLog`, `PrivateAccessLog`, `WrongAnswerReport` and `Handoff`. Adding a private model to the schema means adding it to that list. The schema review checklist says so.
  
 ### 9.4 Chunking
  

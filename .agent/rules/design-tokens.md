@@ -54,3 +54,9 @@ Load this file before you write or change any screen, component or style.
 
 - Check the existing families in `tokens.css` first, including component tokens for glass cards, icon containers, focus rings and buttons. When a screen needs an unmapped value, stop and ask. Do not hardcode a value or add a variable without approval. Why: a guessed value will not match the design later.
 - When the developer asks for a new token, add it to `tokens.css` and keep the JSON reference in sync. A color becomes a role that points at a primitive with `var()`. Why: the role and primitive split stays intact.
+
+## Approved literal exceptions
+
+- Email cannot read CSS variables. `src/server/email/theme.ts` may copy role colors, font families and raw px values such as `--radius-container: 12px`; tests keep the copied theme values aligned with `tokens.css`.
+- Media queries may use raw px breakpoint values (currently 768px and 1024px), because CSS custom properties cannot be used in media-query conditions. Other component dimensions continue to use tokens.
+- Hex colors are permitted only in `src/app/icon.svg`, the approved Google/Apple brand SVG assets in `public/auth/`, and the copied email theme. The Apple mark uses currentColor. These exceptions do not permit hex colors in app styles or components.

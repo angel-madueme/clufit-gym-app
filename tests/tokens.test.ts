@@ -494,3 +494,27 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
     expect(violations).toEqual([]);
   });
 });
+
+
+describe("Complete reference for the updated type families", () => {
+  it("syncs typography, frame spacing, radius and motion references with CSS", () => {
+    const css=readFileSync(resolve("src/styles/tokens.css"),"utf8");
+    const root=extractCssDeclarations(css.split("@media")[0]!);
+    const reference=JSON.parse(readFileSync(resolve("design-tokens.tokens.json"),"utf8"));
+    for(const [styles,keys] of [[reference.typography.styles,["displayLarge","headlineSmall"]],[reference.typography.emphasizedStyles,["headlineMediumEmphasized","headlineSmallEmphasized"]]] as const) {
+      for(const key of keys) {
+        const prefix="--type-"+key.replace(/[A-Z]/g,character=>"-"+character.toLowerCase());
+        const value=(suffix:string)=>parseFloat(resolveCssVar(root.get(prefix+suffix)!,root));
+        expect(styles[key].fontSize).toBe(value("-font-size")*16);
+        expect(styles[key].fontWeight).toBe(value("-font-weight"));
+        expect(styles[key].lineHeight).toBeCloseTo(value("-font-size")*16*value("-line-height"),3);
+      }
+    }
+    expect(reference.spacing.semantic["space/frame/padding"]).toBe(20);
+    expect(reference.spacing.semantic["space/frame/padding-large"]).toBe(40);
+    for(const family of ["borderRadius","motion"]) {
+      expect(reference.pending[family].status).toBe("implemented");
+      for(const [name,value] of Object.entries(reference.pending[family].tokens)) expect(root.get(name)).toBe(value);
+    }
+  });
+});
