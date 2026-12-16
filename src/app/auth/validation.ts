@@ -1,34 +1,19 @@
-import { authCopy } from "@/content/auth-copy";
 import {
   emailSchema,
   evaluatePasswordRules,
   fullNameSchema,
   memberNumberSchema,
   nigerianPhoneSchema,
-  normalizeEmail,
-  normalizeNigerianPhoneToE164,
-  normalizePasswordEnds,
-  normalizeSpaces,
   signInPasswordSchema,
-  signUpInputSchema,
   signUpPasswordSchema,
   validateFieldWithSchema,
   verificationCodeSchema,
   type AuthFieldName,
-  type PasswordChecklistState,
-  type SignUpInput,
 } from "@/validation/auth";
 
 export {
   evaluatePasswordRules,
-  normalizeEmail,
-  normalizeNigerianPhoneToE164,
-  normalizePasswordEnds,
-  normalizeSpaces,
-  signUpInputSchema,
   type AuthFieldName,
-  type PasswordChecklistState,
-  type SignUpInput,
 };
 
 export type AuthView = "sign-in" | "sign-up" | "reset-password" | "set-password";
@@ -82,9 +67,3 @@ export function fieldError(
       return validateFieldWithSchema(verificationCodeSchema, value);
   }
 }
-
-export function isValidPhoneInput(value: string): boolean {
-  return /^\+?[\d\s-]*$/.test(value);
-}
-
-export { authCopy };

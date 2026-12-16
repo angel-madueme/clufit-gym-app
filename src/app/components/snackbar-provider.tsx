@@ -24,7 +24,7 @@ interface ActiveSnackbar {
   closing: boolean;
 }
 
-export interface SnackbarContextValue {
+interface SnackbarContextValue {
   showSnackbar: (message: string) => void;
   dismissSnackbar: () => void;
   registerModalHost: (element: HTMLElement | null) => void;

@@ -39,7 +39,7 @@ class DeleteAccountRequestError extends Error {
   }
 }
 
-export function mapDeleteAccountErrorResponse(
+function mapDeleteAccountErrorResponse(
   status: number,
   body: { code?: unknown } | null,
 ): { message: string; code?: string } {

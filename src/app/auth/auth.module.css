@@ -48,11 +48,6 @@
   color: var(--color-primary);
 }
 
-.linkDisabled {
-  color: var(--color-on-surface-variant);
-  cursor: not-allowed;
-}
-
 .submitButton {
   width: 100%;
   min-height: var(--sizing-target-minimum-preferred);
@@ -169,21 +164,6 @@
   font-weight: var(--type-body-small-font-weight);
   line-height: var(--type-body-small-line-height);
   letter-spacing: var(--type-body-small-letter-spacing);
-}
-
-.confirmation {
-  padding-block: var(--space-24);
-  color: var(--color-success);
-  text-align: center;
-  font-family: var(--type-title-medium-emphasized-font-family);
-  font-size: var(--type-title-medium-emphasized-font-size);
-  font-weight: var(--type-title-medium-emphasized-font-weight);
-  line-height: var(--type-title-medium-emphasized-line-height);
-  letter-spacing: var(--type-title-medium-emphasized-letter-spacing);
-}
-
-.textLink[aria-disabled="true"] {
-  pointer-events: none;
 }
 
 .secondaryButton {

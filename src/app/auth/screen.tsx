@@ -54,7 +54,7 @@ interface SignUpPayload {
   password: string;
 }
 
-export interface SignUpErrorTarget {
+interface SignUpErrorTarget {
   target: "form" | "password";
   message: string;
 }
@@ -85,7 +85,7 @@ class ForgotPasswordRequestError extends Error {
   }
 }
 
-export interface ResetPasswordErrorTarget {
+interface ResetPasswordErrorTarget {
   target: "form" | "password" | "expired";
   message: string;
 }
@@ -99,7 +99,7 @@ class ResetPasswordRequestError extends Error {
   }
 }
 
-export function mapForgotPasswordErrorResponse(
+function mapForgotPasswordErrorResponse(
   status: number,
   body: { code?: unknown } | null,
 ): string {
@@ -109,7 +109,7 @@ export function mapForgotPasswordErrorResponse(
   return authCopy.errors.generic;
 }
 
-export function mapResetPasswordErrorResponse(
+function mapResetPasswordErrorResponse(
   status: number,
   body: { code?: unknown } | null,
 ): ResetPasswordErrorTarget {
