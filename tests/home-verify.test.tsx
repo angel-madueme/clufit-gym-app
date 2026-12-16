@@ -413,13 +413,21 @@ describe("/home verification banner and pop-up", () => {
     for (const box of boxes) expect(box).toBeEnabled();
     expect(boxes[0].parentElement).toHaveClass(modalStyles.otpRowShake);
 
-    // 2. RATE_LIMITED (429) & generic (500): keep boxes enabled cleanly.
+    // Keep JSDOM animation frames on real timers while advancing the server wait.
+    // Switching its active frame interval to fake timers can strand later focus callbacks.
+    // 2. RATE_LIMITED keeps inputs editable but blocks submit and resend for 45 seconds.
+    vi.useFakeTimers({toFake:["Date", "setTimeout", "clearTimeout"]});
     pasteOrFillCode("222222");
-    fireEvent.click(submit);
-    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
-      authCopy.errors.rateLimited,
-    );
+    await act(async () => { fireEvent.click(submit); await vi.advanceTimersByTimeAsync(10); });
+    expect(within(dialog).getByRole("alert")).toHaveTextContent(authCopy.errors.rateLimited);
     for (const box of boxes) expect(box).toBeEnabled();
+    expect(submit).toBeDisabled();
+    expect(within(dialog).getByRole("button", {name:authCopy.verifyModal.resend})).toBeDisabled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(44_000); });
+    expect(submit).toBeDisabled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(submit).toBeEnabled();
+    vi.useRealTimers();
 
     pasteOrFillCode("333333");
     fireEvent.click(submit);
@@ -777,11 +785,14 @@ describe("/home verification banner and pop-up", () => {
     );
     expect(passwordInput2).toHaveFocus();
 
+    vi.useFakeTimers({toFake:["Date", "setTimeout", "clearTimeout"]});
     fireEvent.change(passwordInput2, { target: { value: "rate-pass" } });
-    fireEvent.click(confirmBtn2);
-    expect(await within(dialog2).findByRole("alert")).toHaveTextContent(
-      authCopy.errors.rateLimited,
-    );
+    await act(async () => { fireEvent.click(confirmBtn2); await vi.advanceTimersByTimeAsync(10); });
+    expect(within(dialog2).getByRole("alert")).toHaveTextContent(authCopy.errors.rateLimited);
+    expect(confirmBtn2).toBeDisabled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(confirmBtn2).toBeEnabled();
+    vi.useRealTimers();
 
     fireEvent.change(passwordInput2, { target: { value: "err-pass" } });
     fireEvent.click(confirmBtn2);

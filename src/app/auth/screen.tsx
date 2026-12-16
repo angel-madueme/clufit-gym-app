@@ -33,6 +33,7 @@ import {
   type AuthView,
 } from "./validation";
 import styles from "./auth.module.css";
+import { useRetryAfter } from "./use-retry-after";
 
 type FieldValues = Record<
   "fullName" | "email" | "phone" | "memberNumber" | "password",
@@ -166,6 +167,10 @@ export function mapSignUpErrorResponse(
 }
 
 export function AuthScreen() {
+  const signInWait = useRetryAfter();
+  const signUpWait = useRetryAfter();
+  const forgotPasswordWait = useRetryAfter();
+  const setPasswordWait = useRetryAfter();
   const router = useRouter();
   const { showSnackbar } = useSnackbar();
   const [view, setView] = useState<AuthView>("sign-in");
@@ -212,6 +217,7 @@ export function AuthScreen() {
         throw new SignInRequestError(authCopy.errors.generic);
       }
 
+      signInWait.observe(response);
       const body = (await response.json().catch(() => null)) as
         | { ok?: boolean; code?: unknown }
         | null;
@@ -254,6 +260,7 @@ export function AuthScreen() {
         });
       }
 
+      signUpWait.observe(response);
       const body = (await response.json().catch(() => null)) as
         | { ok?: boolean; code?: unknown }
         | null;
@@ -304,6 +311,7 @@ export function AuthScreen() {
         throw new ForgotPasswordRequestError(authCopy.errors.generic);
       }
 
+      forgotPasswordWait.observe(response);
       const body = (await response.json().catch(() => null)) as
         | { ok?: boolean; code?: unknown }
         | null;
@@ -347,6 +355,7 @@ export function AuthScreen() {
         });
       }
 
+      setPasswordWait.observe(response);
       const body = (await response.json().catch(() => null)) as
         | { ok?: boolean; code?: unknown }
         | null;
@@ -556,7 +565,7 @@ export function AuthScreen() {
 
   const submitSignIn = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!signInValid || signInMutation.isPending) return;
+    if (!signInValid || signInMutation.isPending || signInWait.isBlocked()) return;
     setSignInError(undefined);
     signInMutation.mutate({
       email: values.email,
@@ -573,7 +582,7 @@ export function AuthScreen() {
       );
       return;
     }
-    if (signUpMutation.isPending) return;
+    if (signUpMutation.isPending || signUpWait.isBlocked()) return;
     setSignUpError(undefined);
     setSignUpPasswordBreached(false);
     signUpMutation.mutate({
@@ -587,7 +596,7 @@ export function AuthScreen() {
 
   const submitReset = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!resetValid || forgotPasswordMutation.isPending) return;
+    if (!resetValid || forgotPasswordMutation.isPending || forgotPasswordWait.isBlocked()) return;
     setForgotPasswordError(undefined);
     setForgotPasswordConfirmed(false);
     forgotPasswordMutation.mutate({ email: values.email });
@@ -602,7 +611,7 @@ export function AuthScreen() {
       );
       return;
     }
-    if (!setPasswordToken || setPasswordMutation.isPending) return;
+    if (!setPasswordToken || setPasswordMutation.isPending || setPasswordWait.isBlocked()) return;
     setSetPasswordError(undefined);
     setSetPasswordBreached(false);
     setPasswordMutation.mutate(
@@ -755,7 +764,7 @@ export function AuthScreen() {
                     <button
                       className={styles.submitButton}
                       type="submit"
-                      disabled={!signInValid || signInMutation.isPending}
+                      disabled={!signInValid || signInMutation.isPending || signInWait.blocked}
                       aria-busy={signInMutation.isPending || undefined}
                     >
                       {authCopy.signIn.submit}
@@ -799,7 +808,7 @@ export function AuthScreen() {
                       type="submit"
                       disabled={
                         !signUpValid ||
-                        signUpMutation.isPending ||
+                        signUpWait.blocked || signUpMutation.isPending ||
                         signUpPasswordBreached
                       }
                       aria-busy={signUpMutation.isPending || undefined}
@@ -834,7 +843,7 @@ export function AuthScreen() {
                     <button
                       className={styles.submitButton}
                       type="submit"
-                      disabled={!resetValid || forgotPasswordMutation.isPending}
+                      disabled={!resetValid || forgotPasswordMutation.isPending || forgotPasswordWait.blocked}
                       aria-busy={forgotPasswordMutation.isPending || undefined}
                     >
                       {authCopy.resetPassword.submit}
@@ -901,7 +910,7 @@ export function AuthScreen() {
                           type="submit"
                           disabled={
                             !setPasswordValid ||
-                            setPasswordMutation.isPending ||
+                            setPasswordWait.blocked || setPasswordMutation.isPending ||
                             setPasswordBreached
                           }
                           aria-busy={setPasswordMutation.isPending || undefined}

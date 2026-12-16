@@ -1,5 +1,6 @@
 "use client";
 
+import { useRetryAfter } from "@/app/auth/use-retry-after";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Lock, X } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -79,6 +80,7 @@ export function DeleteAccountModal({
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [formError, setFormError] = useState<string | undefined>(undefined);
 
+  const deleteWait = useRetryAfter();
   const deleteMutation = useMutation({
     mutationFn: async (currentPassword: string) => {
       let response: Response;
@@ -93,6 +95,7 @@ export function DeleteAccountModal({
         throw new DeleteAccountRequestError(authCopy.errors.generic);
       }
 
+      deleteWait.observe(response);
       const body = (await response.json().catch(() => null)) as
         | { ok?: boolean; code?: unknown }
         | null;
@@ -192,14 +195,14 @@ export function DeleteAccountModal({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!password.trim() || deleteMutation.isPending) {
+    if (!password.trim() || deleteMutation.isPending || deleteWait.isBlocked()) {
       return;
     }
     setFormError(undefined);
     deleteMutation.mutate(password);
   };
 
-  const canSubmit = password.trim().length > 0 && !deleteMutation.isPending;
+  const canSubmit = password.trim().length > 0 && !deleteMutation.isPending && !deleteWait.blocked;
 
   return (
     <div

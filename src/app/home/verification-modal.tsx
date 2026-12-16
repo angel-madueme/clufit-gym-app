@@ -1,5 +1,6 @@
 "use client";
 
+import { useRetryAfter } from "@/app/auth/use-retry-after";
 import { useMutation } from "@tanstack/react-query";
 import { X } from "lucide-react";
 import {
@@ -85,6 +86,7 @@ function getFocusableElements(container: HTMLElement): HTMLElement[] {
 
 async function postCodeAction(
   endpoint: "/api/auth/request-code" | "/api/auth/resend-code",
+  observe: (response: Response) => void,
 ) {
   const response = await fetch(endpoint, {
     method: "POST",
@@ -94,6 +96,7 @@ async function postCodeAction(
     body: JSON.stringify({}),
   });
 
+  observe(response);
   let payload: CodeActionResponsePayload | null = null;
   try {
     payload = (await response.json()) as CodeActionResponsePayload;
@@ -128,6 +131,7 @@ export function VerificationModal({
   onClosed,
   onVerified,
 }: VerificationModalProps) {
+  const codeWait = useRetryAfter();
   const titleId = useId();
   const descriptionId = useId();
   const errorId = useId();
@@ -174,7 +178,7 @@ export function VerificationModal({
   }, [isOpen, remainingSeconds]);
 
   const requestCodeMutation = useMutation({
-    mutationFn: () => postCodeAction("/api/auth/request-code"),
+    mutationFn: () => postCodeAction("/api/auth/request-code", codeWait.observe),
     onSuccess: (result) => {
       if (!result.ok) {
         setFormError(
@@ -298,6 +302,7 @@ export function VerificationModal({
         body: JSON.stringify({ code }),
       });
 
+      codeWait.observe(response);
       let payload: VerifyResponsePayload | null = null;
       try {
         payload = (await response.json()) as VerifyResponsePayload;
@@ -364,7 +369,7 @@ export function VerificationModal({
   });
 
   const resendMutation = useMutation({
-    mutationFn: () => postCodeAction("/api/auth/resend-code"),
+    mutationFn: () => postCodeAction("/api/auth/resend-code", codeWait.observe),
     onSuccess: (result) => {
       if (!result.ok) {
         if (result.status === 429 || result.code === "RATE_LIMITED") {
@@ -586,7 +591,7 @@ export function VerificationModal({
     if (
       inputsDisabled ||
       joinedCode.length !== CODE_LENGTH ||
-      verifyMutation.isPending
+      verifyMutation.isPending || codeWait.isBlocked()
     ) {
       return;
     }
@@ -688,7 +693,7 @@ export function VerificationModal({
                 disabled={
                   inputsDisabled ||
                   joinedCode.length !== CODE_LENGTH ||
-                  verifyMutation.isPending
+                  verifyMutation.isPending || codeWait.blocked
                 }
                 aria-busy={verifyMutation.isPending || undefined}
               >
@@ -704,7 +709,7 @@ export function VerificationModal({
               key="resend-action"
               type="button"
               className={`${styles.resendButton} ${styles.resendEnter}`}
-              disabled={resendMutation.isPending}
+              disabled={resendMutation.isPending || codeWait.blocked}
               aria-busy={resendMutation.isPending || undefined}
               onClick={() => resendMutation.mutate()}
             >

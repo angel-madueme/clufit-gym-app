@@ -445,12 +445,16 @@ describe("Authentication views", () => {
     expect(alert).toHaveTextContent(authCopy.errors.invalidCredentials);
     expect(alert.closest("form")?.firstElementChild).toBe(alert);
 
-    fireEvent.click(submit);
-    await waitFor(() =>
-      expect(screen.getByRole("alert")).toHaveTextContent(
-        authCopy.errors.rateLimited,
-      ),
-    );
+    vi.useFakeTimers();
+    await act(async () => { fireEvent.click(submit); await vi.advanceTimersByTimeAsync(10); });
+    expect(screen.getByRole("alert")).toHaveTextContent(authCopy.errors.rateLimited);
+    expect(submit).toBeDisabled();
+    const requests = fetchMock.mock.calls.length;
+    fireEvent.submit(submit.closest("form")!);
+    expect(fetchMock).toHaveBeenCalledTimes(requests);
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(submit).toBeEnabled();
+    vi.useRealTimers();
 
     fireEvent.click(submit);
     await waitFor(() =>
@@ -706,12 +710,17 @@ describe("Authentication views", () => {
     expect(screen.queryByRole("alert")).toBeNull();
     expect(submit).toBeEnabled();
 
-    // 429 rate limited -> rate limit copy, button stays enabled, no scroll while visible.
-    fireEvent.click(submit);
-    const rateAlert = await screen.findByRole("alert");
-    expect(rateAlert).toHaveTextContent(authCopy.errors.rateLimited);
-    expect(submit).toBeEnabled();
+    // 429 keeps the server error visible and blocks retries for Retry-After.
+    vi.useFakeTimers();
+    await act(async () => { fireEvent.click(submit); await vi.advanceTimersByTimeAsync(10); });
+    expect(screen.getByRole("alert")).toHaveTextContent(authCopy.errors.rateLimited);
+    expect(submit).toBeDisabled();
     expect(scrollSpy).not.toHaveBeenCalled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(59_000); });
+    expect(submit).toBeDisabled();
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    expect(submit).toBeEnabled();
+    vi.useRealTimers();
 
     // 403 -> generic error (never refusal), button stays enabled.
     fireEvent.click(submit);
