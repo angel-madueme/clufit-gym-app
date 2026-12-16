@@ -1,5 +1,6 @@
 // no database
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { prisma } from "@/server/db/client";
 import { authCopy } from "@/content/auth-copy";
 import { hashVerificationCode } from "@/server/auth/codes";
 import type { CurrentUser } from "@/server/auth/get-current-user";
@@ -60,12 +61,16 @@ function matchesChallengeWhere(
   row: FakeChallengeRow,
   where: {
     id?: string;
+    codeHash?: string;
+    resendAfter?: Date;
     userId?: string;
     usedAt?: Date | null;
     wrongAttempts?: number | { lt?: number };
     expiresAt?: { gt?: Date };
   },
 ): boolean {
+  if (where.codeHash !== undefined && row.codeHash !== where.codeHash) return false;
+  if (where.resendAfter && row.resendAfter.getTime() !== where.resendAfter.getTime()) return false;
   if (where.id !== undefined && row.id !== where.id) return false;
   if (where.userId !== undefined && row.userId !== where.userId) return false;
   if ("usedAt" in where && row.usedAt !== where.usedAt) return false;
@@ -120,6 +125,7 @@ vi.mock("@/server/auth/get-current-user", () => ({
 }));
 
 vi.mock("@/server/db/client", () => {
+  let queue: Promise<void> = Promise.resolve();
   const emailVerificationCodeDelegate = {
     findUnique: vi.fn(
       async ({ where }: { where: { userId?: string; id?: string } }) => {
@@ -129,53 +135,28 @@ vi.mock("@/server/db/client", () => {
         return found ? cloneChallenge(found) : null;
       },
     ),
-    update: vi.fn(
-      async ({
-        where,
-        data,
-      }: {
-        where: { id?: string; userId?: string };
-        data: { wrongAttempts?: { increment?: number } };
-      }) => {
-        const index = state.challenges.findIndex((row) =>
-          matchesChallengeWhere(row, where),
-        );
-        if (index < 0) {
-          throw makeNotFoundError("EmailVerificationCode");
-        }
-        const target = state.challenges[index]!;
-        if (data.wrongAttempts?.increment !== undefined) {
-          target.wrongAttempts += data.wrongAttempts.increment;
-        }
-        return { wrongAttempts: target.wrongAttempts };
-      },
-    ),
-    updateMany: vi.fn(
-      async ({
-        where,
-        data,
-      }: {
-        where: {
-          id?: string;
-          userId?: string;
-          usedAt?: Date | null;
-          wrongAttempts?: { lt?: number };
-          expiresAt?: { gt?: Date };
-        };
-        data: { usedAt?: Date | null };
-      }) => {
-        let count = 0;
-        for (const row of state.challenges) {
-          if (matchesChallengeWhere(row, where)) {
-            if ("usedAt" in data) {
-              row.usedAt = data.usedAt ?? null;
-            }
-            count += 1;
-          }
-        }
-        return { count };
-      },
-    ),
+    create: vi.fn(async ({ data }: { data: Omit<FakeChallengeRow, "id"> }) => {
+      if (state.challenges.some(r => r.userId === data.userId)) throw Object.assign(new Error("Unique"), { code: "P2002" });
+      const row = { id: "code-" + (state.challenges.length + 1), ...data };
+      state.challenges.push(row); return cloneChallenge(row);
+    }),
+    update: vi.fn(async ({where,data}: {where: Parameters<typeof matchesChallengeWhere>[1]; data: Partial<Omit<FakeChallengeRow,"wrongAttempts">> & { wrongAttempts?: number | {increment:number} }}) => {
+      const row = state.challenges.find(r=>matchesChallengeWhere(r,where));
+      if (!row) throw makeNotFoundError("EmailVerificationCode");
+      const {wrongAttempts,...rest}=data; Object.assign(row,rest);
+      if (typeof wrongAttempts === "number") row.wrongAttempts=wrongAttempts;
+      else if (wrongAttempts) row.wrongAttempts+=wrongAttempts.increment;
+      return cloneChallenge(row);
+    }),
+    updateMany: vi.fn(async ({where,data}: {where: Parameters<typeof matchesChallengeWhere>[1]; data: Partial<Omit<FakeChallengeRow,"wrongAttempts">> & {wrongAttempts?: {increment:number}}}) => {
+      let count=0;
+      for(const row of state.challenges) if(matchesChallengeWhere(row,where)) {
+        const {wrongAttempts,...rest}=data;Object.assign(row,rest);
+        if(wrongAttempts) row.wrongAttempts+=wrongAttempts.increment;
+        count++;
+      }
+      return {count};
+    }),
     upsert: vi.fn(
       async ({
         where,
@@ -248,6 +229,10 @@ vi.mock("@/server/db/client", () => {
       user: userDelegate,
       $transaction: vi.fn(
         async <T,>(callback: (client: typeof txClient) => Promise<T>): Promise<T> => {
+          const previous = queue;
+          let release!: () => void;
+          queue = new Promise<void>(resolve => { release = resolve; });
+          await previous;
           const usersSnapshot = state.users.map(cloneUser);
           const challengesSnapshot = state.challenges.map(cloneChallenge);
           const currentUserSnapshot = state.currentUser
@@ -260,7 +245,7 @@ vi.mock("@/server/db/client", () => {
             state.challenges = challengesSnapshot;
             state.currentUser = currentUserSnapshot;
             throw error;
-          }
+          } finally { release(); }
         },
       ),
     },
@@ -678,4 +663,39 @@ describe("POST /api/auth/verify-email and POST /api/auth/resend-code", () => {
     expect(allLogs).not.toContain("user-1");
     expect(allLogs).not.toContain(TEST_ENV.OTP_PEPPER);
   });
+  it.each(["123456", "999999"])("does not consume or increment a replacement challenge after checking %s", async code => {
+    await requestCodePost(makePost("/api/auth/request-code"));
+    state.challenges[0]!.codeHash = hashVerificationCode("123456");
+    const delegate = vi.mocked(prisma.emailVerificationCode.updateMany);
+    const original = delegate.getMockImplementation()!;
+    delegate.mockImplementationOnce(args => {
+      state.challenges[0]!.codeHash = hashVerificationCode("654321");
+      return original(args);
+    });
+    const response = await verifyPost(makePost("/api/auth/verify-email", {code}));
+    expect(response.status).toBe(400);
+    expect(["INVALID_CODE", "EXPIRED_CODE"]).toContain((await response.json()).code);
+    expect(state.challenges[0]!.usedAt).toBeNull();
+    expect(state.challenges[0]!.wrongAttempts).toBe(0);
+    expect(state.users[0]!.emailVerifiedAt).toBeNull();
+  });
+
+  it("allows only one simultaneous initial issuance and one simultaneous resend", async () => {
+    const initial = await Promise.all([requestCodePost(makePost("/api/auth/request-code")), requestCodePost(makePost("/api/auth/request-code"))]);
+    expect(initial.map(r=>r.status).sort()).toEqual([200,429]);
+    expect(state.afterCallbacks).toHaveLength(1);
+    vi.setSystemTime(new Date(Date.now()+60_000));
+    const resent = await Promise.all([resendPost(makePost("/api/auth/resend-code")), resendPost(makePost("/api/auth/resend-code"))]);
+    expect(resent.map(r=>r.status).sort()).toEqual([200,429]);
+    expect(state.afterCallbacks).toHaveLength(2);
+    expect(state.challenges).toHaveLength(1);
+  });
+
+  it("claims only one initial issuance when request and resend overlap", async () => {
+    const responses=await Promise.all([requestCodePost(makePost("/api/auth/request-code")),resendPost(makePost("/api/auth/resend-code"))]);
+    expect(responses.map(r=>r.status).sort()).toEqual([200,429]);
+    expect(state.challenges).toHaveLength(1);
+    expect(state.afterCallbacks).toHaveLength(1);
+  });
+
 });

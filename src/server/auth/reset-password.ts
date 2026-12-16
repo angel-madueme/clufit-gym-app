@@ -12,9 +12,8 @@ import { buildPasswordChangedEmail } from "@/server/email/templates/password-cha
 import { buildResetEmail } from "@/server/email/templates/reset-email";
 import {
   checkIpRateLimit,
-  checkPasswordResetEmailLimit,
+  reservePasswordResetEmail,
   recordIpFailedAttempt,
-  recordPasswordResetEmailSent,
 } from "@/server/security/rate-limit";
 import {
   checkResetTokenInputSchema,
@@ -161,6 +160,7 @@ export async function executeForgotPassword(
   const normalizedEmail = parsed.data.email;
 
   schedule(async () => {
+    let reservation: ReturnType<typeof reservePasswordResetEmail> | undefined;
     try {
       const user = await db.user.findUnique({
         where: { email: normalizedEmail },
@@ -176,10 +176,10 @@ export async function executeForgotPassword(
         return;
       }
 
-      const emailLimit = checkPasswordResetEmailLimit(user.email, {
+      reservation = reservePasswordResetEmail(user.email, {
         nowMs: now.getTime(),
       });
-      if (!emailLimit.allowed) {
+      if (!reservation.decision.allowed) {
         return;
       }
 
@@ -208,7 +208,7 @@ export async function executeForgotPassword(
         });
       });
 
-      recordPasswordResetEmailSent(user.email, { nowMs: now.getTime() });
+      reservation.commit();
 
       const emailPayload = buildResetEmail(plainToken);
       await sendDirect({
@@ -219,6 +219,7 @@ export async function executeForgotPassword(
       });
     } catch (error: unknown) {
       void error;
+      reservation?.release();
       console.error("[auth] forgot-password background failed");
     }
   });

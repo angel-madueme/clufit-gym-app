@@ -67,6 +67,7 @@ interface FakeStore {
 }
 
 function createFakeDb(initial: {
+  beforeTokenCreate?: () => Promise<void>;
   users?: FakeUserRow[];
   tokens?: FakeResetTokenRow[];
   sessions?: FakeSessionRow[];
@@ -137,6 +138,7 @@ function createFakeDb(initial: {
           }: {
             data: { userId: string; tokenHash: string; expiresAt: Date };
           }) => {
+            await initial.beforeTokenCreate?.();
             const row: FakeResetTokenRow = {
               id: `prt-${state.nextId++}`,
               userId: data.userId,
@@ -645,4 +647,33 @@ describe("Password reset server flows (no database)", () => {
     expect(cleared.maxAge).toBe(0);
     expect(cleared.path).toBe("/");
   });
+  it("reserves reset-email cooldown before a concurrent request can create another token", async () => {
+    let release!: () => void;
+    let started!: () => void;
+    const pending = new Promise<void>(resolve => { release = resolve; });
+    const entered = new Promise<void>(resolve => { started = resolve; });
+    const {db, store} = createFakeDb({
+      users: [{id:"user-1",email:"active@example.test",passwordHash:"old-hash",status:"ACTIVE",deletionScheduledAt:null,failedLogins:0,lockedUntil:null}],
+      beforeTokenCreate: async () => { started(); await pending; },
+    });
+    const callbacks: Array<() => Promise<void>> = [];
+    const send = vi.fn(async () => ({messageId:"test-id"}));
+    const now = new Date("2026-12-15T10:00:00Z");
+    for(let request=0;request<2;request++) {
+      const outcome = await executeForgotPassword({email:"active@example.test"}, "203.0.113.10", {
+        db, now, sendDirectEmail: send,
+        scheduleBackground: task => { if(typeof task === "function") callbacks.push(async () => {await task();}); },
+      });
+      expect(outcome.status).toBe(200);
+    }
+    const first = callbacks[0]!();
+    await entered;
+    await callbacks[1]!();
+    expect(send).not.toHaveBeenCalled();
+    expect(store.tokens).toHaveLength(0);
+    release(); await first;
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(store.tokens).toHaveLength(1);
+  });
+
 });

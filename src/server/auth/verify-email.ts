@@ -1,23 +1,13 @@
 import "server-only";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { authCopy } from "@/content/auth-copy";
-import {
-  generateVerificationCode,
-  hashVerificationCode,
-  verifyVerificationCodeHash,
-} from "@/server/auth/codes";
+import { verifyVerificationCodeHash } from "@/server/auth/codes";
 import { getCurrentUser, type CurrentUser } from "@/server/auth/get-current-user";
-import {
-  VERIFICATION_CODE_TTL_MS,
-  VERIFICATION_RESEND_COOLDOWN_MS,
-} from "@/server/auth/sign-up";
 import { prisma } from "@/server/db/client";
 import { sendEmailInBackground } from "@/server/email/mailer";
-import { buildVerificationEmail } from "@/server/email/templates/verification-email";
+import { issueVerificationCode } from "./issue-verification-code";
 import {
-  checkAccountCodeIssuanceLimit,
   checkIpRateLimit,
-  recordAccountCodeIssued,
   recordIpFailedAttempt,
 } from "@/server/security/rate-limit";
 import { verificationCodeSchema } from "@/validation/auth";
@@ -209,14 +199,15 @@ export async function executeVerifyEmail(
 
   if (!verifyVerificationCodeHash(parsedCode.data, challenge.codeHash)) {
     recordIpFailedAttempt(clientIp, { nowMs: now.getTime() });
-    const updated = await db.emailVerificationCode.update({
-      where: { id: challenge.id },
+    const updated = await db.emailVerificationCode.updateMany({
+      where: { id: challenge.id, codeHash: challenge.codeHash, usedAt: null, wrongAttempts: { lt: MAX_VERIFICATION_WRONG_ATTEMPTS }, expiresAt: { gt: now } },
       data: { wrongAttempts: { increment: 1 } },
-      select: { wrongAttempts: true },
     });
+    const latest = updated.count === 1 ? await db.emailVerificationCode.findUnique({ where: { id: challenge.id, codeHash: challenge.codeHash, usedAt: null }, select: { wrongAttempts: true } }) : null;
+    if (!latest) return { kind: "invalid-code", code: "INVALID_CODE", status: 400, message: authCopy.errors.invalidCode };
 
-    if (updated.wrongAttempts >= MAX_VERIFICATION_WRONG_ATTEMPTS) {
-      logVerifyOutcome("TOO_MANY_ATTEMPTS", updated.wrongAttempts);
+    if (latest.wrongAttempts >= MAX_VERIFICATION_WRONG_ATTEMPTS) {
+      logVerifyOutcome("TOO_MANY_ATTEMPTS", latest.wrongAttempts);
       return {
         kind: "too-many-attempts",
         code: "TOO_MANY_ATTEMPTS",
@@ -225,7 +216,7 @@ export async function executeVerifyEmail(
       };
     }
 
-    logVerifyOutcome("INVALID_CODE", updated.wrongAttempts);
+    logVerifyOutcome("INVALID_CODE", latest.wrongAttempts);
     return {
       kind: "invalid-code",
       code: "INVALID_CODE",
@@ -239,12 +230,12 @@ export async function executeVerifyEmail(
       tx: Prisma.TransactionClient,
     ): Promise<
       | { kind: "success"; attempts: number }
-      | { kind: "too-many-attempts"; attempts: number }
       | { kind: "expired-code"; attempts: number }
     > => {
       const codeUpdate = await tx.emailVerificationCode.updateMany({
         where: {
           id: challenge.id,
+          codeHash: challenge.codeHash,
           usedAt: null,
           wrongAttempts: { lt: MAX_VERIFICATION_WRONG_ATTEMPTS },
           expiresAt: { gt: now },
@@ -253,14 +244,7 @@ export async function executeVerifyEmail(
       });
 
       if (codeUpdate.count !== 1) {
-        const latest = await tx.emailVerificationCode.findUnique({
-          where: { id: challenge.id },
-          select: { wrongAttempts: true },
-        });
-        const attempts = latest?.wrongAttempts ?? challenge.wrongAttempts;
-        return attempts >= MAX_VERIFICATION_WRONG_ATTEMPTS
-          ? { kind: "too-many-attempts", attempts }
-          : { kind: "expired-code", attempts };
+        return { kind: "expired-code", attempts: challenge.wrongAttempts };
       }
 
       await tx.user.update({
@@ -271,16 +255,6 @@ export async function executeVerifyEmail(
       return { kind: "success", attempts: challenge.wrongAttempts };
     },
   );
-
-  if (txOutcome.kind === "too-many-attempts") {
-    logVerifyOutcome("TOO_MANY_ATTEMPTS", txOutcome.attempts);
-    return {
-      kind: "too-many-attempts",
-      code: "TOO_MANY_ATTEMPTS",
-      status: 400,
-      message: authCopy.errors.tooManyWrongCodes,
-    };
-  }
 
   if (txOutcome.kind === "expired-code") {
     logVerifyOutcome("EXPIRED_CODE", txOutcome.attempts);
@@ -294,75 +268,6 @@ export async function executeVerifyEmail(
 
   logVerifyOutcome("OK", txOutcome.attempts);
   return { kind: "success", status: 200 };
-}
-
-async function issueVerificationCode({
-  db,
-  now,
-  userId,
-  email,
-  sendBackground,
-}: {
-  db: VerifyEmailDbClient;
-  now: Date;
-  userId: string;
-  email: string;
-  sendBackground: typeof sendEmailInBackground;
-}): Promise<ResendCodeOutcome> {
-  const hourlyLimit = checkAccountCodeIssuanceLimit(userId, {
-    nowMs: now.getTime(),
-  });
-  if (!hourlyLimit.allowed) {
-    return {
-      kind: "rate-limited",
-      code: "RATE_LIMITED",
-      status: 429,
-      message: authCopy.errors.rateLimited,
-      retryAfterSeconds: hourlyLimit.retryAfterSeconds,
-    };
-  }
-
-  const plainCode = generateVerificationCode();
-  const codeHash = hashVerificationCode(plainCode);
-  const expiresAt = new Date(now.getTime() + VERIFICATION_CODE_TTL_MS);
-  const resendAfter = new Date(now.getTime() + VERIFICATION_RESEND_COOLDOWN_MS);
-
-  await db.emailVerificationCode.upsert({
-    where: { userId },
-    create: {
-      userId,
-      codeHash,
-      wrongAttempts: 0,
-      expiresAt,
-      resendAfter,
-      usedAt: null,
-      createdAt: now,
-    },
-    update: {
-      codeHash,
-      wrongAttempts: 0,
-      expiresAt,
-      resendAfter,
-      usedAt: null,
-      createdAt: now,
-    },
-  });
-
-  recordAccountCodeIssued(userId, { nowMs: now.getTime() });
-
-  const verificationEmail = buildVerificationEmail(plainCode);
-  sendBackground({
-    to: email,
-    subject: verificationEmail.subject,
-    text: verificationEmail.text,
-    html: verificationEmail.html,
-  });
-
-  return {
-    kind: "success",
-    status: 200,
-    resendAfter: resendAfter.toISOString(),
-  };
 }
 
 /**
@@ -410,6 +315,7 @@ export async function executeRequestVerificationCode(
   const existing = await db.emailVerificationCode.findUnique({
     where: { userId: user.userId },
     select: {
+      codeHash: true,
       wrongAttempts: true,
       expiresAt: true,
       usedAt: true,
@@ -432,6 +338,7 @@ export async function executeRequestVerificationCode(
     userId: user.userId,
     email: user.email,
     sendBackground,
+    expected: existing,
   });
   logRequestCodeOutcome(
     issued.kind === "rate-limited" ? "RATE_LIMITED" : "SENT",
@@ -480,7 +387,7 @@ export async function executeResendVerificationCode(
 
   const existing = await db.emailVerificationCode.findUnique({
     where: { userId: user.userId },
-    select: { resendAfter: true },
+    select: { codeHash: true, resendAfter: true },
   });
 
   if (existing && existing.resendAfter > now) {
@@ -503,5 +410,6 @@ export async function executeResendVerificationCode(
     userId: user.userId,
     email: user.email,
     sendBackground,
+    expected: existing,
   });
 }
