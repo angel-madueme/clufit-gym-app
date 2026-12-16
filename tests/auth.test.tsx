@@ -882,7 +882,7 @@ describe("Authentication views", () => {
 
     const authCss = readFileSync(resolve("src/app/auth/auth.module.css"), "utf8");
     expect(authCss).toMatch(
-      /\.secondaryButton\s*\{[^}]*width:\s*100%;[^}]*min-height:\s*var\(--sizing-target-minimum-preferred\);[^}]*border:\s*var\(--border-width-thin\)\s+solid\s+var\(--color-border-control\);[^}]*border-radius:\s*var\(--radius-sm\);/s,
+      /\.secondaryButton\s*\{[^}]*width:\s*100%;[^}]*min-height:\s*var\(--sizing-target-minimum-preferred\);[^}]*border:\s*var\(--border-width-thin\)\s+solid\s+var\(--color-border-control\);[^}]*border-radius:\s*var\(--radius-sm\);[^}]*color:\s*var\(--color-primary\);/s,
     );
 
     fetchMock.mockImplementation(async (input) => {

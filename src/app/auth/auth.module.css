@@ -196,7 +196,7 @@
   border: var(--border-width-thin) solid var(--color-border-control);
   border-radius: var(--radius-sm);
   background-color: var(--color-surface);
-  color: var(--color-on-surface);
+  color: var(--color-primary);
   text-decoration: none;
   cursor: pointer;
   font-family: var(--type-label-large-emphasized-font-family);
