@@ -1372,7 +1372,7 @@
     "components": {
       "status": "pending",
       "tokens": null,
-      "instruction": "Buttons, fields, cards, chips, navigation, dialogs and their variants/states need detailed specifications."
+      "instruction": "Button variants and action spacing are documented in .agent/rules/design-tokens.md under Buttons. Fields, cards, chips, navigation, dialogs and their variants/states still need detailed specifications."
     },
     "motion": {
       "status": "pending",
