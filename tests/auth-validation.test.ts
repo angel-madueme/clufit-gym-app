@@ -4,7 +4,6 @@ import {
   authActionSchema,
   evaluatePasswordRules,
   normalizeEmail,
-  normalizeNigerianPhoneToE164,
   normalizePasswordEnds,
   normalizeSpaces,
   signUpInputSchema,
@@ -13,7 +12,6 @@ import {
 const BASE_VALID_SIGNUP = {
   fullName: "Test Member",
   email: "test@example.com",
-  phone: "08000000001",
   memberNumber: "100001",
 };
 
@@ -26,28 +24,20 @@ describe("Shared Zod sign-up validation and normalization", () => {
     const parsed = signUpInputSchema.parse({
       fullName: "  ada   mcDonald  ",
       email: "  ADA.MCDONALD@EXAMPLE.COM  ",
-      phone: "08000000001",
       memberNumber: "100001",
       password: "  Strong  Pass1!  ",
     });
 
     expect(parsed.fullName).toBe("ada mcDonald");
     expect(parsed.email).toBe("ada.mcdonald@example.com");
-    expect(parsed.phone).toBe("+2348000000001");
+    expect(parsed).not.toHaveProperty("phone");
     expect(parsed.memberNumber).toBe("100001");
     expect(parsed.password).toBe("Strong  Pass1!");
   });
 
-  it("Converts supported Nigerian phone formats to canonical E.164 and rejects others", () => {
-    expect(normalizeNigerianPhoneToE164("08000000001")).toBe("+2348000000001");
-    expect(normalizeNigerianPhoneToE164("2348000000001")).toBe("+2348000000001");
-    expect(normalizeNigerianPhoneToE164("+2348000000001")).toBe("+2348000000001");
-    expect(normalizeNigerianPhoneToE164("0800 000 0001")).toBe("+2348000000001");
-
-    expect(normalizeNigerianPhoneToE164("+14155552671")).toBeNull();
-    expect(normalizeNigerianPhoneToE164("0800000001")).toBeNull();
-    expect(normalizeNigerianPhoneToE164("+2340800000001")).toBeNull();
-    expect(normalizeNigerianPhoneToE164("not-a-phone")).toBeNull();
+  it("requires only the four current sign-up fields and strips a legacy phone value", () => {
+    const parsed=signUpInputSchema.parse({...BASE_VALID_SIGNUP,password:"StrongPassword1!",phone:"legacy"});
+    expect(Object.keys(parsed).sort()).toEqual(["email","fullName","memberNumber","password"]);
   });
 
   it("Enforces 6-digit member numbers and every stricter FR-8a password rule", () => {

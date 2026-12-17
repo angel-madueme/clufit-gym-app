@@ -23,6 +23,7 @@ interface FakeMemberRecord {
   gymId: string;
   memberNumber: string;
   phone: string;
+  email: string | null;
 }
 
 interface FakeUserRecord {
@@ -69,12 +70,14 @@ function resetFakeDatabase() {
       gymId: "seed-gym-clufit",
       memberNumber: "100001",
       phone: "+2348000000001",
+      email: "member1@example.com",
     },
     {
       id: "member-2",
       gymId: "seed-gym-clufit",
       memberNumber: "100002",
       phone: "+2348000000002",
+      email: "member2@example.com",
     },
   ];
   state.users = [];
@@ -153,6 +156,7 @@ vi.mock("@/server/db/client", () => {
             return {
               id: found.id,
               phone: found.phone,
+              email: found.email,
               account: account ? { id: account.id } : null,
             };
           },
@@ -306,6 +310,8 @@ function makeNonBreachedFetchMock() {
 describe("POST /api/auth/sign-up", () => {
   beforeEach(() => {
     Object.assign(process.env, TEST_ENV);
+    vi.stubEnv("ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL","false");
+    vi.stubEnv("NODE_ENV","test");
     delete process.env.TRUSTED_IP_HEADER;
     resetFakeDatabase();
     resetIpRateLimitStore();
@@ -318,6 +324,7 @@ describe("POST /api/auth/sign-up", () => {
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     vi.useRealTimers();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
@@ -327,15 +334,15 @@ describe("POST /api/auth/sign-up", () => {
     delete process.env.TRUSTED_IP_HEADER;
   });
 
-  it("Matches Nigerian phone formats, stores hashed password/session, creates no code, and sends only welcome email in after()", async () => {
+  it("Matches normalized member email, stores hashed password/session, creates no code, and sends only welcome email in after()", async () => {
     const infoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+    state.members[0]!.email = "ada.mcdonald@example.com";
     const plainPassword = "  Strong  Pass1!  ";
 
     const response = await POST(
       makeSignUpRequest({
         fullName: "  ada   mcDonald  ",
         email: "  ADA.MCDONALD@Example.COM ",
-        phone: "08000000001",
         memberNumber: "100001",
         password: plainPassword,
       }),
@@ -413,7 +420,6 @@ describe("POST /api/auth/sign-up", () => {
       makeSignUpRequest({
         fullName: "Test Member One",
         email: "member1@example.com",
-        phone: "2348000000001",
         memberNumber: "100001",
         password: "StrongPassword1!",
       }),
@@ -431,22 +437,20 @@ describe("POST /api/auth/sign-up", () => {
     expect(errorLogs).not.toContain("smtp-test-password-never-logged");
   });
 
-  it("Returns the exact same refusal for wrong number, wrong phone, already registered member, and email taken", async () => {
+  it("Returns the exact same refusal for wrong number, wrong email, already registered member, and email taken", async () => {
     const wrongNumber = await POST(
       makeSignUpRequest({
         fullName: "Test Member",
         email: "new1@example.com",
-        phone: "+2348000000001",
         memberNumber: "999999",
         password: "StrongPassword1!",
       }),
     );
 
-    const wrongPhone = await POST(
+    const wrongEmail = await POST(
       makeSignUpRequest({
         fullName: "Test Member",
         email: "new2@example.com",
-        phone: "+2348000000099",
         memberNumber: "100001",
         password: "StrongPassword1!",
       }),
@@ -467,23 +471,22 @@ describe("POST /api/auth/sign-up", () => {
       makeSignUpRequest({
         fullName: "Test Member",
         email: "fresh@example.com",
-        phone: "+2348000000001",
         memberNumber: "100001",
         password: "StrongPassword1!",
       }),
     );
 
+    state.members[1]!.email = "taken@example.com";
     const emailTaken = await POST(
       makeSignUpRequest({
         fullName: "Test Member Two",
         email: "TAKEN@example.com",
-        phone: "+2348000000002",
         memberNumber: "100002",
         password: "StrongPassword1!",
       }),
     );
 
-    for (const res of [wrongNumber, wrongPhone, alreadyRegistered, emailTaken]) {
+    for (const res of [wrongNumber, wrongEmail, alreadyRegistered, emailTaken]) {
       expect(res.status).toBe(400);
       expect(await res.json()).toEqual({
         code: "REFUSAL",
@@ -501,8 +504,7 @@ describe("POST /api/auth/sign-up", () => {
       const refusal = await POST(
         makeSignUpRequest({
           fullName: "Test Member One",
-          email: "member1@example.com",
-          phone: "+2348000000099",
+          email: "mismatch@example.com",
           memberNumber: "100001",
           password: "StrongPassword1!",
         }),
@@ -516,12 +518,11 @@ describe("POST /api/auth/sign-up", () => {
       if (blockedNow) expect(refusal.headers.get("retry-after")).toBe("3600");
     }
 
-    // 6th attempt is blocked for 1 hour even with the real matching phone, and sends no email.
+    // 6th attempt is blocked for 1 hour even with the real matching email, and sends no email.
     const blocked = await POST(
       makeSignUpRequest({
         fullName: "Test Member One",
         email: "member1@example.com",
-        phone: "+2348000000001",
         memberNumber: "100001",
         password: "StrongPassword1!",
       }),
@@ -540,7 +541,6 @@ describe("POST /api/auth/sign-up", () => {
       makeSignUpRequest({
         fullName: "Test Member One",
         email: "member1@example.com",
-        phone: "+2348000000001",
         memberNumber: "100001",
         password: "StrongPassword1!",
       }),
@@ -558,7 +558,6 @@ describe("POST /api/auth/sign-up", () => {
           {
             fullName: "Test Member",
             email: `attempt${index}@example.com`,
-            phone: "+2348000000099",
             memberNumber: `9900${String(index).padStart(2, "0")}`,
             password: "StrongPassword1!",
           },
@@ -573,7 +572,6 @@ describe("POST /api/auth/sign-up", () => {
         {
           fullName: "Test Member One",
           email: "member1@example.com",
-          phone: "+2348000000001",
           memberNumber: "100001",
           password: "StrongPassword1!",
         },
@@ -610,7 +608,6 @@ describe("POST /api/auth/sign-up", () => {
       makeSignUpRequest({
         fullName: "Test Member One",
         email: "member1@example.com",
-        phone: "+2348000000001",
         memberNumber: "100001",
         password: leakedPass,
       }),
@@ -626,7 +623,6 @@ describe("POST /api/auth/sign-up", () => {
       makeSignUpRequest({
         fullName: "Test Member One",
         email: "member1@example.com",
-        phone: "+2348000000001",
         memberNumber: "100001",
         password: "SafeUniquePassword1!",
       }),
@@ -643,7 +639,6 @@ describe("POST /api/auth/sign-up", () => {
       makeSignUpRequest({
         fullName: "Test Member One",
         email: "member1@example.com",
-        phone: "+2348000000001",
         memberNumber: "100001",
         password: "strongpass8",
       }),
@@ -662,7 +657,6 @@ describe("POST /api/auth/sign-up", () => {
         {
           fullName: "Test Member One",
           email: "member1@example.com",
-          phone: "+2348000000001",
           memberNumber: "100001",
           password: "StrongPassword1!",
         },
@@ -676,9 +670,10 @@ describe("POST /api/auth/sign-up", () => {
     });
   });
   it("rolls back the account if session creation fails and sends no welcome email", async () => {
+    state.members[0]!.email="test@example.test";
     vi.mocked(prisma.session.create).mockRejectedValueOnce(new Error("Session write failed"));
     const response = await POST(makeSignUpRequest({
-      fullName:"Test Member", email:"test@example.test", phone:"+2348000000001", memberNumber:"100001", password:"SafePassword123!"
+      fullName:"Test Member", email:"test@example.test", memberNumber:"100001", password:"SafePassword123!"
     }));
     expect(response.status).toBe(500);
     expect(state.users).toHaveLength(0);
@@ -688,11 +683,29 @@ describe("POST /api/auth/sign-up", () => {
 
   it("atomically counts concurrent member-number refusals and returns 429 on the fifth", async () => {
     const responses = await Promise.all(Array.from({length:5},()=>POST(makeSignUpRequest({
-      fullName:"Test Member", email:"test@example.test", phone:"+2348000000009", memberNumber:"100001", password:"SafePassword123!"
+      fullName:"Test Member", email:"test@example.test", memberNumber:"100001", password:"SafePassword123!"
     }))));
     expect(responses.map(r=>r.status).sort()).toEqual([400,400,400,400,429]);
     expect(state.attempts[0]!.failedAttempts).toBe(5);
     expect(state.attempts[0]!.lockedUntil).not.toBeNull();
+    expect(state.users).toHaveLength(0);
+  });
+
+  it.each([false,true])("handles missing member email only with switch=%s and never writes Member", async allowed => {
+    vi.stubEnv("ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL",String(allowed));
+    state.members[0]!.email=null;
+    const before=state.members.map(member=>({...member}));
+    const response=await POST(makeSignUpRequest({fullName:"Test Member",email:"personal@example.test",memberNumber:"100001",password:"StrongPassword1!"}));
+    expect(response.status).toBe(allowed?201:400);
+    if(!allowed) expect(await response.json()).toEqual({code:"REFUSAL",error:authCopy.errors.signUpRefusal});
+    else expect(state.users[0]!.email).toBe("personal@example.test");
+    expect(state.members).toEqual(before);
+  });
+  it("never bypasses a mismatching stored email even when the development switch is enabled", async () => {
+    vi.stubEnv("ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL","true");
+    const response=await POST(makeSignUpRequest({fullName:"Test Member",email:"different@example.test",memberNumber:"100001",password:"StrongPassword1!"}));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({code:"REFUSAL",error:authCopy.errors.signUpRefusal});
     expect(state.users).toHaveLength(0);
   });
 

@@ -96,7 +96,7 @@ describe("Auth accessibility readiness", () => {
     const controls = Array.from(document.querySelectorAll<HTMLElement>("a[href], input, button"));
     const order = {
       "sign-in": ["Clufit", "Email", "Forgot password?", "Password", "Show password", "Sign in", "Continue with Google", "Continue with Apple", "Sign up"],
-      "sign-up": ["Clufit", "Full name", "Email", "Phone number", "Member number", "Password", "Show password", "Create account", "Privacy Policy", "Terms of Service", "Continue with Google", "Continue with Apple", "Sign in"],
+      "sign-up": ["Clufit", "Full name", "Email", "Member number", "Password", "Show password", "Privacy Policy", "Terms of Service", "Create account", "Continue with Google", "Continue with Apple", "Sign in"],
       "reset-password": ["Clufit", "Email", "Send reset link", "Back to sign in"],
     };
     expect(controls).toHaveLength(order[hash].length);
@@ -199,9 +199,6 @@ describe("Auth accessibility readiness", () => {
     });
     fireEvent.change(screen.getByLabelText("Email"), {
       target: { value: "amy@example.com" },
-    });
-    fireEvent.change(screen.getByLabelText("Phone number"), {
-      target: { value: "+2348012345678" },
     });
     fireEvent.change(screen.getByLabelText("Member number"), {
       target: { value: "123456" },
