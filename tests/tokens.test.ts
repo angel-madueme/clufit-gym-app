@@ -143,7 +143,7 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
     for (const [expected, declarations] of [[reference.tokens, root], [reference.darkTokens, dark]] as const) {
       for (const [name, value] of Object.entries(expected)) {
         expect(declarations.get(name), name).toBe(value);
-        expect(value).toMatch(/^var\(--primitive-neutral-variant-\d+\)$/);
+        expect(value).toMatch(/^var\(--primitive-neutral-\d+\)$/);
       }
     }
     const declarations = new Map(root);
@@ -154,7 +154,7 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
     const text = color("--color-button-tertiary-text");
     const resting = contrastRatio(text, color("--color-button-tertiary-background"));
     expect(resting).toBeGreaterThanOrEqual(7);
-    expect(color("--color-button-tertiary-background")).toBe(color("--primitive-neutral-variant-95"));
+    expect(color("--color-button-tertiary-background")).toBe(color("--primitive-neutral-95"));
     expect(contrastRatio(text, color("--color-button-tertiary-hover-background"))).toBeGreaterThanOrEqual(7);
   });
 
