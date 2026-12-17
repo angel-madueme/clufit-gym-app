@@ -3,7 +3,6 @@ import {
   evaluatePasswordRules,
   fullNameSchema,
   memberNumberSchema,
-  nigerianPhoneSchema,
   signInPasswordSchema,
   signUpPasswordSchema,
   validateFieldWithSchema,
@@ -51,8 +50,6 @@ export function fieldError(
       return validateFieldWithSchema(fullNameSchema, value);
     case "email":
       return validateFieldWithSchema(emailSchema, value);
-    case "phone":
-      return validateFieldWithSchema(nigerianPhoneSchema, value);
     case "memberNumber":
       return validateFieldWithSchema(memberNumberSchema, value);
     case "password":

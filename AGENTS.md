@@ -38,7 +38,7 @@ Five member features ship. Nothing else ships, except the items under "Also ship
 4. Pay. The member pays her renewal or outstanding balance through the payment gateway. A confirmed renewal extends her membership with no staff action. She gets a receipt in the app.
 5. Ask the desk. When the records hold no answer, or the question is on the never answer list, Clufit says so in one sentence, names the officer on duty and opens WhatsApp with her question typed in.
  
-Also ships: email and password accounts, email verification, sessions and account deletion (PRD 6.1), the home screen (PRD 6.2), receipts (FR-49), the "this is wrong" control (PRD 6.8) and the public marketing page at `/` for gym members (PRD 6.13). These are not features. Sign-up requires a six-digit member number and a phone number matching the same existing gym member record on the server. One member record can have only one account. Google sign-in is deferred; Apple waits for an Apple Developer account. PINs, desk activation codes and the one-device rule are retired. `/activate` redirects to `/auth` with HTTP 308.
+Also ships: email and password accounts, email verification, sessions and account deletion (PRD 6.1), the home screen (PRD 6.2), receipts (FR-49), the "this is wrong" control (PRD 6.8) and the public marketing page at `/` for gym members (PRD 6.13). These are not features. Sign-up matches a six-digit member number with the trimmed, lowercase email on the same unclaimed Member record. A missing Member.email permits a claim only with ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL=true outside production; the default is false. A stored email mismatch is never bypassed. All matching failures use the existing generic refusal and existing counters; sign-up never writes its typed email onto Member. One member record can have only one account. Google sign-in is deferred; Apple waits for an Apple Developer account. PINs, desk activation codes and the one-device rule are retired. `/activate` redirects to `/auth` with HTTP 308.
 Balance answers and arrears payments go live only after the balance launch condition in PRD 5.4. Ask how that gate is switched before building it.
 Build only the staff and owner screens listed in PRD 6.9 and 6.10.
 The home screen renders cached status first only for the same previously authorized, verified account, with tappable questions below it. Unverified accounts receive the dashboard shell only. Typing is optional (PRD FR-3, FR-10 and FR-12).
@@ -87,6 +87,7 @@ Paths from PRD section 8.8. Use these paths. If one blocks the work, stop and as
 - `AGENTS.md`. This file, at the repository root.
 - `prisma/schema.prisma` and `prisma/migrations/`.
 - `src/app/`. Pages and route handlers. Marketing at `/`, auth views on `/auth`, dashboard at `/home`, and a 308 redirect from `/activate` to `/auth`. Staff screens under `/staff`. Owner screens under `/owner`.
+- `src/instrumentation.ts`. Validates the development-only member claim switch at server startup.
 - `src/proxy.ts`. Cookie-presence routing only; missing member cookie redirects to `/auth#sign-in`. Staff and owner cookies remain separate. The proxy is never proof of authentication or authorization.
 - `src/server/`. The only place allowed to import the database client.
 - `src/server/db/client.ts`. The database client.
@@ -187,3 +188,5 @@ When a rules file and the PRD disagree, stop and ask.
 - Webhook tests. The acceptance criteria under FR-48.
 - Tier filter test. A Basic session never receives a PREMIUM chunk.
 - Version one and version two. Version one collects data and sends authentication email only. Version two builds reminders and agents on that data.
+
+Optional phone collection is deferred to settings and is not part of member email sign-up. The existing gym Member.phone is unchanged.

@@ -4,7 +4,6 @@ import { authCopy } from "@/content/auth-copy";
 export type AuthFieldName =
   | "fullName"
   | "email"
-  | "phone"
   | "memberNumber"
   | "password"
   | "verificationCode";
@@ -25,24 +24,6 @@ export function normalizeEmail(value: string): string {
  */
 export function normalizePasswordEnds(value: string): string {
   return value.trim();
-}
-
-/**
- * Converts Nigerian phone numbers (`080...`, `234...`, `+234...`) to canonical
- * E.164 (`+234...`). Returns null if the value is not a supported Nigerian number.
- */
-export function normalizeNigerianPhoneToE164(value: string): string | null {
-  const compact = value.trim().replace(/[\s-]+/g, "");
-  if (/^\+234[1-9]\d{9}$/.test(compact)) {
-    return compact;
-  }
-  if (/^234[1-9]\d{9}$/.test(compact)) {
-    return `+${compact}`;
-  }
-  if (/^0[1-9]\d{9}$/.test(compact)) {
-    return `+234${compact.slice(1)}`;
-  }
-  return null;
 }
 
 export const fullNameSchema = z.string().transform((value, ctx) => {
@@ -66,20 +47,6 @@ export const emailSchema = z.string().transform((value, ctx) => {
     return z.NEVER;
   }
   return normalized;
-});
-
-export const nigerianPhoneSchema = z.string().transform((value, ctx) => {
-  const trimmed = value.trim();
-  if (trimmed.length === 0) {
-    ctx.addIssue({ code: "custom", message: authCopy.errors.phoneRequired });
-    return z.NEVER;
-  }
-  const e164 = normalizeNigerianPhoneToE164(trimmed);
-  if (!e164) {
-    ctx.addIssue({ code: "custom", message: authCopy.errors.phoneInvalid });
-    return z.NEVER;
-  }
-  return e164;
 });
 
 export const memberNumberSchema = z.string().transform((value, ctx) => {
@@ -161,7 +128,6 @@ export const verificationCodeSchema = z.string().transform((value, ctx) => {
 export const signUpInputSchema = z.object({
   fullName: fullNameSchema,
   email: emailSchema,
-  phone: nigerianPhoneSchema,
   memberNumber: memberNumberSchema,
   password: signUpPasswordSchema,
 });
@@ -203,7 +169,6 @@ export const authActionSchema = z.discriminatedUnion("action", [
     action: z.literal("sign-up"),
     fullName: fullNameSchema,
     email: emailSchema,
-    phone: nigerianPhoneSchema,
     memberNumber: memberNumberSchema,
     password: signUpPasswordSchema,
   }),

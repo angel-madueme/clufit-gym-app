@@ -81,3 +81,7 @@ Load this file for any change that touches keys, env files, auth, cookies, webho
 
 - Sign-in also counts failures for every normalized email in a bounded in-memory store keyed only by its SHA-256 digest. Five failures within one hour start a one-hour public cooldown; known and unknown addresses receive identical status, body and Retry-After behavior. Persistent account locks still refuse access, including after a process restart; they never independently reveal account existence through a different public response. Unknown addresses receive dummy password verification and no lock email.
 - Sign-up atomically counts refusals in the existing MemberSignupAttempt row. The refusal that reaches five returns the existing generic rate-limit response with HTTP 429 and Retry-After; other matching failures keep the generic refusal.
+
+## Development-only member claims
+
+- ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL defaults to false and accepts only boolean true/false configuration. It permits an unclaimed member number without a gym email to be used for local testing; it never bypasses a stored email mismatch. src/server/env.ts validates it, and src/instrumentation.ts rejects production startup when it is true. Never enable it in production. A claim writes only User.email, never Member.email.

@@ -105,7 +105,7 @@ describe("Authentication views", () => {
     setHash("sign-up");
     renderAuth();
     await screen.findByRole("heading", { name: "Create your account" });
-    expect(screen.getByText("Link your gym card to access your membership and get answers anytime.")).toBeVisible();
+    expect(screen.getByText("Link your membership to see your details and get answers anytime.")).toBeVisible();
   });
   it.each([
     ["sign-in", "Sign in"],
@@ -117,7 +117,11 @@ describe("Authentication views", () => {
     const button = await screen.findByRole("button", { name: label });
     expect(button.parentElement).toHaveClass(fieldStyles.formActions);
     expect(button.parentElement?.parentElement).toHaveClass(fieldStyles.form);
-    expect(button.parentElement?.previousElementSibling).toHaveClass(inputStyles.fieldGroup);
+    const previous = button.parentElement?.previousElementSibling;
+    if (hash === "sign-up") {
+      expect(previous).toHaveClass(fieldStyles.consent);
+      expect(previous?.previousElementSibling).toHaveClass(inputStyles.fieldGroup);
+    } else expect(previous).toHaveClass(inputStyles.fieldGroup);
   });
 
   it("defines one responsive-independent action gap without extra submit margins", () => {
@@ -235,13 +239,12 @@ describe("Authentication views", () => {
     for (const [label, placeholder] of [
       ["Full name", "Enter your full name"],
       ["Email", "Enter your email address"],
-      ["Phone number", "Enter your phone number"],
       ["Member number", "Enter your 6-digit number"],
       ["Password", "Create a password"],
     ]) {
       expect(screen.getByLabelText(label)).toHaveAttribute("placeholder", placeholder);
     }
-    expect(screen.getByText("Find this on your gym card.")).toBeTruthy();
+    expect(screen.getByText("Your gym will provide this.")).toBeTruthy();
 
     setHash("reset-password");
     fireEvent(window, new HashChangeEvent("hashchange"));
@@ -273,7 +276,6 @@ describe("Authentication views", () => {
   it.each([
     ["Full name", "fullName", authCopy.errors.fullName, "Amy Ma"],
     ["Email", "email", authCopy.errors.emailRequired, "amy@example.com"],
-    ["Phone number", "phone", authCopy.errors.phoneRequired, "+2348012345678"],
     ["Member number", "memberNumber", authCopy.errors.memberNumber, "123456"],
     ["Password", "password", authCopy.errors.passwordRequired, "StrongPass8!"],
   ])("keeps the %s error live region mounted before, during and after validation", async (label, name, message, validValue) => {
@@ -310,7 +312,6 @@ describe("Authentication views", () => {
     const submit = await screen.findByRole("button", { name: "Create account" });
     const name = screen.getByLabelText("Full name");
     const email = screen.getByLabelText("Email");
-    const phone = screen.getByLabelText("Phone number");
     const memberNumber = screen.getByLabelText("Member number");
     const password = screen.getByLabelText("Password");
     expect(submit).toBeDisabled();
@@ -322,16 +323,6 @@ describe("Authentication views", () => {
     expectErrorWithIcon(authCopy.errors.fullName);
     change(name, "Amy Ma");
     change(email, "amy@example.com");
-    fireEvent.blur(phone);
-    expectErrorWithIcon(authCopy.errors.phoneRequired);
-    change(phone, "12345");
-    fireEvent.blur(phone);
-    expectErrorWithIcon(authCopy.errors.phoneInvalid);
-    change(phone, "1234567890123456");
-    fireEvent.blur(phone);
-    expectErrorWithIcon(authCopy.errors.phoneInvalid);
-    change(phone, "+2348012345678");
-
     fireEvent.blur(memberNumber);
     expectErrorWithIcon(authCopy.errors.memberNumber);
     change(memberNumber, "12x34567890");
@@ -375,7 +366,6 @@ describe("Authentication views", () => {
     }
     expect(submit).toBeEnabled();
     expect(name).toHaveAttribute("autocomplete", "name");
-    expect(phone).toHaveAttribute("autocomplete", "tel");
     expect(password).toHaveAttribute("autocomplete", "new-password");
   });
 
@@ -498,7 +488,6 @@ describe("Authentication views", () => {
     await screen.findByRole("heading", { name: "Create your account" });
     change(screen.getByLabelText("Full name"), "Amy Ma");
     change(screen.getByLabelText("Email"), "amy@example.com");
-    change(screen.getByLabelText("Phone number"), "08012345678");
     change(screen.getByLabelText("Member number"), "123456");
     change(screen.getByLabelText("Password"), "StrongPass8!");
     fireEvent.click(screen.getByRole("button", { name: "Create account" }));
@@ -616,7 +605,6 @@ describe("Authentication views", () => {
     await screen.findByRole("heading", { name: "Create your account" });
     change(screen.getByLabelText("Full name"), "Amy Ma");
     change(screen.getByLabelText("Email"), "amy@example.com");
-    change(screen.getByLabelText("Phone number"), "+2348012345678");
     change(screen.getByLabelText("Member number"), "123456");
     change(screen.getByLabelText("Password"), "StrongPass8!");
 
@@ -804,7 +792,6 @@ describe("Authentication views", () => {
       await screen.findByRole("heading", { name: "Create your account" });
       change(screen.getByLabelText("Full name"), "Amy Ma");
       change(screen.getByLabelText("Email"), "amy@example.com");
-      change(screen.getByLabelText("Phone number"), "+2348012345678");
       change(screen.getByLabelText("Member number"), "123456");
       change(screen.getByLabelText("Password"), "StrongPass8!");
       fireEvent.click(screen.getByRole("button", { name: "Create account" }));
@@ -1007,4 +994,23 @@ describe("Authentication views", () => {
     fireEvent.click(show);
     expect(screen.getByRole("button", { name: "Show password" })).toHaveAttribute("aria-pressed", "true");
   });
+});
+
+
+it("signs up without a phone field or payload and keeps consent before Create account", async () => {
+  setHash("sign-up");renderAuth();
+  await screen.findByRole("heading",{name:authCopy.signUp.title});
+  expect(screen.queryByLabelText("Phone number")).toBeNull();
+  change(screen.getByLabelText("Full name"),"Test Member");
+  change(screen.getByLabelText("Email"),"test@example.test");
+  change(screen.getByLabelText("Member number"),"100001");
+  change(screen.getByLabelText("Password"),"StrongPassword1!");
+  const submit=screen.getByRole("button",{name:"Create account"});
+  const consent=screen.getByText(/By continuing/);
+  expect(consent.compareDocumentPosition(submit)&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(submit).toBeEnabled();
+  fireEvent.click(submit);
+  await waitFor(()=>expect(globalThis.fetch).toHaveBeenCalled());
+  const payload=JSON.parse(String(vi.mocked(globalThis.fetch).mock.calls.at(-1)?.[1]?.body));
+  expect(Object.keys(payload).sort()).toEqual(["email","fullName","memberNumber","password"]);
 });

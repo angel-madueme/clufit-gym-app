@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { Hash, Lock, Mail, Phone, UserRound } from "lucide-react";
+import { Hash, Lock, Mail, UserRound } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   type FormEvent,
@@ -36,13 +36,12 @@ import styles from "./auth.module.css";
 import { useRetryAfter } from "./use-retry-after";
 
 type FieldValues = Record<
-  "fullName" | "email" | "phone" | "memberNumber" | "password",
+  "fullName" | "email" | "memberNumber" | "password",
   string
 >;
 const INITIAL_VALUES: FieldValues = {
   fullName: "",
   email: "",
-  phone: "",
   memberNumber: "",
   password: "",
 };
@@ -50,7 +49,6 @@ const INITIAL_VALUES: FieldValues = {
 interface SignUpPayload {
   fullName: string;
   email: string;
-  phone: string;
   memberNumber: string;
   password: string;
 }
@@ -557,7 +555,7 @@ export function AuthScreen() {
 
   const signInValid = isValid(["email", "password"]);
   const signUpValid = isValid(
-    ["fullName", "email", "phone", "memberNumber", "password"],
+    ["fullName", "email", "memberNumber", "password"],
     true,
   );
   const resetValid = isValid(["email"]);
@@ -588,7 +586,6 @@ export function AuthScreen() {
     signUpMutation.mutate({
       fullName: values.fullName,
       email: values.email,
-      phone: values.phone,
       memberNumber: values.memberNumber,
       password: values.password,
     });
@@ -782,7 +779,6 @@ export function AuthScreen() {
                   <AuthErrorAlert id="sign-up-form-error" message={signUpError} />
                   {field("fullName", authCopy.signUp.fullNameLabel, authCopy.signUp.fullNamePlaceholder, "name", UserRound)}
                   {field("email", authCopy.signUp.emailLabel, authCopy.signUp.emailPlaceholder, "email", Mail, { type: "email", inputMode: "email" })}
-                  {field("phone", authCopy.signUp.phoneLabel, authCopy.signUp.phonePlaceholder, "tel", Phone, { type: "tel", inputMode: "tel" })}
                   {field("memberNumber", authCopy.signUp.memberNumberLabel, authCopy.signUp.memberNumberPlaceholder, "off", Hash, { inputMode: "numeric", maxLength: 6, hint: authCopy.signUp.memberNumberHint })}
                   {field("password", authCopy.signUp.passwordLabel, authCopy.signUp.passwordPlaceholder, "new-password", Lock, {
                     type: "password",
@@ -802,6 +798,7 @@ export function AuthScreen() {
                       />
                     ),
                   })}
+                  <AuthConsent />
                   <div className={styles.formActions}>
                     <button
                       className={styles.submitButton}
@@ -817,7 +814,6 @@ export function AuthScreen() {
                     </button>
                   </div>
                 </form>
-                <AuthConsent />
                 <AuthSocialButtons />
               </>
             ) : null}

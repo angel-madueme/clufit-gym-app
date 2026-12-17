@@ -50,6 +50,8 @@ model Member {
   firstName    String
   lastName     String
   phone        String
+  /// Optional gym email, stored trimmed/lowercase by member writers. Sign-up never writes it.
+  email        String?   @unique
   tier         Tier      @default(BASIC)
   expiryDate   DateTime  @db.Date
   cancelledAt  DateTime? @db.Date

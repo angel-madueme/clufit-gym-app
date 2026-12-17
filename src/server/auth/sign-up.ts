@@ -6,6 +6,7 @@ import {
   createMemberSession,
   type CreatedMemberSession,
 } from "@/server/auth/session";
+import { getMemberClaimSwitch } from "@/server/env";
 import { prisma } from "@/server/db/client";
 import { sendEmailInBackground } from "@/server/email/mailer";
 import { buildWelcomeEmail } from "@/server/email/templates/welcome-email";
@@ -141,6 +142,7 @@ export async function executeMemberSignUp(
   clientIp: string,
   deps: SignUpDependencies = {},
 ): Promise<SignUpOutcome> {
+  const allowWithoutEmail = getMemberClaimSwitch();
   const db = deps.db ?? prisma;
   const now = deps.now ?? new Date();
   const checkBreached = deps.checkBreachedPassword ?? isPasswordBreached;
@@ -230,7 +232,7 @@ export async function executeMemberSignUp(
       },
       select: {
         id: true,
-        phone: true,
+        email: true,
         account: { select: { id: true } },
       },
     }),
@@ -242,7 +244,9 @@ export async function executeMemberSignUp(
 
   const matchesRecord =
     member !== null &&
-    member.phone === input.phone &&
+    (member.email !== null
+      ? member.email.trim().toLowerCase() === input.email
+      : allowWithoutEmail) &&
     member.account === null &&
     existingEmailUser === null;
 

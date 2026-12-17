@@ -1,5 +1,5 @@
 // no database
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, vi, describe, expect, it } from "vitest";
 import { EnvConfigError, getCronSecret, getServerEnv, parseServerEnv } from "@/server/env";
 
 const VALID_TEST_ENV = {
@@ -17,6 +17,7 @@ const VALID_TEST_ENV = {
 
 describe("Server environment config validation", () => {
   afterEach(() => {
+    vi.unstubAllEnvs();
     for (const key of Object.keys(VALID_TEST_ENV)) {
       delete process.env[key];
     }
@@ -27,6 +28,7 @@ describe("Server environment config validation", () => {
     const parsed = parseServerEnv({ ...VALID_TEST_ENV });
 
     expect(parsed).toEqual({
+      ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL:false,
       APP_URL: "http://localhost:3000",
       TRUSTED_IP_HEADER: undefined,
       SMTP_HOST: "smtp.example.test",
@@ -149,4 +151,20 @@ describe("Server environment config validation", () => {
       /CRON_SECRET/,
     );
   });
+  it("defaults the member claim switch to false and accepts explicit boolean strings", () => {
+    expect(parseServerEnv({...VALID_TEST_ENV}).ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL).toBe(false);
+    expect(parseServerEnv({...VALID_TEST_ENV,ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL:"true",NODE_ENV:"development"}).ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL).toBe(true);
+    expect(parseServerEnv({...VALID_TEST_ENV,ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL:"false",NODE_ENV:"production"}).ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL).toBe(false);
+    expect(()=>parseServerEnv({...VALID_TEST_ENV,ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL:"yes"})).toThrow(/ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL/);
+  });
+  it("refuses production configuration and startup when member claims without email are enabled", async () => {
+    expect(()=>parseServerEnv({...VALID_TEST_ENV,ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL:"true",NODE_ENV:"production"})).toThrow(/ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL/);
+    vi.stubEnv("NODE_ENV","production");
+    vi.stubEnv("ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL","true");
+    const {register}=await import("@/instrumentation");
+    await expect(register()).rejects.toThrow(/ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL/);
+    vi.stubEnv("ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL","false");
+    await expect(register()).resolves.toBeUndefined();
+  });
+
 });
