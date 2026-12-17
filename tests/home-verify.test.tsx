@@ -864,6 +864,9 @@ describe("Shared dialog focus behavior", () => {
     expect(input).toHaveAttribute("autocomplete","off");
     expect(input).toHaveAttribute("spellcheck","false");
     expect(within(dialog).queryByRole("button",{name:authCopy.showPassword})).toBeNull();
+    const modalCss=readFileSync(resolve("src/app/home/delete-account-modal.module.css"),"utf8");
+    expect(modalCss).toMatch(/\.confirmationSupporting\s*\{[^}]*font-size:\s*var\(--type-body-small-emphasized-font-size\)/);
+    expect(modalCss).toMatch(/@media\s*\(min-width:\s*768px\)\s*\{[\s\S]*\.confirmationSupporting\s*\{[^}]*font-size:\s*var\(--type-body-medium-emphasized-font-size\)/);
   });
 
 });
