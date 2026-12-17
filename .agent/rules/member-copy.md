@@ -24,11 +24,11 @@ The approved sign-up supporting line is "Link your membership to see your detail
 | Sign-out button label | "Sign out" |
 | Delete account button label | "Delete account" |
 | Delete account dialog title | "Delete your account" |
-| Delete account dialog text | "Your account will be deleted in 30 days and you will be signed out everywhere. We will keep your membership and payment records." |
-| Delete account field label | "Password" |
+| Delete account dialog text | "Your account will be deleted in 30 days and you will be signed out everywhere. We will keep your membership and payment records. To confirm, type your email address below." |
+| Delete account field label | "Email address" |
 | Delete account confirm button | "Delete account" |
 | Delete account cancel button | "Cancel" |
-| Delete account wrong password | "That password is not right. Check it and try again." |
+| Delete account wrong email | "That email does not match your account. Check it and try again." |
 | Delete account scheduled snack bar | "Your account is scheduled for deletion." |
 | Deletion scheduled email subject | "Your Clufit account is scheduled for deletion" |
 | Deletion scheduled email heading | "Account deletion scheduled" |

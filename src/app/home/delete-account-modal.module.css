@@ -86,6 +86,16 @@
 
 .modalSupporting {
   text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.confirmationSupporting {
+  font-family: var(--type-body-small-emphasized-font-family);
+  font-size: var(--type-body-small-emphasized-font-size);
+  font-weight: var(--type-body-small-emphasized-font-weight);
+  line-height: var(--type-body-small-emphasized-line-height);
+  letter-spacing: var(--type-body-small-emphasized-letter-spacing);
+  overflow-wrap: anywhere;
 }
 
 .dangerButton {
@@ -130,6 +140,14 @@
 }
 
 @media (min-width: 768px) {
+  .confirmationSupporting {
+    font-family: var(--type-body-medium-emphasized-font-family);
+    font-size: var(--type-body-medium-emphasized-font-size);
+    font-weight: var(--type-body-medium-emphasized-font-weight);
+    line-height: var(--type-body-medium-emphasized-line-height);
+    letter-spacing: var(--type-body-medium-emphasized-letter-spacing);
+  }
+
   .dangerButton {
     min-height: var(--sizing-button-primary-height);
   }

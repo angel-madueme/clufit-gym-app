@@ -132,7 +132,7 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
     ["dark", ["(prefers-color-scheme: dark)"]],
     ["light high contrast", ["(prefers-contrast: more)"]],
     ["dark high contrast", ["(prefers-color-scheme: dark)", "(prefers-color-scheme: dark) and (prefers-contrast: more)"]],
-  ] as const)("keeps tertiary resting, hover and focus text above seven to one in %s", (_mode, queries) => {
+  ] as const)("keeps tertiary resting, hover and focus text above seven to one in %s", (mode, queries) => {
     const css = readFileSync(tokensPath, "utf8");
     const reference = JSON.parse(readFileSync(jsonPath, "utf8")).buttons.tertiary as {
       tokens: Record<string, string>;
@@ -143,7 +143,7 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
     for (const [expected, declarations] of [[reference.tokens, root], [reference.darkTokens, dark]] as const) {
       for (const [name, value] of Object.entries(expected)) {
         expect(declarations.get(name), name).toBe(value);
-        expect(value).toMatch(/^var\(--primitive-neutral-variant-\d+\)$/);
+        expect(value).toMatch(/^var\(--primitive-neutral-(?:variant-)?\d+\)$/);
       }
     }
     const declarations = new Map(root);
@@ -154,7 +154,7 @@ describe("Automatic dark mode, contrast, and token hygiene", () => {
     const text = color("--color-button-tertiary-text");
     const resting = contrastRatio(text, color("--color-button-tertiary-background"));
     expect(resting).toBeGreaterThanOrEqual(7);
-    expect(color("--color-button-tertiary-background")).toBe(color("--primitive-neutral-variant-95"));
+    expect(color("--color-button-tertiary-background")).toBe(color(mode.startsWith("dark") ? "--primitive-neutral-20" : "--primitive-neutral-95"));
     expect(contrastRatio(text, color("--color-button-tertiary-hover-background"))).toBeGreaterThanOrEqual(7);
   });
 

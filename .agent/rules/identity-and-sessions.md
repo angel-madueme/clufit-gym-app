@@ -81,3 +81,8 @@ New copy approval is also required for breached-password refusal, the shared lim
 - Sign-up atomically counts refusals in the existing MemberSignupAttempt row. The refusal that reaches five returns the existing generic rate-limit response with HTTP 429 and Retry-After; other matching failures keep the generic refusal.
 
 Phone is not a sign-up field. Optional phone collection is deferred to settings, outside this branch; Member.phone remains the gym record.
+
+## Account deletion confirmation (FR-5)
+
+Deletion requires typing the signed-in account email, trimmed and lowercased on both sides. A mismatch returns 400 INVALID_CONFIRMATION and writes nothing. No password verification or login counter changes occur in this flow.
+Typing the account email guards against accidental clicks and is not a security check. The thirty-day grace period, confirmation email and later staff cancellation option cover the risk; staff cancellation is future work, not implemented here.
