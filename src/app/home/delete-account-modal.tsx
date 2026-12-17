@@ -251,7 +251,10 @@ export function DeleteAccountModal({
             id={descId}
             className={`${layoutStyles.supporting} ${styles.modalSupporting}`}
           >
-            {authCopy.deleteAccount.dialogText.replace("{email}", email)}
+            {authCopy.deleteAccount.dialogText}{" "}
+            <span className={styles.confirmationSupporting}>
+              {authCopy.deleteAccount.confirmationText.replace("{email}", email)}
+            </span>
           </p>
 
           <form className={authStyles.form} onSubmit={handleSubmit} noValidate>

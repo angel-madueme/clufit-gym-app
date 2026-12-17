@@ -735,7 +735,9 @@ describe("/home verification banner and pop-up", () => {
     const dialog = await screen.findByRole("dialog", {
       name: authCopy.deleteAccount.dialogTitle,
     });
-    expect(dialog).toHaveTextContent(authCopy.deleteAccount.dialogText.replace("{email}", "amy@example.com"));
+    expect(dialog).toHaveTextContent(`${authCopy.deleteAccount.dialogText} ${authCopy.deleteAccount.confirmationText.replace("{email}", "amy@example.com")}`);
+    expect(within(dialog).getByText(authCopy.deleteAccount.dialogText)).not.toHaveClass(/confirmationSupporting/);
+    expect(within(dialog).getByText(authCopy.deleteAccount.confirmationText.replace("{email}", "amy@example.com"))).toHaveClass(/confirmationSupporting/);
 
     const emailInput = within(dialog).getByLabelText(
       authCopy.deleteAccount.emailLabel,
@@ -855,7 +857,7 @@ describe("Shared dialog focus behavior", () => {
     renderHomeShell({email,emailVerified:true});
     fireEvent.click(screen.getByRole("button",{name:authCopy.deleteAccount.button}));
     const dialog=await screen.findByRole("dialog",{name:authCopy.deleteAccount.dialogTitle});
-    expect(dialog).toHaveTextContent(authCopy.deleteAccount.dialogText.replace("{email}",email));
+    expect(dialog).toHaveTextContent(`${authCopy.deleteAccount.dialogText} ${authCopy.deleteAccount.confirmationText.replace("{email}",email)}`);
     const input=within(dialog).getByLabelText(authCopy.deleteAccount.emailLabel);
     expect(input).toHaveAttribute("autocomplete","off");
     expect(input).toHaveAttribute("spellcheck","false");

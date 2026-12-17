@@ -89,6 +89,15 @@
   overflow-wrap: anywhere;
 }
 
+.confirmationSupporting {
+  font-family: var(--type-body-medium-emphasized-font-family);
+  font-size: var(--type-body-medium-emphasized-font-size);
+  font-weight: var(--type-weight-semibold);
+  line-height: var(--type-body-medium-emphasized-line-height);
+  letter-spacing: var(--type-body-medium-emphasized-letter-spacing);
+  overflow-wrap: anywhere;
+}
+
 .dangerButton {
   width: 100%;
   min-height: var(--sizing-target-minimum-preferred);
