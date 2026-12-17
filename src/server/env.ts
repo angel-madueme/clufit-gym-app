@@ -2,6 +2,7 @@ import "server-only";
 
 export interface ServerEnv {
   APP_URL: string;
+  ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL: boolean;
   TRUSTED_IP_HEADER: string | undefined;
   SMTP_HOST: string;
   SMTP_PORT: number;
@@ -113,6 +114,7 @@ export function parseServerEnv(
   source: Record<string, string | undefined>,
 ): ServerEnv {
   return {
+    ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL: getMemberClaimSwitch(source),
     APP_URL: readRequiredHttpUrl(source, "APP_URL"),
     TRUSTED_IP_HEADER: readOptionalHeaderName(source, "TRUSTED_IP_HEADER"),
     SMTP_HOST: readRequiredString(source, "SMTP_HOST"),
@@ -154,4 +156,14 @@ export function getDatabaseUrl(source: Record<string, string | undefined> = proc
     throw new EnvConfigError("Invalid DATABASE_URL environment variable");
   }
   return value;
+}
+
+/** Local testing escape hatch; validate before any account lookup and on server startup. */
+export function getMemberClaimSwitch(source: Record<string, string | undefined> = process.env): boolean {
+  const allowed = source.ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL === undefined
+    ? false : readStrictBoolean(source, "ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL");
+  if (source.NODE_ENV === "production" && allowed) {
+    throw new EnvConfigError("ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL must be false in production");
+  }
+  return allowed;
 }
