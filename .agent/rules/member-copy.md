@@ -13,7 +13,7 @@ The fixed Privacy Policy and Terms of Service text lives in `src/content/legal-c
 The fixed authentication screen text lives in `src/content/auth-copy.ts`. Preserve its wording and punctuation exactly.
 The approved auth behavior in PRD 6.1 supersedes the legacy activation/no-session/identity-tick rows below; those exact strings are retained for historical reference, not for the new auth flow. The fixed legal and auth content also needs a later copy review for retired PIN, desk-code, one-device and email statements. Do not rewrite those strings in a documents-only task. New match-refusal, email, verification-banner and pop-up strings require approval before implementation.
 The auth consent links use the screen reader description "Opens in a new tab." The password toggle keeps the accessible name "Show password" and exposes its state with `aria-pressed`.
-The approved sign-up supporting line is "Link your gym card to access your membership and get answers anytime." The social buttons show "Google" and "Apple", retaining their existing accessible names.
+The approved sign-up supporting line is "Link your membership to see your details and get answers anytime." The member number hint is "Your gym will provide this." The social buttons show "Google" and "Apple", retaining their existing accessible names.
 
 ### Approved sign-up messages and authentication emails (FR-1, FR-2, FR-7, FR-8a, FR-8b)
 

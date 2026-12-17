@@ -105,7 +105,7 @@ describe("Authentication views", () => {
     setHash("sign-up");
     renderAuth();
     await screen.findByRole("heading", { name: "Create your account" });
-    expect(screen.getByText("Link your gym card to access your membership and get answers anytime.")).toBeVisible();
+    expect(screen.getByText("Link your membership to see your details and get answers anytime.")).toBeVisible();
   });
   it.each([
     ["sign-in", "Sign in"],
@@ -244,7 +244,7 @@ describe("Authentication views", () => {
     ]) {
       expect(screen.getByLabelText(label)).toHaveAttribute("placeholder", placeholder);
     }
-    expect(screen.getByText("Find this on your gym card.")).toBeTruthy();
+    expect(screen.getByText("Your gym will provide this.")).toBeTruthy();
 
     setHash("reset-password");
     fireEvent(window, new HashChangeEvent("hashchange"));
