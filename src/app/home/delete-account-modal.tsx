@@ -26,7 +26,6 @@ import styles from "./delete-account-modal.module.css";
 const EXIT_FALLBACK_MS = 320;
 
 interface DeleteAccountModalProps {
-  email: string;
   isOpen: boolean;
   onFocusEntered?: () => void;
   onClose: () => void;
@@ -60,7 +59,6 @@ function mapDeleteAccountErrorResponse(
  * Lazy-loaded on demand from /home, traps focus safely, and carries the snack bar to /auth#sign-in.
  */
 export function DeleteAccountModal({
-  email,
   isOpen,
   onFocusEntered,
   onClose,
@@ -253,7 +251,7 @@ export function DeleteAccountModal({
           >
             {authCopy.deleteAccount.dialogText}{" "}
             <span className={styles.confirmationSupporting}>
-              {authCopy.deleteAccount.confirmationText.replace("{email}", email)}
+              {authCopy.deleteAccount.confirmationText}
             </span>
           </p>
 

@@ -44,7 +44,7 @@ export const authCopy = {
     button: "Delete account",
     dialogTitle: "Delete your account",
     dialogText: "Your account will be deleted in 30 days and you will be signed out everywhere. We will keep your membership and payment records.",
-    confirmationText: "To confirm, type {email} below.",
+    confirmationText: "To confirm, type your email address below.",
     emailLabel: "Email address",
     confirmButton: "Delete account",
     cancelButton: "Cancel",

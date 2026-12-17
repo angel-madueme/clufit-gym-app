@@ -735,9 +735,10 @@ describe("/home verification banner and pop-up", () => {
     const dialog = await screen.findByRole("dialog", {
       name: authCopy.deleteAccount.dialogTitle,
     });
-    expect(dialog).toHaveTextContent(`${authCopy.deleteAccount.dialogText} ${authCopy.deleteAccount.confirmationText.replace("{email}", "amy@example.com")}`);
+    expect(dialog).toHaveTextContent(`${authCopy.deleteAccount.dialogText} ${authCopy.deleteAccount.confirmationText}`);
+    expect(dialog).not.toHaveTextContent("amy@example.com");
     expect(within(dialog).getByText(authCopy.deleteAccount.dialogText)).not.toHaveClass(/confirmationSupporting/);
-    expect(within(dialog).getByText(authCopy.deleteAccount.confirmationText.replace("{email}", "amy@example.com"))).toHaveClass(/confirmationSupporting/);
+    expect(within(dialog).getByText(authCopy.deleteAccount.confirmationText)).toHaveClass(/confirmationSupporting/);
 
     const emailInput = within(dialog).getByLabelText(
       authCopy.deleteAccount.emailLabel,
@@ -852,18 +853,17 @@ describe("Shared dialog focus behavior", () => {
     await waitFor(()=>expect(screen.getByRole("heading",{name:"Home"})).toHaveFocus());
     expect(screen.queryByText(authCopy.verifyBanner.text)).toBeNull();
   });
-  it("wraps a long account email in the delete description and disables autocomplete and spellcheck", async () => {
+  it("hides the account email in the delete description and disables autocomplete and spellcheck", async () => {
     const email="a".repeat(120)+"@example.test";
     renderHomeShell({email,emailVerified:true});
     fireEvent.click(screen.getByRole("button",{name:authCopy.deleteAccount.button}));
     const dialog=await screen.findByRole("dialog",{name:authCopy.deleteAccount.dialogTitle});
-    expect(dialog).toHaveTextContent(`${authCopy.deleteAccount.dialogText} ${authCopy.deleteAccount.confirmationText.replace("{email}",email)}`);
+    expect(dialog).toHaveTextContent(`${authCopy.deleteAccount.dialogText} ${authCopy.deleteAccount.confirmationText}`);
+    expect(dialog).not.toHaveTextContent(email);
     const input=within(dialog).getByLabelText(authCopy.deleteAccount.emailLabel);
     expect(input).toHaveAttribute("autocomplete","off");
     expect(input).toHaveAttribute("spellcheck","false");
     expect(within(dialog).queryByRole("button",{name:authCopy.showPassword})).toBeNull();
-    const css=readFileSync(resolve("src/app/home/delete-account-modal.module.css"),"utf8");
-    expect(css).toMatch(/\.modalSupporting\s*\{[^}]*overflow-wrap:\s*anywhere/);
   });
 
 });

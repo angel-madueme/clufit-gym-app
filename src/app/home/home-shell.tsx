@@ -185,7 +185,6 @@ export function HomeShell({ email, emailVerified }: HomeShellProps) {
 
       {deleteModalMounted ? (
         <DeleteAccountModal
-          email={email}
           isOpen={deleteModalOpen}
           onFocusEntered={handleDialogFocusEntered}
           onClose={handleCloseDeleteModal}
