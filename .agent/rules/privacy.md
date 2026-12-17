@@ -17,7 +17,7 @@ Load this file for any change that reads, writes, logs or sends member data.
 
 - The member ID comes from the validated server account/session only. `getCurrentUser()` uses `src/server/auth/session.ts` for cookie/token validation; `src/proxy.ts` may check presence only. Ignore a member ID in a request body (FR-23).
 - Every member data access requires verified email on the server before querying member records. Unverified accounts receive only an auth/dashboard shell and minimal verification state, never member data in HTML, APIs or client caches. Account existence, lock, ban and scheduled deletion are checked by `getCurrentUser()`.
-- Pre-auth credential, token and member-number/phone matching lookups are restricted to `src/server/auth/`. They establish identity and do not expose gym records; the member-read ownership wrapper remains mandatory for ordinary member data access.
+- Pre-auth credential, token and member-number/email matching lookups are restricted to `src/server/auth/`. They establish identity and do not expose gym records; the member-read ownership wrapper remains mandatory for ordinary member data access.
 - Private reads live in `src/server/private/`. Every export takes the member ID as its first argument. Why: it is hard to write a private read that forgets the member.
 - Every function there runs through one wrapper. After the query, the wrapper checks that every returned row belongs to the session member (FR-30). Why: it catches a forgotten WHERE clause at run time.
 - If one row does not belong, the wrapper returns nothing, writes a `PrivateAccessLog` row with `violation = true`, and the screen shows the error state. The owner review page shows every violation. Why: a leak must be visible, not silent.
@@ -91,3 +91,5 @@ When the gym ends the contract, the owner receives a CSV export of all data with
 ## The leak test
 
 The two member leak test seeds two members, calls every exported function in `src/server/private/` as member A, and asserts that no row of member B returns (FR-86). It needs a database. Why: it proves the wrapper and the WHERE clauses work together.
+
+Member.email is an optional, unique gym record stored trimmed and lowercase. It follows Member retention. Sign-up reads it for matching but never writes the typed account email into it; User.email holds the account email. Member.phone is unchanged.

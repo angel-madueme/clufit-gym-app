@@ -9,13 +9,13 @@ Approved authentication decisions replace the former PIN and desk activation des
 
 ## Sign-up and sign-in
 
-- The server matches the submitted six-digit member number and phone number against the same existing gym member record. No match means refusal and no account. Do not create a gym member from sign-up input or disclose which field failed.
+- Sign-up matches a six-digit member number with the trimmed, lowercase email on the same unclaimed Member record. A missing Member.email permits a claim only with ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL=true outside production; the default is false. A stored email mismatch is never bypassed. All matching failures use the existing generic refusal and existing counters; sign-up never writes its typed email onto Member.
 - One person has one account linked to one member record. Enforce unique member linkage and normalized email in the database, including concurrent sign-ups. Do not silently relink an existing account.
 - Accounts sign in with email and password. Passwords use argon2id, never scrypt or a four-digit PIN. Google sign-in is deferred. Apple waits for an Apple Developer account; a rendered social button is not a working provider.
 - One shared, action-aware Zod schema validates every form on the client and server; the server always validates again. Trim/collapse ordinary text spaces, lowercase emails and preserve name capitalization. Passwords use only leading/trailing trim, never internal changes; do not apply prose normalization to codes or opaque tokens.
 - The shared password rule is 8 to 128 characters after trimming, with at least one uppercase letter, one lowercase letter, one number and one symbol (non-letter, non-digit, non-whitespace; internal spaces allowed), at sign-up and reset. Sign-in only trims and rejects an empty result. Use that same trim everywhere, including password hashing and comparison.
 - At sign-up/reset only, perform the server-side Pwned Passwords range check in `security-and-secrets.md`: first five SHA-1 characters only, `Add-Padding: true`, two-second timeout, reject a breach match, allow on service failure with a warning free of password information. Never send the password or run this check at sign-in.
-- Canonicalize Nigerian phone input from local `0...`, `234...` or `+234...` forms to E.164 `+234...` using the shared schema before matching the stored member number and phone. Sign-out revokes only the current session; password reset uses a single-use one-hour token and revokes every session. These flows are implemented.
+- Sign-out revokes only the current session; password reset uses a single-use one-hour token and revokes every session. These flows are implemented.
 - `/auth#sign-in` is the default view; `sign-up`, `reset-password` and `set-password` are conditional views on the same route (with `?token=` stripped from the address bar on `#set-password` load and `Referrer-Policy: no-referrer` on `/auth`). `/activate` redirects to `/auth` with HTTP 308. The `#verify-email` auth view is retired; verification runs only in the `/home` pop-up. Desk activation codes, PIN login and device re-linking are retired.
 
 ## Email verification (FR-2, FR-7)
@@ -62,7 +62,7 @@ Approved authentication decisions replace the former PIN and desk activation des
 
 ## Required implementation tests
 
-- Mismatched member number/phone or duplicate linkage creates no account; concurrent requests cannot bypass uniqueness.
+- Mismatched member number/email or duplicate linkage creates no account; concurrent requests cannot bypass uniqueness.
 - Unverified accounts can open the shell but receive no member data, including direct API/private-function calls.
 - Code expiry, sixty-second resend wait, five-attempt limit, one-time use and challenge replacement are enforced on the server.
 - Multiple devices work; each sign-in issues a new token; expired/revoked tokens and locked, banned or deletion-scheduled users fail server checks.
@@ -79,3 +79,5 @@ New copy approval is also required for breached-password refusal, the shared lim
 
 - Sign-in also counts failures for every normalized email in a bounded in-memory store keyed only by its SHA-256 digest. Five failures within one hour start a one-hour public cooldown; known and unknown addresses receive identical status, body and Retry-After behavior. Persistent account locks still refuse access, including after a process restart; they never independently reveal account existence through a different public response. Unknown addresses receive dummy password verification and no lock email.
 - Sign-up atomically counts refusals in the existing MemberSignupAttempt row. The refusal that reaches five returns the existing generic rate-limit response with HTTP 429 and Retry-After; other matching failures keep the generic refusal.
+
+Phone is not a sign-up field. Optional phone collection is deferred to settings, outside this branch; Member.phone remains the gym record.

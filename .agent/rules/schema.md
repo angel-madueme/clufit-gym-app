@@ -23,7 +23,7 @@ The schema file is the source of truth for the models. This file holds the rules
 
 ## Authentication model (PRD 8.6)
 
-- `User` is the login account; `Member` remains the gym's record. `User.memberId` and normalized `User.email` are unique. Sign-up must match the six-digit number and phone against the same existing member; it never creates a `Member`.
+- `User` is the login account; `Member` remains the gym's record. `User.memberId` and normalized `User.email` are unique. Sign-up matches the six-digit number and normalized email against the same existing member; it never creates a `Member` or writes the typed email into it.
 - `User` holds the account name, password hash, email verification time, lock/ban state, deletion scheduling time and purge due time. Membership status and tier still come only from their existing functions, not account flags.
 - `User.failedLogins` and `User.lockedUntil` enforce the five-wrong-password, one-hour lock with atomic updates. The existing `MemberSignupAttempt` row counts pre-account matching refusals by gym/member number; it never creates an unmatched account or sends a lock email.
 - The existing PRD `RateLimit` model's sign-up/IP key example is superseded for auth by FR-8b: these IP counts are in memory behind one replaceable helper, not database rows. Other existing rate-limit uses are unaffected.
@@ -64,3 +64,5 @@ Before you hand over a schema change, state your answer to each:
 - Is any amount in kobo?
 - Does any new table hold personal data, and what is its retention?
 - Does the migration need a CHECK that Prisma cannot express?
+
+- Member.email is optional and unique, stored trimmed and lowercase by every member writer. Member.phone is unchanged. Members without an email are claimable only under the development switch in security-and-secrets.md. Optional phone collection in settings is deferred, outside this branch.

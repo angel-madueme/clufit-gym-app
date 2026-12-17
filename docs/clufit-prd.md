@@ -156,7 +156,7 @@ All dates and times use Africa/Lagos. The business day starts at 04:00.
 
 These approved authentication decisions replace the former desk activation, four-digit PIN and one-device design. Existing requirement IDs are retained for traceability. The daily gym check in code is not retired.
 
-**FR-1. Account creation and membership match.** Sign-up requires a six-digit member number and a phone number matching the same existing gym member record. The server enforces the match; no match means a refusal and no account. It does not create or change the gym's member record from sign-up input. One person can have only one login account, tied to one member record; enforce unique member linkage and normalized email, including concurrent requests. Sign-in uses email and password. Passwords use argon2id. Google sign-in is deferred; Apple is added only when an Apple Developer account is available. Privacy consent is recorded on the account at sign-up (FR-81).
+**FR-1. Account creation and membership match.** Sign-up matches a six-digit member number with the trimmed, lowercase email on the same unclaimed Member record. A missing Member.email permits a claim only with ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL=true outside production; the default is false. A stored email mismatch is never bypassed. All matching failures use the existing generic refusal and existing counters; sign-up never writes its typed email onto Member. The server enforces the match; no match means a refusal and no account. It does not create or change the gym's member record from sign-up input. One person can have only one login account, tied to one member record; enforce unique member linkage and normalized email, including concurrent requests. Sign-in uses email and password. Passwords use argon2id. Google sign-in is deferred; Apple is added only when an Apple Developer account is available. Privacy consent is recorded on the account at sign-up (FR-81).
 
 **FR-2. Email verification codes.** Generate a zero-padded six-digit code with `crypto.randomInt`. Store only an HMAC-SHA256 hash with `OTP_PEPPER`, never the code itself. A code is not issued at sign-up; instead, opening the verification pop-up calls an idempotent code-request endpoint that sends a new code only if none exists or the prior one is expired or used (otherwise returning the stored resend wait without sending mail). A code expires after ten minutes, permits at most five wrong attempts and may be resent after sixty seconds. The server enforces expiry, attempt count and resend eligibility atomically. A code is consumed once; replacement invalidates the preceding challenge, and verifying with no active code fails as expired. Never log a code, token or email body.
 
@@ -170,7 +170,7 @@ These approved authentication decisions replace the former desk activation, four
 
 **FR-7. Authentication email.** Always use nodemailer through `src/server/email/`; never add another email library. Send mail in the background with Next.js `after()`, using SMTP environment settings. Every new account receives a welcome email immediately after creation, before verification; refused sign-ups send no welcome email. Verification email sends when the unverified member opens the verification pop-up (when no active code exists) or requests a resend; password reset and password-changed notification emails use the same boundary. Never log a code, token or email body. A small email theme may copy role color values because email cannot read CSS variables; a test must compare every copied value to `tokens.css`. This exception does not apply to app screens. Delivery failure/retry policy remains undecided; `after()` is not a durable queue.
 
-**FR-8. Validation and client state.** Use Zod schemas shared by client and server, with server validation mandatory. Trim surrounding text spaces, collapse repeated spaces and lowercase emails. Preserve name capitalization. Passwords, codes and opaque tokens are not prose to trim or recase. Auth screens use TanStack Query for server state, never as an authorization guard or credential store. Rate limit sign-in, sign-up, verification, resend and reset endpoints. Limits follow FR-8b. The shared schema canonicalizes Nigerian phone input to E.164 `+234...` for membership matching, and password-reset tokens are single-use with one-hour validity. Password normalization follows FR-8a; retired activation/PIN limits are not substitutes.
+**FR-8. Validation and client state.** Use Zod schemas shared by client and server, with server validation mandatory. Trim surrounding text spaces, collapse repeated spaces and lowercase emails. Preserve name capitalization. Passwords, codes and opaque tokens are not prose to trim or recase. Auth screens use TanStack Query for server state, never as an authorization guard or credential store. Rate limit sign-in, sign-up, verification, resend and reset endpoints. Limits follow FR-8b. The shared schema trims and lowercases account email for membership matching. Phone is not collected during sign-up; optional phone collection is deferred to settings, outside this branch. Password-reset tokens remain single-use with one-hour validity. Password normalization follows FR-8a; retired activation/PIN limits are not substitutes.
 
 **FR-8a. Approved password validation and breach check, superseding conflicting FR-8 text.** One shared, action-aware Zod schema validates every form on client and server; the server always validates again. Trim password ends identically everywhere, preserving internal characters; sign-up/reset require 8 to 128 characters with at least one uppercase letter, one lowercase letter, one number and one symbol (any character that is not a letter, a digit or whitespace; internal spaces are allowed), while sign-in only trims and requires nonempty input. At sign-up/reset only, use the Pwned Passwords range API: send only the first five SHA-1 characters with `Add-Padding: true`; reject a breach match. On failure or a two-second timeout, allow an otherwise valid password and log a warning with no password information. Never log passwords, codes, tokens or full email bodies.
 
@@ -181,7 +181,7 @@ These approved authentication decisions replace the former desk activation, four
 **Empty and error states.** A visitor uses the auth sign-in view. Membership-match failure refuses without identifying the mismatched field or creating an account. Exact refusal, email, banner and verification pop-up strings need copy approval. This document records behavior only; fixed legal/member/auth copy files are not rewritten here.
 
 **Acceptance criteria.**
-- A mismatched number/phone pair, or a duplicate member linkage, creates no account; concurrent requests cannot bypass uniqueness.
+- A mismatched number/email pair, or a duplicate member linkage, creates no account; concurrent requests cannot bypass uniqueness.
 - An unverified account opens only the dashboard shell and receives no member data through HTML, API responses, private reads or cached state.
 - Verification expiry, sixty-second resend wait, five wrong attempts, single consumption and replacement are enforced server-side.
 - Multiple devices work and each sign-in issues a fresh token. Expired/revoked sessions and locked, banned or deletion-scheduled accounts fail server checks.
@@ -876,6 +876,10 @@ DIRECT_URL=YOUR_DIRECT_DATABASE_URL
 SESSION_SECRET=YOUR_SESSION_SECRET
 OTP_PEPPER=YOUR_OTP_PEPPER
 
+# Member sign-up (development only)
+# Lets a seeded member number be claimed without an email on file, so a real email can be used for testing. Keep false everywhere except local development. The app refuses to start in production if this is true.
+ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL=false
+
 # SMTP email
 # Supply the SMTP server, authentication and sender used by nodemailer.
 SMTP_HOST=YOUR_SMTP_HOST
@@ -911,7 +915,7 @@ PAYER_EMAIL_DOMAIN=YOUR_PAYER_EMAIL_DOMAIN
  
 ### 8.6 The Prisma schema
 
-The schema below documents the approved account separation; it is not an executed migration. Existing gym member and financial data must survive account purging. Auth lookups may use normalized email, token hash or a matched number/phone pair only inside `src/server/auth/`; ordinary member data reads retain the verified-email and ownership guards. Google links are shown for future lifecycle planning, not approval to ship Google sign-in. Password-reset token lifetime and the session digest construction remain undecided. Apple has no current link model.
+The schema below documents the approved account separation; it is not an executed migration. Existing gym member and financial data must survive account purging. Auth lookups may use normalized email, token hash or a matched member-number/email pair only inside `src/server/auth/`; ordinary member data reads retain the verified-email and ownership guards. Google links are shown for future lifecycle planning, not approval to ship Google sign-in. Password-reset token lifetime and the session digest construction remain undecided. Apple has no current link model.
  
 ```prisma
 generator client {
