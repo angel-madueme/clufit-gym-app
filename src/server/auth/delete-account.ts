@@ -1,11 +1,6 @@
 import "server-only";
 import type { Prisma, PrismaClient } from "@/generated/prisma/client";
 import { authCopy } from "@/content/auth-copy";
-import { verifyPassword } from "@/server/auth/passwords";
-import {
-  MEMBER_SIGNIN_LOCK_MS,
-  MEMBER_SIGNIN_MAX_ATTEMPTS,
-} from "@/server/auth/sign-in";
 import { prisma } from "@/server/db/client";
 import { sendEmailInBackground } from "@/server/email/mailer";
 import { buildAccountDeletionEmail } from "@/server/email/templates/account-deletion-email";
@@ -34,9 +29,9 @@ export type DeleteAccountOutcome =
       retryAfterSeconds: number;
     }
   | {
-      kind: "invalid-password";
-      code: "INVALID_PASSWORD";
-      status: 401;
+      kind: "invalid-confirmation";
+      code: "INVALID_CONFIRMATION";
+      status: 400;
       message: string;
     }
   | {
@@ -58,7 +53,7 @@ function logDeleteOutcome(outcome: string): void {
 }
 
 /**
- * Schedules soft account deletion after verifying the current member's password,
+ * Schedules soft account deletion after verifying the current member's account email,
  * revokes all active sessions in one transaction, and sends the confirmation email via after().
  */
 export async function executeDeleteAccount(
@@ -100,21 +95,18 @@ export async function executeDeleteAccount(
     select: {
       id: true,
       email: true,
-      passwordHash: true,
       status: true,
-      failedLogins: true,
-      lockedUntil: true,
       deletionScheduledAt: true,
     },
   });
 
   if (!user || user.status !== "ACTIVE") {
-    logDeleteOutcome("INVALID_PASSWORD");
+    logDeleteOutcome("INVALID_CONFIRMATION");
     return {
-      kind: "invalid-password",
-      code: "INVALID_PASSWORD",
-      status: 401,
-      message: authCopy.errors.invalidPassword,
+      kind: "invalid-confirmation",
+      code: "INVALID_CONFIRMATION",
+      status: 400,
+      message: authCopy.errors.invalidConfirmation,
     };
   }
 
@@ -126,87 +118,14 @@ export async function executeDeleteAccount(
     };
   }
 
-  if (!user.passwordHash) {
-    logDeleteOutcome("NO_PASSWORD_HASH");
+  if (parsed.data.email !== user.email.trim().toLowerCase()) {
+    recordIpFailedAttempt(clientIp, { nowMs: now.getTime() });
+    logDeleteOutcome("INVALID_CONFIRMATION");
     return {
-      kind: "bad-request",
-      code: "VALIDATION_ERROR",
+      kind: "invalid-confirmation",
+      code: "INVALID_CONFIRMATION",
       status: 400,
-      message: authCopy.errors.generic,
-    };
-  }
-
-  if (user.lockedUntil !== null && user.lockedUntil > now) {
-    recordIpFailedAttempt(clientIp, { nowMs: now.getTime() });
-    const retryAfterSeconds = Math.max(
-      1,
-      Math.ceil((user.lockedUntil.getTime() - now.getTime()) / 1000),
-    );
-    logDeleteOutcome("RATE_LIMITED");
-    return {
-      kind: "rate-limited",
-      code: "RATE_LIMITED",
-      status: 429,
-      message: authCopy.errors.rateLimited,
-      retryAfterSeconds,
-    };
-  }
-
-  if (user.lockedUntil !== null && user.lockedUntil <= now) {
-    await db.user.update({
-      where: { id: user.id },
-      data: {
-        failedLogins: 0,
-        lockedUntil: null,
-      },
-    });
-  }
-
-  const passwordValid = await verifyPassword(
-    user.passwordHash,
-    parsed.data.password,
-  );
-  if (!passwordValid) {
-    recordIpFailedAttempt(clientIp, { nowMs: now.getTime() });
-
-    const updated = await db.user.update({
-      where: { id: user.id },
-      data: {
-        failedLogins: { increment: 1 },
-      },
-      select: {
-        failedLogins: true,
-      },
-    });
-
-    if (updated.failedLogins >= MEMBER_SIGNIN_MAX_ATTEMPTS) {
-      const nextLockedUntil = new Date(now.getTime() + MEMBER_SIGNIN_LOCK_MS);
-      await db.user.updateMany({
-        where: {
-          id: user.id,
-          OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }],
-        },
-        data: {
-          lockedUntil: nextLockedUntil,
-        },
-      });
-
-      logDeleteOutcome("RATE_LIMITED");
-      return {
-        kind: "rate-limited",
-        code: "RATE_LIMITED",
-        status: 429,
-        message: authCopy.errors.rateLimited,
-        retryAfterSeconds: Math.max(1, Math.ceil(MEMBER_SIGNIN_LOCK_MS / 1000)),
-      };
-    }
-
-    logDeleteOutcome("INVALID_PASSWORD");
-    return {
-      kind: "invalid-password",
-      code: "INVALID_PASSWORD",
-      status: 401,
-      message: authCopy.errors.invalidPassword,
+      message: authCopy.errors.invalidConfirmation,
     };
   }
 
@@ -228,8 +147,6 @@ export async function executeDeleteAccount(
         data: {
           deletionScheduledAt: now,
           deleteAfter,
-          failedLogins: 0,
-          lockedUntil: null,
         },
       });
 

@@ -43,9 +43,8 @@ export const authCopy = {
   deleteAccount: {
     button: "Delete account",
     dialogTitle: "Delete your account",
-    dialogText: "Your account will be deleted in 30 days and you will be signed out everywhere. We will keep your membership and payment records.",
-    passwordLabel: "Password",
-    passwordPlaceholder: "Enter your password",
+    dialogText: "Your account will be deleted in 30 days and you will be signed out everywhere. We will keep your membership and payment records. To confirm, type {email} below.",
+    emailLabel: "Email address",
     confirmButton: "Delete account",
     cancelButton: "Cancel",
   },
@@ -123,7 +122,7 @@ export const authCopy = {
     expiredCode: "That code has expired. Request a new one.",
     tooManyWrongCodes: "Too many wrong codes. Request a new one.",
     invalidCredentials: "Incorrect email or password. Check them and try again.",
-    invalidPassword: "That password is not right. Check it and try again.",
+    invalidConfirmation: "That email does not match your account. Check it and try again.",
     invalidResetToken: "This reset link has expired or was already used. Request a new one.",
   },
   verificationEmail: {

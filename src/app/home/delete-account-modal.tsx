@@ -3,7 +3,7 @@
 import { trapDialogFocus } from "@/app/components/dialog-focus";
 import { useRetryAfter } from "@/app/auth/use-retry-after";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Lock, X } from "lucide-react";
+import { Mail, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   type FormEvent,
@@ -26,6 +26,7 @@ import styles from "./delete-account-modal.module.css";
 const EXIT_FALLBACK_MS = 320;
 
 interface DeleteAccountModalProps {
+  email: string;
   isOpen: boolean;
   onFocusEntered?: () => void;
   onClose: () => void;
@@ -48,8 +49,8 @@ function mapDeleteAccountErrorResponse(
   if (status === 429 || body?.code === "RATE_LIMITED") {
     return { message: authCopy.errors.rateLimited, code: "RATE_LIMITED" };
   }
-  if (body?.code === "INVALID_PASSWORD") {
-    return { message: authCopy.errors.invalidPassword, code: "INVALID_PASSWORD" };
+  if (body?.code === "INVALID_CONFIRMATION") {
+    return { message: authCopy.errors.invalidConfirmation, code: "INVALID_CONFIRMATION" };
   }
   return { message: authCopy.errors.generic };
 }
@@ -59,6 +60,7 @@ function mapDeleteAccountErrorResponse(
  * Lazy-loaded on demand from /home, traps focus safely, and carries the snack bar to /auth#sign-in.
  */
 export function DeleteAccountModal({
+  email,
   isOpen,
   onFocusEntered,
   onClose,
@@ -73,23 +75,22 @@ export function DeleteAccountModal({
   const errorId = useId();
 
   const dialogRef = useRef<HTMLDivElement>(null);
-  const passwordInputRef = useRef<HTMLInputElement>(null);
+  const emailInputRef = useRef<HTMLInputElement>(null);
   const closingNotifiedRef = useRef(false);
 
   const [entered, setEntered] = useState(false);
-  const [password, setPassword] = useState("");
-  const [passwordVisible, setPasswordVisible] = useState(false);
+  const [confirmationEmail, setConfirmationEmail] = useState("");
   const [formError, setFormError] = useState<string | undefined>(undefined);
 
   const deleteWait = useRetryAfter();
   const deleteMutation = useMutation({
-    mutationFn: async (currentPassword: string) => {
+    mutationFn: async (currentEmail: string) => {
       let response: Response;
       try {
         response = await fetch("/api/auth/delete-account", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ password: currentPassword }),
+          body: JSON.stringify({ email: currentEmail }),
         });
       } catch (error: unknown) {
         void error;
@@ -116,8 +117,8 @@ export function DeleteAccountModal({
     onError: (error) => {
       if (error instanceof DeleteAccountRequestError) {
         setFormError(error.message);
-        if (error.code === "INVALID_PASSWORD") {
-          passwordInputRef.current?.focus();
+        if (error.code === "INVALID_CONFIRMATION") {
+          emailInputRef.current?.focus();
         }
       } else {
         setFormError(authCopy.errors.generic);
@@ -132,7 +133,7 @@ export function DeleteAccountModal({
 
     closingNotifiedRef.current = false;
     // Move focus into the dialog before making the page behind it inert.
-    passwordInputRef.current?.focus();
+    emailInputRef.current?.focus();
     onFocusEntered?.();
 
     const frameId = window.requestAnimationFrame(() => {
@@ -197,14 +198,14 @@ export function DeleteAccountModal({
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!password.trim() || deleteMutation.isPending || deleteWait.isBlocked()) {
+    if (!confirmationEmail.trim() || deleteMutation.isPending || deleteWait.isBlocked()) {
       return;
     }
     setFormError(undefined);
-    deleteMutation.mutate(password);
+    deleteMutation.mutate(confirmationEmail);
   };
 
-  const canSubmit = password.trim().length > 0 && !deleteMutation.isPending && !deleteWait.blocked;
+  const canSubmit = confirmationEmail.trim().length > 0 && !deleteMutation.isPending && !deleteWait.blocked;
 
   return (
     <div
@@ -250,32 +251,31 @@ export function DeleteAccountModal({
             id={descId}
             className={`${layoutStyles.supporting} ${styles.modalSupporting}`}
           >
-            {authCopy.deleteAccount.dialogText}
+            {authCopy.deleteAccount.dialogText.replace("{email}", email)}
           </p>
 
           <form className={authStyles.form} onSubmit={handleSubmit} noValidate>
             <AuthErrorAlert id={errorId} message={formError} />
             <AuthField
-              name="password"
-              label={authCopy.deleteAccount.passwordLabel}
-              placeholder={authCopy.deleteAccount.passwordPlaceholder}
-              value={password}
-              icon={Lock}
-              autoComplete="current-password"
-              type="password"
-              inputRef={passwordInputRef}
+              name="email"
+              label={authCopy.deleteAccount.emailLabel}
+              placeholder={authCopy.signIn.emailPlaceholder}
+              value={confirmationEmail}
+              icon={Mail}
+              autoComplete="off"
+              spellCheck={false}
+              type="email"
+              inputRef={emailInputRef}
               hasExternalError={Boolean(formError)}
               describedByIds={formError ? [errorId] : undefined}
               getValidationError={() => undefined}
               onChange={(value) => {
-                setPassword(value);
+                setConfirmationEmail(value);
                 if (formError) {
                   setFormError(undefined);
                 }
               }}
               onBlur={() => undefined}
-              passwordVisible={passwordVisible}
-              onTogglePassword={() => setPasswordVisible((visible) => !visible)}
             />
 
             <div className={authStyles.formActions}>

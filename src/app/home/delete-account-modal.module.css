@@ -86,6 +86,7 @@
 
 .modalSupporting {
   text-align: left;
+  overflow-wrap: anywhere;
 }
 
 .dangerButton {

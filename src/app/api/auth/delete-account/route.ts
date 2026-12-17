@@ -72,7 +72,7 @@ export async function POST(request: Request): Promise<NextResponse> {
     }
 
     if (
-      outcome.kind === "invalid-password" ||
+      outcome.kind === "invalid-confirmation" ||
       outcome.kind === "bad-request"
     ) {
       return NextResponse.json(

@@ -20,7 +20,7 @@ import {
   type SignInDbClient,
 } from "@/server/auth/sign-in";
 import { hashSessionToken } from "@/server/auth/tokens";
-import { resetIpRateLimitStore } from "@/server/security/rate-limit";
+import { recordIpFailedAttempt, resetIpRateLimitStore } from "@/server/security/rate-limit";
 
 const TEST_ENV = {
   APP_URL: "http://localhost:3000",
@@ -323,7 +323,7 @@ describe("Account deletion scheduling and purge (no database)", () => {
     vi.restoreAllMocks();
   });
 
-  it("handles wrong password, lock counter reuse without lock email, missing password hash, scheduling, idempotency, and safe logs", async () => {
+  it("handles wrong email without writes, passwordless accounts, scheduling, idempotency, and safe logs", async () => {
     const now = new Date("2026-12-16T00:00:00.000Z");
     const passwordHash = await hashPassword("MemberPass1!");
     const { db, store } = createFakeDb({
@@ -374,81 +374,23 @@ describe("Account deletion scheduling and purge (no database)", () => {
     const sentEmails: Array<{ to: string; subject: string }> = [];
     const infoSpy = vi.spyOn(console, "info").mockImplementation(() => undefined);
 
-    // Account with no password hash is refused with 400.
-    const noPass = await executeDeleteAccount(
-      "u-oauth-only",
-      { password: "Anything1!" },
-      "203.0.113.20",
-      { db: db as unknown as DeleteAccountDbClient, now, graceDays: 30 },
-    );
-    expect(noPass).toEqual({
-      kind: "bad-request",
-      code: "VALIDATION_ERROR",
-      status: 400,
-      message: authCopy.errors.generic,
+    const before = structuredClone(store);
+    const wrong = await executeDeleteAccount("u-del", {email:"wrong@example.test"}, "203.0.113.20", {
+      db: db as unknown as DeleteAccountDbClient, now, graceDays:30,
+      sendBackgroundEmail: mail => { sentEmails.push({to:mail.to,subject:mail.subject}); }
     });
-    expect(store.users[1]?.deletionScheduledAt).toBeNull();
-
-    // 4 wrong passwords -> INVALID_PASSWORD, writes no deletion dates or revocations, no email.
-    for (let attempt = 1; attempt <= 4; attempt += 1) {
-      const res = await executeDeleteAccount(
-        "u-del",
-        { password: "WrongPassword1!" },
-        "203.0.113.20",
-        {
-          db: db as unknown as DeleteAccountDbClient,
-          now,
-          graceDays: 30,
-          sendBackgroundEmail: (mail) => {
-            sentEmails.push({ to: mail.to, subject: mail.subject });
-          },
-        },
-      );
-      expect(res).toEqual({
-        kind: "invalid-password",
-        code: "INVALID_PASSWORD",
-        status: 401,
-        message: authCopy.errors.invalidPassword,
-      });
-    }
-    expect(store.users[0]?.failedLogins).toBe(4);
-    expect(store.users[0]?.deletionScheduledAt).toBeNull();
-    expect(store.sessions.every((s) => s.revokedAt === null)).toBe(true);
+    expect(wrong).toEqual({kind:"invalid-confirmation",code:"INVALID_CONFIRMATION",status:400,message:authCopy.errors.invalidConfirmation});
+    expect(store).toEqual(before);
     expect(sentEmails).toHaveLength(0);
-
-    // 5th wrong password -> locks account and returns 429 RATE_LIMITED with NO lock email.
-    const fifth = await executeDeleteAccount(
-      "u-del",
-      { password: "WrongPassword1!" },
-      "203.0.113.20",
-      {
-        db: db as unknown as DeleteAccountDbClient,
-        now,
-        graceDays: 30,
-        sendBackgroundEmail: (mail) => {
-          sentEmails.push({ to: mail.to, subject: mail.subject });
-        },
-      },
-    );
-    expect(fifth.kind).toBe("rate-limited");
-    expect(fifth.status).toBe(429);
-    expect(store.users[0]?.lockedUntil).not.toBeNull();
-    expect(sentEmails).toHaveLength(0);
-
-    // While locked, even correct password returns RATE_LIMITED.
-    const whileLocked = await executeDeleteAccount(
-      "u-del",
-      { password: "MemberPass1!" },
-      "203.0.113.20",
-      { db: db as unknown as DeleteAccountDbClient, now, graceDays: 30 },
-    );
-    expect(whileLocked.kind).toBe("rate-limited");
-
-    // After lock expires, correct password schedules deletion, revokes all sessions, sends email once.
-    const afterLock = new Date(now.getTime() + 61 * 60 * 1000);
+    const noPass = await executeDeleteAccount("u-oauth-only", {email:" OAUTH@Example.Test "}, "203.0.113.21", {
+      db: db as unknown as DeleteAccountDbClient, now, graceDays:30,sendBackgroundEmail:()=>undefined
+    });
+    expect(noPass).toEqual({kind:"scheduled",status:200});
+    expect(store.users[1]?.deletionScheduledAt).toEqual(now);
+    const afterLock = now;
     const scheduled = await executeDeleteAccount(
       "u-del",
-      { password: "MemberPass1!" },
+      { email: " MEMBER@Example.Test " },
       "203.0.113.20",
       {
         db: db as unknown as DeleteAccountDbClient,
@@ -478,7 +420,7 @@ describe("Account deletion scheduling and purge (no database)", () => {
     const later = new Date(afterLock.getTime() + 5 * 60 * 1000);
     const secondCall = await executeDeleteAccount(
       "u-del",
-      { password: "MemberPass1!" },
+      { email: " MEMBER@Example.Test " },
       "203.0.113.20",
       {
         db: db as unknown as DeleteAccountDbClient,
@@ -637,7 +579,7 @@ describe("Account deletion scheduling and purge (no database)", () => {
           "Content-Type": "application/json",
           Origin: "https://evil.example.com",
         },
-        body: JSON.stringify({ password: "MemberPass1!" }),
+        body: JSON.stringify({ email: " MEMBER@Example.Test " }),
       }),
     );
     expect(crossOriginRes.status).toBe(403);
@@ -660,4 +602,35 @@ describe("Account deletion scheduling and purge (no database)", () => {
     );
     expect(wrongAuth.status).toBe(401);
   });
+  it("preserves route authentication, error boundary, IP limiting and cookie clearing", async () => {
+    const now = new Date("2026-12-16T00:00:00Z");
+    const { db, store } = createFakeDb({users:[{id:"route-user",memberId:"route-member",email:"member@example.test",passwordHash:null,emailVerifiedAt:null,status:"ACTIVE",failedLogins:3,lockedUntil:null,deletionScheduledAt:null,deleteAfter:null}],sessions:[]});
+    const auth = await import("@/server/auth/get-current-user");
+    const service = await import("@/server/auth/delete-account");
+    const original = service.executeDeleteAccount;
+    const send = vi.fn();
+    vi.spyOn(service,"executeDeleteAccount").mockImplementation((id,body,ip)=>original(id,body,ip,{db:db as unknown as DeleteAccountDbClient,now,graceDays:30,sendBackgroundEmail:send}));
+    const current = vi.spyOn(auth,"getCurrentUser").mockResolvedValue(null);
+    const {POST} = await import("@/app/api/auth/delete-account/route");
+    const request=()=>new Request("http://localhost:3000/api/auth/delete-account",{method:"POST",headers:{Origin:"http://localhost:3000","Content-Type":"application/json"},body:JSON.stringify({email:" MEMBER@Example.Test "})});
+    expect((await POST(request())).status).toBe(401);
+    current.mockRejectedValueOnce(new Error("lookup failed"));
+    expect((await POST(request())).status).toBe(500);
+    current.mockResolvedValue({userId:"route-user",memberId:"route-member",email:"member@example.test",emailVerified:false});
+    const response=await POST(request());
+    expect(response.status).toBe(200);
+    expect(response.headers.get("set-cookie")).toContain(MEMBER_SESSION_COOKIE_NAME+"=");
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(store.users[0]?.failedLogins).toBe(3);
+    for (let attempt = 0; attempt < 20; attempt += 1) recordIpFailedAttempt("unknown");
+    const blockedRequest = request();
+    const parseBody = vi.spyOn(blockedRequest, "json");
+    const blocked = await POST(blockedRequest);
+    expect(blocked.status).toBe(429);
+    expect(await blocked.json()).toEqual({code:"RATE_LIMITED",error:authCopy.errors.rateLimited});
+    expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(parseBody).not.toHaveBeenCalled();
+  });
+
 });

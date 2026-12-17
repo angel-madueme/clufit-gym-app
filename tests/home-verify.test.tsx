@@ -687,18 +687,18 @@ describe("/home verification banner and pop-up", () => {
       const url = String(input);
       if (url === "/api/auth/delete-account") {
         const parsed = JSON.parse(String(init?.body ?? "{}")) as {
-          password?: string;
+          email?: string;
         };
-        if (parsed.password === "wrong-pass") {
+        if (parsed.email === "wrong@example.test") {
           return new Response(
             JSON.stringify({
-              code: "INVALID_PASSWORD",
-              error: authCopy.errors.invalidPassword,
+              code: "INVALID_CONFIRMATION",
+              error: authCopy.errors.invalidConfirmation,
             }),
-            { status: 401, headers: { "Content-Type": "application/json" } },
+            { status: 400, headers: { "Content-Type": "application/json" } },
           );
         }
-        if (parsed.password === "rate-pass") {
+        if (parsed.email === "rate@example.test") {
           return new Response(
             JSON.stringify({
               code: "RATE_LIMITED",
@@ -713,7 +713,7 @@ describe("/home verification banner and pop-up", () => {
             },
           );
         }
-        if (parsed.password === "err-pass") {
+        if (parsed.email === "err@example.test") {
           return new Response("Server error", { status: 500 });
         }
         return new Response(JSON.stringify({ ok: true }), {
@@ -735,12 +735,12 @@ describe("/home verification banner and pop-up", () => {
     const dialog = await screen.findByRole("dialog", {
       name: authCopy.deleteAccount.dialogTitle,
     });
-    expect(dialog).toHaveTextContent(authCopy.deleteAccount.dialogText);
+    expect(dialog).toHaveTextContent(authCopy.deleteAccount.dialogText.replace("{email}", "amy@example.com"));
 
-    const passwordInput = within(dialog).getByLabelText(
-      authCopy.deleteAccount.passwordLabel,
+    const emailInput = within(dialog).getByLabelText(
+      authCopy.deleteAccount.emailLabel,
     );
-    await waitFor(() => expect(passwordInput).toHaveFocus());
+    await waitFor(() => expect(emailInput).toHaveFocus());
     await waitFor(() => expect(mainEl).toHaveAttribute("inert"));
 
     const confirmBtn = within(dialog).getByRole("button", {
@@ -770,23 +770,23 @@ describe("/home verification banner and pop-up", () => {
     const dialog2 = await screen.findByRole("dialog", {
       name: authCopy.deleteAccount.dialogTitle,
     });
-    const passwordInput2 = within(dialog2).getByLabelText(
-      authCopy.deleteAccount.passwordLabel,
+    const emailInput2 = within(dialog2).getByLabelText(
+      authCopy.deleteAccount.emailLabel,
     );
     const confirmBtn2 = within(dialog2).getByRole("button", {
       name: authCopy.deleteAccount.confirmButton,
     });
 
-    fireEvent.change(passwordInput2, { target: { value: "wrong-pass" } });
+    fireEvent.change(emailInput2, { target: { value: "wrong@example.test" } });
     expect(confirmBtn2).toBeEnabled();
     fireEvent.click(confirmBtn2);
     expect(await within(dialog2).findByRole("alert")).toHaveTextContent(
-      authCopy.errors.invalidPassword,
+      authCopy.errors.invalidConfirmation,
     );
-    expect(passwordInput2).toHaveFocus();
+    expect(emailInput2).toHaveFocus();
 
     vi.useFakeTimers({toFake:["Date", "setTimeout", "clearTimeout"]});
-    fireEvent.change(passwordInput2, { target: { value: "rate-pass" } });
+    fireEvent.change(emailInput2, { target: { value: "rate@example.test" } });
     await act(async () => { fireEvent.click(confirmBtn2); await vi.advanceTimersByTimeAsync(10); });
     expect(within(dialog2).getByRole("alert")).toHaveTextContent(authCopy.errors.rateLimited);
     expect(confirmBtn2).toBeDisabled();
@@ -794,13 +794,13 @@ describe("/home verification banner and pop-up", () => {
     expect(confirmBtn2).toBeEnabled();
     vi.useRealTimers();
 
-    fireEvent.change(passwordInput2, { target: { value: "err-pass" } });
+    fireEvent.change(emailInput2, { target: { value: "err@example.test" } });
     fireEvent.click(confirmBtn2);
     expect(await within(dialog2).findByRole("alert")).toHaveTextContent(
       authCopy.errors.generic,
     );
 
-    fireEvent.change(passwordInput2, { target: { value: "GoodPass1!" } });
+    fireEvent.change(emailInput2, { target: { value: "amy@example.com" } });
     fireEvent.click(confirmBtn2);
     await waitFor(() =>
       expect(mocks.pushMock).toHaveBeenCalledWith("/auth#sign-in"),
@@ -850,4 +850,18 @@ describe("Shared dialog focus behavior", () => {
     await waitFor(()=>expect(screen.getByRole("heading",{name:"Home"})).toHaveFocus());
     expect(screen.queryByText(authCopy.verifyBanner.text)).toBeNull();
   });
+  it("wraps a long account email in the delete description and disables autocomplete and spellcheck", async () => {
+    const email="a".repeat(120)+"@example.test";
+    renderHomeShell({email,emailVerified:true});
+    fireEvent.click(screen.getByRole("button",{name:authCopy.deleteAccount.button}));
+    const dialog=await screen.findByRole("dialog",{name:authCopy.deleteAccount.dialogTitle});
+    expect(dialog).toHaveTextContent(authCopy.deleteAccount.dialogText.replace("{email}",email));
+    const input=within(dialog).getByLabelText(authCopy.deleteAccount.emailLabel);
+    expect(input).toHaveAttribute("autocomplete","off");
+    expect(input).toHaveAttribute("spellcheck","false");
+    expect(within(dialog).queryByRole("button",{name:authCopy.showPassword})).toBeNull();
+    const css=readFileSync(resolve("src/app/home/delete-account-modal.module.css"),"utf8");
+    expect(css).toMatch(/\.modalSupporting\s*\{[^}]*overflow-wrap:\s*anywhere/);
+  });
+
 });

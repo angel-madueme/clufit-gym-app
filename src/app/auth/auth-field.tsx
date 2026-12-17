@@ -30,6 +30,7 @@ interface AuthFieldProps {
   hint?: string;
   belowInput?: ReactNode;
   describedByIds?: readonly string[];
+  spellCheck?: boolean;
   inputMode?: InputHTMLAttributes<HTMLInputElement>["inputMode"];
   maxLength?: number;
   type?: string;
@@ -56,6 +57,7 @@ export function AuthField({
   hint,
   belowInput,
   describedByIds,
+  spellCheck,
   inputMode,
   maxLength,
   type = "text",
@@ -94,6 +96,7 @@ export function AuthField({
           value={value}
           placeholder={placeholder}
           autoComplete={autoComplete}
+          spellCheck={spellCheck}
           inputMode={inputMode}
           maxLength={maxLength}
           required={required}

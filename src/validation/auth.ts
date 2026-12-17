@@ -140,7 +140,7 @@ export const signInInputSchema = z.object({
 });
 
 export const deleteAccountInputSchema = z.object({
-  password: signInPasswordSchema,
+  email: emailSchema,
 });
 
 export type SignInInput = z.infer<typeof signInInputSchema>;
@@ -195,7 +195,7 @@ export const authActionSchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal("delete-account"),
-    password: signInPasswordSchema,
+    email: emailSchema,
   }),
 ]);
 
