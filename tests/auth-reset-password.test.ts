@@ -463,14 +463,14 @@ describe("Password reset server flows (no database)", () => {
     }
   });
 
-  it("resets passwordHash, clears locks, deletes other reset tokens, revokes all sessions, sends password-changed email, and refuses token reuse", async () => {
+  it("sets the first password for a Google-only account, clears locks, deletes other reset tokens, revokes all sessions, sends password-changed email, and refuses token reuse", async () => {
     const now = new Date("2026-12-15T10:00:00.000Z");
     const { db, store } = createFakeDb({
       users: [
         {
           id: "u-reset",
           email: "reset@example.test",
-          passwordHash: "old-argon2-hash",
+          passwordHash: null,
           status: "ACTIVE",
           deletionScheduledAt: null,
           failedLogins: 5,

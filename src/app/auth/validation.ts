@@ -15,14 +15,15 @@ export {
   type AuthFieldName,
 };
 
-export type AuthView = "sign-in" | "sign-up" | "reset-password" | "set-password";
+export type AuthView = "sign-in" | "sign-up" | "reset-password" | "set-password" | "complete-sign-up";
 
 export function viewFromHash(hash: string): AuthView | undefined {
   const value = hash.slice(1);
   return value === "sign-in" ||
     value === "sign-up" ||
     value === "reset-password" ||
-    value === "set-password"
+    value === "set-password" ||
+    value === "complete-sign-up"
     ? value
     : undefined;
 }

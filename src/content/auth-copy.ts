@@ -33,6 +33,12 @@ export const authCopy = {
     swapLead: "Already have an account? ",
     swapLink: "Sign in",
   },
+  completeSignUp: {
+    title: "Find your membership",
+    supporting:
+      "Enter your 6-digit member number to link your membership to your Google account.",
+    submit: "Continue",
+  },
   verifyBanner: {
     text: "Verify your email to see your membership.",
     button: "Verify email",
@@ -125,6 +131,7 @@ export const authCopy = {
     invalidCredentials: "Incorrect email or password. Check them and try again.",
     invalidConfirmation: "That email does not match your account. Check it and try again.",
     invalidResetToken: "This reset link has expired or was already used. Request a new one.",
+    googleFailed: "Google sign-in did not work. Try again or sign in with your email.",
   },
   verificationEmail: {
     subject: "Your Clufit verification code",

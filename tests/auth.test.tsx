@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AuthPage, { metadata } from "@/app/auth/page";
 import { AuthProviders } from "@/app/auth/providers";
 import { AuthScreen, mapSignInErrorResponse, mapSignUpErrorResponse } from "@/app/auth/screen";
+import { AuthSocialButtons, navigateToGoogleSignIn, GOOGLE_SIGN_IN_START_PATH } from "@/app/auth/auth-extras";
 import alertStyles from "@/app/auth/error-alert.module.css";
 import checklistStyles from "@/app/auth/password-checklist.module.css";
 import { authCopy } from "@/content/auth-copy";
@@ -828,6 +829,80 @@ describe("Authentication views", () => {
     expect(authCss).toMatch(
       /@media\s*\(min-width:\s*768px\)\s*\{[\s\S]*\.socialButtons\s*\{[^}]*flex-direction:\s*row;[\s\S]*\.socialButton\s*\{[^}]*flex:\s*var\(--layout-flex-equal\);[^}]*width:\s*auto;/s,
     );
+  });
+
+  it("navigates through Google start once and leaves Apple as a no-op", async () => {
+    const navigate = vi.fn();
+    navigateToGoogleSignIn(navigate);
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(GOOGLE_SIGN_IN_START_PATH);
+
+    const click = vi.fn();
+    render(<AuthSocialButtons onGoogleClick={click} />);
+    const google = await screen.findByRole("button", { name: "Continue with Google" });
+    fireEvent.click(google);
+    fireEvent.click(google);
+    expect(click).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Apple" }));
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows and removes the Google callback error query parameter", async () => {
+    setPath("/auth?google=error#sign-in");
+    renderAuth();
+    await screen.findByRole("alert");
+    expect(screen.getByRole("alert")).toHaveTextContent(authCopy.errors.googleFailed);
+    expect(window.location.search).toBe("");
+    expect(window.location.hash).toBe("#sign-in");
+  });
+
+  it("renders Google member completion and submits only the member number", async () => {
+    setHash("complete-sign-up");
+    renderAuth();
+    await screen.findByRole("heading", { name: "Find your membership" });
+    expect(screen.getByText("Enter your 6-digit member number to link your membership to your Google account.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Member number")).toHaveAttribute("placeholder", "Enter your 6-digit number");
+    expect(screen.getByText("Your gym will provide this.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Privacy Policy" })).toHaveAttribute("href", "/#privacy-policy");
+    expect(screen.getByRole("link", { name: "Terms of Service" })).toHaveAttribute("href", "/#terms-of-service");
+    change(screen.getByLabelText("Member number"), "123456");
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitFor(() => expect(fetch).toHaveBeenCalledWith("/api/auth/google/complete", expect.objectContaining({
+      method: "POST",
+      body: JSON.stringify({ memberNumber: "123456" }),
+    })));
+    expect(routerPushMock).toHaveBeenCalledWith("/home");
+  });
+
+  it("shows the member refusal and returns focus to its field", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ code: "REFUSAL" }), {
+      status: 400,
+      headers: { "Content-Type": "application/json" },
+    })));
+    setHash("complete-sign-up");
+    renderAuth();
+    await screen.findByRole("heading", { name: "Find your membership" });
+    const memberNumber = screen.getByLabelText("Member number");
+    change(memberNumber, "123456");
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await screen.findByRole("alert");
+    expect(screen.getByRole("alert")).toHaveTextContent(authCopy.errors.signUpRefusal);
+    await waitFor(() => expect(memberNumber).toHaveFocus());
+  });
+
+  it("honors Retry-After on Google member completion", async () => {
+    vi.stubGlobal("fetch", vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ code: "RATE_LIMITED" }), {
+      status: 429,
+      headers: { "Content-Type": "application/json", "Retry-After": "30" },
+    })));
+    setHash("complete-sign-up");
+    renderAuth();
+    await screen.findByRole("heading", { name: "Find your membership" });
+    change(screen.getByLabelText("Member number"), "123456");
+    const button = screen.getByRole("button", { name: "Continue" });
+    fireEvent.click(button);
+    await screen.findByRole("alert");
+    expect(screen.getByRole("alert")).toHaveTextContent(authCopy.errors.rateLimited);
+    await waitFor(() => expect(button).toBeDisabled());
   });
 
   it("carries sign-in email into #reset-password, keeps form visible on confirmation, and links back to sign-in", async () => {
