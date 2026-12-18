@@ -195,4 +195,12 @@ The minimal authenticated dashboard shell heading is "Home", stored in `authCopy
 
 Several fixed strings open with "I": the first refusal, the stage budget error and the private read error. The developer's standing copy rule is that no sentence opens with "I". Until the developer decides, use the PRD wording above. Do not change them yourself. Why: the decision is the developer's, and a silent rewrite would hide it.
 
-The sign-up phone label, placeholder and phone validation messages are retired and removed from auth-copy.ts. Every remaining auth string is unchanged. Optional phone collection is deferred to settings, outside this branch.
+The sign-up phone label, placeholder and phone validation messages are retired and removed from auth-copy.ts. Optional phone collection is deferred to settings, outside this branch.
+
+## Google sign-up completion
+
+- Title: "Find your membership"
+- Supporting line: "Enter your 6-digit member number to link your membership to your Google account."
+- Button: "Continue"
+- Failure message: "Google sign-in did not work. Try again or sign in with your email."
+- The screen reuses the existing member number label, placeholder, hint, refusal and rate-limit messages, consent line and "Back to sign in" link.

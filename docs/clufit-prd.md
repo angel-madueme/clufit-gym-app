@@ -100,7 +100,7 @@ Two front desk officers. They draft cards for approval, show the daily check in 
  
 Five features. The "this is wrong" control belongs to the answer screen in F-1 and F-2. It is not a sixth feature.
  
-Owner and staff screens are input, not features. Account sign-up, email verification, sessions and account deletion also ship under 6.1; they are not additional member features. Google sign-in is deferred and Apple waits for an Apple Developer account.
+Owner and staff screens are input, not features. Account sign-up, Google sign-in, email verification, sessions and account deletion also ship under 6.1; they are not additional member features. Google sign-in is implemented on `feat/google-sign-in` using the existing `OAuthIdentity` table. Apple waits for an Apple Developer account.
  
 ### 5.2 Out of scope
  
@@ -156,13 +156,15 @@ All dates and times use Africa/Lagos. The business day starts at 04:00.
 
 These approved authentication decisions replace the former desk activation, four-digit PIN and one-device design. Existing requirement IDs are retained for traceability. The daily gym check in code is not retired.
 
-**FR-1. Account creation and membership match.** Sign-up matches a six-digit member number with the trimmed, lowercase email on the same unclaimed Member record. A missing Member.email permits a claim only with ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL=true outside production; the default is false. A stored email mismatch is never bypassed. All matching failures use the existing generic refusal and existing counters; sign-up never writes its typed email onto Member. The server enforces the match; no match means a refusal and no account. It does not create or change the gym's member record from sign-up input. One person can have only one login account, tied to one member record; enforce unique member linkage and normalized email, including concurrent requests. Sign-in uses email and password. Passwords use argon2id. Google sign-in is deferred; Apple is added only when an Apple Developer account is available. Privacy consent is recorded on the account at sign-up (FR-81).
+**FR-1. Account creation and membership match.** Sign-up matches a six-digit member number with the trimmed, lowercase email on the same unclaimed Member record. A missing Member.email permits a claim only with ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL=true outside production; the default is false. A stored email mismatch is never bypassed. All matching failures use the existing generic refusal and existing counters; sign-up never writes its typed email onto Member. The server enforces the match; no match means a refusal and no account. It does not create or change the gym's member record from sign-up input. One person can have only one login account, tied to one member record; enforce unique member linkage and normalized email, including concurrent requests. Sign-in uses email and password. Passwords use argon2id. Google sign-in is implemented on `feat/google-sign-in` using the existing `OAuthIdentity` table; Apple is added only when an Apple Developer account is available. Privacy consent is recorded on the account at sign-up (FR-81).
 
 **FR-2. Email verification codes.** Generate a zero-padded six-digit code with `crypto.randomInt`. Store only an HMAC-SHA256 hash with `OTP_PEPPER`, never the code itself. A code is not issued at sign-up; instead, opening the verification pop-up calls an idempotent code-request endpoint that sends a new code only if none exists or the prior one is expired or used (otherwise returning the stored resend wait without sending mail). A code expires after ten minutes, permits at most five wrong attempts and may be resent after sixty seconds. The server enforces expiry, attempt count and resend eligibility atomically. A code is consumed once; replacement invalidates the preceding challenge, and verifying with no active code fails as expired. Never log a code, token or email body.
 
 **FR-3. Unverified dashboard.** After sign-up, a newly created account is signed in and lands on `/home` before email verification. Until verification succeeds, the server returns no gym member data. Enforce this in the server data access layer, including direct API calls and private reads, not only in the screen. Return only the minimal account/verification state needed to use auth. `/home` shows a banner opening a pop-up that requests/reuses the member's verification code on open and renders six digit boxes, a one-minute countdown, a resend control and a close control, replacing any separate `#verify-email` view on `/auth`. Closing the pop-up does not enable member access. No cached member data may be exposed to an unverified account.
 
 **FR-4. Sessions.** Every sign-in issues a fresh cryptographically random opaque token. Store only its hash in the database. The cookie is HttpOnly, Secure and SameSite=Lax. A member session expires after thirty days. Multiple signed-in devices are allowed; remove the one-device and browser-device-binding rules. Logout, password reset and account deletion revoke sessions on the server; clearing a cookie alone is not revocation. Sign-out revokes the current session only. Tokens are 32 random bytes encoded as base64url and stored as HMAC-SHA256 hashes with `SESSION_SECRET`. Reset and deletion invalidate the account's sessions.
+
+**FR-4a. Google sign-in.** Google sign-in uses the existing `OAuthIdentity` table and requires no schema change. `GET /api/auth/google/start` applies the IP limit, creates state, nonce and an S256 PKCE verifier, and redirects to Google without accepting a return URL. A signed, ten-minute HttpOnly, Secure, SameSite=Lax cookie protects the callback. `GET /api/auth/google/callback` exchanges the code with a five-second timeout, validates issuer, audience, expiry, nonce, subject and verified email, then signs in an eligible linked account, links an existing verified account, or stores a signed fifteen-minute pending identity and redirects to `/auth#complete-sign-up`. New identities complete sign-up with the six-digit member number; existing member email matching, claim-switch, generic refusal and refusal counter rules apply. User, OAuthIdentity and Session are created in one transaction, the Google email is marked verified and the welcome email is queued after commit. Failures use `/auth?google=error#sign-in`. A partially configured Google client id/secret pair disables Google sign-in without preventing app startup; log one fixed warning. Apple sign-in remains deferred until an Apple Developer account is available.
 
 **FR-5. Account deletion.** Soft delete by marking the account scheduled for deletion and revoking its sessions immediately. After a grace period of thirty days, configured by `ACCOUNT_DELETION_GRACE_DAYS`, hard delete only the login account, sessions, verification/reset tokens and Google links. Keep the gym's `Member` record, payments, receipts and other gym records under FR-83. Record the request and due times; this grace period is separate from membership grace in FR-79. A daily purge is approved; build its function and protected route first and schedule it only after hosting is decided. Signed-in members schedule deletion from `/home` via `POST /api/auth/delete-account` by typing the account email (compare both trimmed and lowercased, return 400 INVALID_CONFIRMATION on mismatch without writes, and do not verify passwords or change login counters); restoration during grace and re-registration policy still need decisions.
 
@@ -178,7 +180,7 @@ Typing the account email guards against accidental clicks and is not a security 
 
 **FR-8b. Approved server form limits, superseding earlier undecided thresholds.** Limit sign-up, sign-in, code verification/resend, forgot password and reset password: twenty failed attempts per IP per fifteen minutes in memory behind one replaceable helper, with constants in one place; five wrong passwords lock `User` for one hour using database `failedLogins` and `lockedUntil`. Count sign-up matching failures by member number the same way. Every limit returns HTTP 429, `Retry-After` and the same plain message without revealing account existence. Read IPs in one helper with a clear host-header trust comment; hosting is undecided. Email the member when their account is locked. See the auth/security rules for the public throttle and pre-account refusal counter. Sign-in uses the same hashed-email in-memory failure window and one-hour public cooldown for known and unknown addresses, alongside persistent account locks. Sign-up refusal counters use the existing MemberSignupAttempt row atomically; the refusal that starts its block returns 429 and Retry-After.
 
-**FR-9. Routes and request protection.** `/auth` is the one auth page. Sign-in (also the default for missing/unknown hashes), sign-up, reset-password and set-password (reading `?token=` from the query string, removing it from the address bar, and serving `Referrer-Policy: no-referrer`) are conditional hash views; sign-up lands on `/home`, where unverified accounts verify via the banner and pop-up rather than a `#verify-email` hash view. Read the hash after mount and synchronize Back/Forward. `/activate` returns HTTP 308 to `/auth`; no activation screen or desk-issued credential remains. Auth state changes use `POST /api/auth/sign-up`, `POST /api/auth/sign-in`, `POST /api/auth/sign-out`, `POST /api/auth/request-code`, `POST /api/auth/verify-email`, `POST /api/auth/resend-code`, `POST /api/auth/forgot-password`, `POST /api/auth/check-reset-token` and `POST /api/auth/reset-password` with Origin checks, and cookies keep HttpOnly, Secure and SameSite=Lax. Completing a password reset revokes all sessions for the user, clears sign-in locks (`failedLogins` and `lockedUntil`), clears the session cookie, and sends a password-changed email. Auth endpoint names beyond these routes and the purge route are to be agreed before implementation.
+**FR-9. Routes and request protection.** `/auth` is the one auth page. Sign-in (also the default for missing/unknown hashes), sign-up, reset-password, set-password and `complete-sign-up` (Google member-number completion) are conditional hash views; reset-password reads `?token=` from the query string, removes it from the address bar, and uses `Referrer-Policy: no-referrer`. Sign-up lands on `/home`, where unverified accounts verify via the banner and pop-up rather than a `#verify-email` hash view. Read the hash after mount and synchronize Back/Forward. `/activate` returns HTTP 308 to `/auth`; no activation screen or desk-issued credential remains. Auth mutations use `POST /api/auth/google/complete` along with the existing auth POST endpoints, and Google uses `GET /api/auth/google/start` and `GET /api/auth/google/callback`; mutations use Origin checks and auth cookies keep HttpOnly, Secure and SameSite=Lax. Completing a password reset revokes all sessions for the user, clears sign-in locks (`failedLogins` and `lockedUntil`), clears the session cookie, and sends a password-changed email. These routes are implemented.
 
 **Empty and error states.** A visitor uses the auth sign-in view. Membership-match failure refuses without identifying the mismatched field or creating an account. Exact refusal, email, banner and verification pop-up strings need copy approval. This document records behavior only; fixed legal/member/auth copy files are not rewritten here.
 
@@ -538,7 +540,7 @@ Auth retention is separate from the existing gym-record periods:
 | `Session` token hashes | Thirty-day validity maximum; revoke on logout/reset/deletion and remove at revocation/expiry or account purge |
 | `EmailVerificationCode` hashes | At most ten minutes of validity, or until use/replacement/five wrong attempts; remove challenges when no longer needed and at account purge |
 | `PasswordResetToken` hashes | One-hour validity, until use/expiry or account purge |
-| `OAuthIdentity` links (future) | Until unlink/account purge; Google sign-in remains deferred |
+| `OAuthIdentity` Google links | Until unlink/account purge; Google sign-in is implemented on `feat/google-sign-in` |
 
 Account hard deletion removes only login/credential rows. It must preserve the gym's member record, attendance/access records, ledger, payments, attempts and receipts under their own retention rules. It is not membership cancellation. The thirty-day account deletion period is an approved decision; the earlier gym-record periods remain subject to Q-6.
  
@@ -878,6 +880,11 @@ DIRECT_URL=YOUR_DIRECT_DATABASE_URL
 SESSION_SECRET=YOUR_SESSION_SECRET
 OTP_PEPPER=YOUR_OTP_PEPPER
 
+# Google sign-in
+# Configure both values to enable Google OAuth; a partial pair disables it without blocking startup.
+GOOGLE_CLIENT_ID=YOUR_GOOGLE_CLIENT_ID
+GOOGLE_CLIENT_SECRET=YOUR_GOOGLE_CLIENT_SECRET
+
 # Member sign-up (development only)
 # Lets a seeded member number be claimed without an email on file, so a real email can be used for testing. Keep false everywhere except local development. The app refuses to start in production if this is true.
 ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL=false
@@ -917,7 +924,7 @@ PAYER_EMAIL_DOMAIN=YOUR_PAYER_EMAIL_DOMAIN
  
 ### 8.6 The Prisma schema
 
-The schema below documents the approved account separation; it is not an executed migration. Existing gym member and financial data must survive account purging. Auth lookups may use normalized email, token hash or a matched member-number/email pair only inside `src/server/auth/`; ordinary member data reads retain the verified-email and ownership guards. Google links are shown for future lifecycle planning, not approval to ship Google sign-in. Password-reset token lifetime and the session digest construction remain undecided. Apple has no current link model.
+The schema below documents the approved account separation; it is not an executed migration. Existing gym member and financial data must survive account purging. Auth lookups may use normalized email, token hash or a matched member-number/email pair only inside `src/server/auth/`; ordinary member data reads retain the verified-email and ownership guards. Google sign-in is implemented on `feat/google-sign-in` using the existing `OAuthIdentity` table; no schema change is needed. Password-reset token lifetime and the session digest construction remain undecided. Apple has no current link model and remains deferred.
  
 ```prisma
 generator client {
@@ -1620,7 +1627,7 @@ model Handoff {
 | User | Private login account | At most one per linked member | Auth lookup or validated session; no member data before verification |
 | Session | Private auth | Multiple per account, thirty-day validity | By token hash, then account checks |
 | EmailVerificationCode, PasswordResetToken | Private auth credentials | Bounded by use/expiry and account purge | Auth-only account/token lookup |
-| OAuthIdentity (future) | Private provider link | Deferred | Provider subject/account lookup only |
+| OAuthIdentity | Private Google provider link | Implemented on `feat/google-sign-in` | Provider subject/account lookup only |
 | CheckIn | Private | About 6,400 | By member ID and date range |
 | LedgerEntry | Private | About 1,600 | By member ID |
 | Payment | Private | About 400 | By member ID |
@@ -1648,6 +1655,7 @@ The earlier version named only paths under `src/server/`. This section fixes the
 | `src/app/(marketing)/` | Marketing page at `/` for gym members (6.13). The folder name in brackets does not appear in the URL |
 | `src/app/home/`, `src/app/auth/` and `src/app/activate/` | Dashboard at `/home` (with unverified verification banner/pop-up), conditional auth views at `/auth`, and a 308 redirect from `/activate` to `/auth` |
 | `src/app/api/auth/sign-up/route.ts`, `sign-in/route.ts`, `sign-out/route.ts`, `request-code/route.ts`, `verify-email/route.ts`, `resend-code/route.ts`, `forgot-password/route.ts`, `check-reset-token/route.ts`, `reset-password/route.ts` | Auth sign-up, sign-in, sign-out, code request, code verification, code resend, and password reset route handlers |
+| `src/app/api/auth/google/start/route.ts`, `callback/route.ts`, `complete/route.ts` | Google OAuth start, callback and member-number completion route handlers |
 | `src/app/staff/` | Staff screens with separate server role/session checks (8.3) |
 | `src/app/owner/` | Owner screens with separate server role/session checks (8.3) |
 | `src/app/api/ask/route.ts` | `POST /api/ask` |
@@ -1699,7 +1707,7 @@ Nothing private. No attendance, payment, ledger entry, balance, expiry date, mem
  
 Meaning search over a private corpus is a system where one member's row can surface for another member's question. No filter is careful enough, because the failure is one forgotten WHERE clause away and the blast radius is four hundred people in one city. So private data never enters the index. Safety comes from the shape of the system, not from the care of whoever writes the query. If a future feature asks for semantic search over private records, the answer is no.
  
-That paragraph is a position. Here is the enforcement. An ESLint rule fails the build if any private model name appears in any file under `src/server/retrieval/`. The list is `Member`, `CheckIn`, `LedgerEntry`, `Payment`, `PaymentAttempt`, `MembershipChange`, `User`, `Session`, `EmailVerificationCode`, `PasswordResetToken`, `OAuthIdentity` (future provider links), `MemberSignupAttempt`, `QuestionLog`, `PrivateAccessLog`, `WrongAnswerReport` and `Handoff`. Adding a private model to the schema means adding it to that list. The schema review checklist says so.
+That paragraph is a position. Here is the enforcement. An ESLint rule fails the build if any private model name appears in any file under `src/server/retrieval/`. The list is `Member`, `CheckIn`, `LedgerEntry`, `Payment`, `PaymentAttempt`, `MembershipChange`, `User`, `Session`, `EmailVerificationCode`, `PasswordResetToken`, `OAuthIdentity` (Google provider links), `MemberSignupAttempt`, `QuestionLog`, `PrivateAccessLog`, `WrongAnswerReport` and `Handoff`. Adding a private model to the schema means adding it to that list. The schema review checklist says so.
  
 ### 9.4 Chunking
  
