@@ -74,7 +74,7 @@ export interface SignUpDependencies {
   sendBackgroundEmail?: typeof sendEmailInBackground;
 }
 
-function isUniqueConstraintError(error: unknown): boolean {
+export function isUniqueConstraintError(error: unknown): boolean {
   return (
     error !== null &&
     typeof error === "object" &&
@@ -83,7 +83,7 @@ function isUniqueConstraintError(error: unknown): boolean {
   );
 }
 
-async function recordMemberSignupRefusal(
+export async function recordMemberSignupRefusal(
   db: SignUpDbClient,
   gymId: string,
   memberNumber: string,
@@ -114,7 +114,7 @@ async function recordMemberSignupRefusal(
   });
 }
 
-async function runRefusalPath(
+export async function runRefusalPath(
   db: SignUpDbClient,
   clientIp: string,
   gymId: string,

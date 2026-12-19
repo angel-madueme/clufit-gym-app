@@ -18,6 +18,7 @@ const VALID_TEST_ENV = {
 describe("Server environment config validation", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.restoreAllMocks();
     for (const key of Object.keys(VALID_TEST_ENV)) {
       delete process.env[key];
     }
@@ -40,6 +41,8 @@ describe("Server environment config validation", () => {
       OTP_PEPPER: "test-only-otp-pepper",
       SESSION_SECRET: "test-only-session-secret",
       ACCOUNT_DELETION_GRACE_DAYS: 30,
+      GOOGLE_CLIENT_ID: undefined,
+      GOOGLE_CLIENT_SECRET: undefined,
     });
 
     const withHeader = parseServerEnv({
@@ -140,6 +143,35 @@ describe("Server environment config validation", () => {
     const loaded = getServerEnv();
     expect(loaded.ACCOUNT_DELETION_GRACE_DAYS).toBe(30);
     expect(loaded.SMTP_PORT).toBe(587);
+  });
+
+  it.each([
+    ["GOOGLE_CLIENT_ID", "test-client-id"],
+    ["GOOGLE_CLIENT_SECRET", "test-client-secret"],
+  ])("treats a half-configured Google pair as disabled without startup failure", (key, value) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const parsed = parseServerEnv({ ...VALID_TEST_ENV, [key]: value });
+    expect(parsed.GOOGLE_CLIENT_ID).toBeUndefined();
+    expect(parsed.GOOGLE_CLIENT_SECRET).toBeUndefined();
+    expect(warn.mock.calls.join(" ")).not.toContain(value);
+  });
+
+  it("logs one fixed warning for a partial Google pair", async () => {
+    vi.resetModules();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { parseServerEnv: parseFresh } = await import("@/server/env");
+    parseFresh({ ...VALID_TEST_ENV, GOOGLE_CLIENT_ID: "test-id" });
+    parseFresh({ ...VALID_TEST_ENV, GOOGLE_CLIENT_SECRET: "test-secret" });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith("[auth] google-config outcome=PARTIAL_CONFIGURATION");
+    expect(warn.mock.calls.join(" ")).not.toContain("test-id");
+    expect(warn.mock.calls.join(" ")).not.toContain("test-secret");
+  });
+
+  it("accepts Google credentials only as a complete pair", () => {
+    const parsed = parseServerEnv({ ...VALID_TEST_ENV, GOOGLE_CLIENT_ID: "test-id", GOOGLE_CLIENT_SECRET: "test-secret" });
+    expect(parsed.GOOGLE_CLIENT_ID).toBe("test-id");
+    expect(parsed.GOOGLE_CLIENT_SECRET).toBe("test-secret");
   });
 
   it("Validates CRON_SECRET in getCronSecret without leaking values", () => {

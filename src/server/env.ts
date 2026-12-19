@@ -13,6 +13,8 @@ export interface ServerEnv {
   OTP_PEPPER: string;
   SESSION_SECRET: string;
   ACCOUNT_DELETION_GRACE_DAYS: number;
+  GOOGLE_CLIENT_ID: string | undefined;
+  GOOGLE_CLIENT_SECRET: string | undefined;
 }
 
 export class EnvConfigError extends Error {
@@ -21,6 +23,8 @@ export class EnvConfigError extends Error {
     this.name = "EnvConfigError";
   }
 }
+
+let partialGoogleConfigurationWarningLogged = false;
 
 export type ServerEnvKey = keyof ServerEnv | "CRON_SECRET" | "DATABASE_URL";
 
@@ -113,6 +117,19 @@ function readPositiveInteger(
 export function parseServerEnv(
   source: Record<string, string | undefined>,
 ): ServerEnv {
+  const googleClientIdRaw = source.GOOGLE_CLIENT_ID?.trim();
+  const googleClientSecretRaw = source.GOOGLE_CLIENT_SECRET?.trim();
+  const hasGoogleId = Boolean(googleClientIdRaw);
+  const hasGoogleSecret = Boolean(googleClientSecretRaw);
+  const googleConfigured = hasGoogleId && hasGoogleSecret;
+  if (
+    hasGoogleId !== hasGoogleSecret &&
+    !partialGoogleConfigurationWarningLogged
+  ) {
+    console.warn("[auth] google-config outcome=PARTIAL_CONFIGURATION");
+    partialGoogleConfigurationWarningLogged = true;
+  }
+
   return {
     ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL: getMemberClaimSwitch(source),
     APP_URL: readRequiredHttpUrl(source, "APP_URL"),
@@ -129,6 +146,8 @@ export function parseServerEnv(
       source,
       "ACCOUNT_DELETION_GRACE_DAYS",
     ),
+    GOOGLE_CLIENT_ID: googleConfigured ? googleClientIdRaw : undefined,
+    GOOGLE_CLIENT_SECRET: googleConfigured ? googleClientSecretRaw : undefined,
   };
 }
 

@@ -20,6 +20,7 @@ const views = [
   ["sign-in", "Welcome back"],
   ["sign-up", "Create your account"],
   ["reset-password", "Reset your password"],
+  ["complete-sign-up", "Find your membership"],
 ] as const;
 
 beforeEach(() => {
@@ -98,6 +99,7 @@ describe("Auth accessibility readiness", () => {
       "sign-in": ["Clufit", "Email", "Forgot password?", "Password", "Show password", "Sign in", "Continue with Google", "Continue with Apple", "Sign up"],
       "sign-up": ["Clufit", "Full name", "Email", "Member number", "Password", "Show password", "Privacy Policy", "Terms of Service", "Create account", "Continue with Google", "Continue with Apple", "Sign in"],
       "reset-password": ["Clufit", "Email", "Send reset link", "Back to sign in"],
+      "complete-sign-up": ["Clufit", "Member number", "Continue", "Privacy Policy", "Terms of Service", "Back to sign in"],
     };
     expect(controls).toHaveLength(order[hash].length);
     controls.forEach((control, index) => expect(control).toHaveAccessibleName(order[hash][index]));

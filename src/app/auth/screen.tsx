@@ -17,7 +17,7 @@ import { consumePendingAuthSnackbar } from "@/app/components/pending-auth-snackb
 import { useSnackbar } from "@/app/components/snackbar-provider";
 import { authCopy } from "@/content/auth-copy";
 import { AuthField } from "./auth-field";
-import { AuthConsent, AuthSocialButtons, AuthSwapLine } from "./auth-extras";
+import { AuthConsent, AuthSocialButtons, AuthSwapLine, navigateToGoogleSignIn } from "./auth-extras";
 import { AuthErrorAlert } from "./error-alert";
 import layoutStyles from "./auth-layout.module.css";
 import {
@@ -169,6 +169,7 @@ export function AuthScreen() {
   const signUpWait = useRetryAfter();
   const forgotPasswordWait = useRetryAfter();
   const setPasswordWait = useRetryAfter();
+  const googleCompleteWait = useRetryAfter();
   const router = useRouter();
   const { showSnackbar } = useSnackbar();
   const [view, setView] = useState<AuthView>("sign-in");
@@ -178,6 +179,7 @@ export function AuthScreen() {
   const [emailStarted, setEmailStarted] = useState(false);
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [signInError, setSignInError] = useState<string | undefined>(undefined);
+  const [googleCompleteError, setGoogleCompleteError] = useState<string | undefined>(undefined);
   const [signUpError, setSignUpError] = useState<string | undefined>(undefined);
   const [forgotPasswordError, setForgotPasswordError] = useState<
     string | undefined
@@ -198,8 +200,35 @@ export function AuthScreen() {
   const [checklistAnnouncement, setChecklistAnnouncement] = useState("");
   const headingRef = useRef<HTMLHeadingElement>(null);
   const passwordInputRef = useRef<HTMLInputElement>(null);
+  const memberNumberInputRef = useRef<HTMLInputElement>(null);
   const carriedEmailRef = useRef("");
   const activeTokenCheckRef = useRef(0);
+
+  const googleCompleteMutation = useMutation({
+    mutationFn: async (memberNumber: string) => {
+      const response = await fetch("/api/auth/google/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ memberNumber }),
+      });
+      googleCompleteWait.observe(response);
+      const body = (await response.json().catch(() => null)) as { code?: unknown } | null;
+      if (!response.ok) {
+        if (response.status === 429 || body?.code === "RATE_LIMITED") {
+          throw new Error(authCopy.errors.rateLimited);
+        }
+        if (body?.code === "REFUSAL") throw new Error(authCopy.errors.signUpRefusal);
+        throw new Error(authCopy.errors.googleFailed);
+      }
+      return body;
+    },
+    onSuccess: () => router.push("/home"),
+    onError: (error) => {
+      const message = error instanceof Error ? error.message : authCopy.errors.googleFailed;
+      setGoogleCompleteError(message);
+      if (message === authCopy.errors.signUpRefusal) memberNumberInputRef.current?.focus();
+    },
+  });
 
   const signInMutation = useMutation({
     mutationFn: async (payload: SignInPayload) => {
@@ -372,6 +401,7 @@ export function AuthScreen() {
   const { reset: resetSignUpMutation } = signUpMutation;
   const { reset: resetForgotPasswordMutation } = forgotPasswordMutation;
   const { reset: resetSetPasswordMutation } = setPasswordMutation;
+  const { reset: resetGoogleCompleteMutation } = googleCompleteMutation;
 
   const resolveLocation = useCallback(() => {
     const nextView = viewFromHash(window.location.hash);
@@ -389,6 +419,7 @@ export function AuthScreen() {
     setEmailStarted(false);
     setPasswordVisible(false);
     setSignInError(undefined);
+    setGoogleCompleteError(undefined);
     setSignUpError(undefined);
     setForgotPasswordError(undefined);
     setForgotPasswordConfirmed(false);
@@ -402,6 +433,7 @@ export function AuthScreen() {
     resetSignUpMutation();
     resetForgotPasswordMutation();
     resetSetPasswordMutation();
+    resetGoogleCompleteMutation();
 
     if (!nextView) {
       activeTokenCheckRef.current += 1;
@@ -414,6 +446,14 @@ export function AuthScreen() {
         showSnackbar(pending);
       }
       return;
+    }
+
+    if (nextView === "sign-in") {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get("google") === "error") {
+        setSignInError(authCopy.errors.googleFailed);
+        window.history.replaceState(null, "", `${window.location.pathname}#sign-in`);
+      }
     }
 
     if (nextView === "set-password") {
@@ -476,6 +516,7 @@ export function AuthScreen() {
   }, [
     resetForgotPasswordMutation,
     resetSetPasswordMutation,
+    resetGoogleCompleteMutation,
     resetSignInMutation,
     resetSignUpMutation,
     showSnackbar,
@@ -560,6 +601,7 @@ export function AuthScreen() {
   );
   const resetValid = isValid(["email"]);
   const setPasswordValid = isValid(["password"], true);
+  const googleCompleteValid = fieldError("memberNumber", values.memberNumber) === undefined;
 
   const submitSignIn = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -653,6 +695,13 @@ export function AuthScreen() {
     );
   };
 
+  const submitGoogleComplete = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!googleCompleteValid || googleCompleteWait.blocked || googleCompleteMutation.isPending) return;
+    setGoogleCompleteError(undefined);
+    googleCompleteMutation.mutate(values.memberNumber);
+  };
+
   const field = (
     name: keyof FieldValues,
     label: string,
@@ -714,7 +763,9 @@ export function AuthScreen() {
       ? authCopy.signIn.title
       : view === "sign-up"
         ? authCopy.signUp.title
-        : view === "set-password"
+        : view === "complete-sign-up"
+          ? authCopy.completeSignUp.title
+          : view === "set-password"
           ? authCopy.setPassword.title
           : authCopy.resetPassword.title;
 
@@ -768,7 +819,7 @@ export function AuthScreen() {
                     </button>
                   </div>
                 </form>
-                <AuthSocialButtons />
+                <AuthSocialButtons onGoogleClick={() => navigateToGoogleSignIn()} />
               </>
             ) : null}
 
@@ -814,7 +865,7 @@ export function AuthScreen() {
                     </button>
                   </div>
                 </form>
-                <AuthSocialButtons />
+                <AuthSocialButtons onGoogleClick={() => navigateToGoogleSignIn()} />
               </>
             ) : null}
 
@@ -921,6 +972,31 @@ export function AuthScreen() {
                     {authCopy.setPassword.supporting}
                   </p>
                 )}
+              </div>
+            ) : null}
+
+            {view === "complete-sign-up" ? (
+              <div className={styles.viewEnter}>
+                <p className={layoutStyles.supporting}>{authCopy.completeSignUp.supporting}</p>
+                <form className={styles.form} onSubmit={submitGoogleComplete} noValidate>
+                  <AuthErrorAlert id="google-complete-form-error" message={googleCompleteError} />
+                  {field("memberNumber", authCopy.signUp.memberNumberLabel, authCopy.signUp.memberNumberPlaceholder, "off", Hash, {
+                    inputMode: "numeric",
+                    maxLength: 6,
+                    hint: authCopy.signUp.memberNumberHint,
+                    inputRef: memberNumberInputRef,
+                    hasExternalError: googleCompleteError === authCopy.errors.signUpRefusal,
+                    describedByIds: googleCompleteError === authCopy.errors.signUpRefusal
+                      ? ["google-complete-form-error"]
+                      : undefined,
+                  })}
+                  <div className={styles.formActions}>
+                    <button className={styles.submitButton} type="submit" disabled={!googleCompleteValid || googleCompleteWait.blocked || googleCompleteMutation.isPending} aria-busy={googleCompleteMutation.isPending || undefined}>
+                      {authCopy.completeSignUp.submit}
+                    </button>
+                  </div>
+                  <AuthConsent />
+                </form>
               </div>
             ) : null}
           </div>

@@ -85,3 +85,9 @@ Load this file for any change that touches keys, env files, auth, cookies, webho
 ## Development-only member claims
 
 - ALLOW_MEMBER_CLAIM_WITHOUT_EMAIL defaults to false and accepts only boolean true/false configuration. It permits an unclaimed member number without a gym email to be used for local testing; it never bypasses a stored email mismatch. src/server/env.ts validates it, and src/instrumentation.ts rejects production startup when it is true. Never enable it in production. A claim writes only User.email, never Member.email.
+
+## Google OAuth
+
+- `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are optional as a pair. If exactly one is configured, Google sign-in is disabled, app startup continues, and one fixed warning is logged without either value. Google routes use the normal fixed sign-in failure path.
+- Google sign-in is implemented on `feat/google-sign-in` using the existing `OAuthIdentity` table. Use built-in fetch and Node crypto only. Start uses cryptographic state, nonce and S256 PKCE; its signed state cookie expires after ten minutes. The callback has no browser-controlled return URL, exchanges the code with a five-second timeout, validates Google ID-token claims and verified email, and uses a signed fifteen-minute pending cookie for member-number completion.
+- Never log OAuth codes, access/ID tokens, provider subjects, email addresses, names, cookie values or raw provider errors. Log fixed outcome codes only. Fail callback requests to the same `/auth?google=error#sign-in` location. Apple sign-in remains deferred until an Apple Developer account is available.

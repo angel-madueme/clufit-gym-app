@@ -8,6 +8,8 @@ export type AuthFieldName =
   | "password"
   | "verificationCode";
 
+export const MAX_FULL_NAME_LENGTH = 120;
+
 /** Trims surrounding whitespace and collapses repeated internal whitespace without changing casing. */
 export function normalizeSpaces(value: string): string {
   return value.trim().replace(/\s+/g, " ");
@@ -29,7 +31,11 @@ export function normalizePasswordEnds(value: string): string {
 export const fullNameSchema = z.string().transform((value, ctx) => {
   const normalized = normalizeSpaces(value);
   const words = normalized.length > 0 ? normalized.split(" ") : [];
-  if (normalized.length < 2 || words.length < 2) {
+  if (
+    normalized.length < 2 ||
+    words.length < 2 ||
+    normalized.length > MAX_FULL_NAME_LENGTH
+  ) {
     ctx.addIssue({ code: "custom", message: authCopy.errors.fullName });
     return z.NEVER;
   }
@@ -164,6 +170,14 @@ export const resetPasswordInputSchema = z.object({
 
 export type ResetPasswordInput = z.infer<typeof resetPasswordInputSchema>;
 
+export const completeGoogleSignUpInputSchema = z.object({
+  memberNumber: memberNumberSchema,
+});
+
+export type CompleteGoogleSignUpInput = z.infer<
+  typeof completeGoogleSignUpInputSchema
+>;
+
 export const authActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("sign-up"),
@@ -196,6 +210,10 @@ export const authActionSchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("delete-account"),
     email: emailSchema,
+  }),
+  z.object({
+    action: z.literal("complete-google-sign-up"),
+    memberNumber: memberNumberSchema,
   }),
 ]);
 
